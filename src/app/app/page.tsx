@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import CourseCard from "@/components/app/CourseCard";
+import TextPolyaCard from "@/components/TextPolya";
 
 const POLICY_LABELS: Record<string, string> = {
   open: "Open",
@@ -122,6 +123,8 @@ export default async function AppHomePage() {
             </span>
           </Link>
         </div>
+
+        <TextPolyaCard />
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import AppPreview from "@/components/landing/AppPreview";
 import MarketingFooter from "@/components/marketing/MarketingFooter";
 import MarketingHeader from "@/components/marketing/MarketingHeader";
 import JsonLd from "@/components/seo/JsonLd";
+import { TextPolyaButton } from "@/components/TextPolya";
 import { FAQ_ITEMS } from "@/lib/content/faq";
 import {
   defaultOpenGraph,
@@ -234,6 +235,26 @@ export default function LandingPage() {
               </div>
             ))}
           </div>
+        </section>
+
+        <section id="text" className="mx-auto w-full max-w-[1120px] px-7 pt-[104px]">
+          <p className="eyebrow">Polya by text</p>
+          <h2 className="mt-3.5 max-w-[560px] text-[30px] tracking-[-0.03em] text-balance">
+            Your tutor, right in your messages.
+          </h2>
+          <p className="m-0 mt-4 max-w-[560px] text-[14px] leading-[1.7] text-pretty text-ink2">
+            Text Polya from your iPhone. Ask about tonight&apos;s reading, hear
+            from Polya before something&apos;s due, and break a big assignment
+            into a few small steps it checks in on. The same study rules apply
+            as on the website.
+          </p>
+          <div className="mt-6">
+            <TextPolyaButton />
+          </div>
+          <p className="m-0 mt-3 text-[12.5px] text-ink3">
+            iPhone only for now. Your first text sends you a link to connect
+            your Polya account.
+          </p>
         </section>
 
         <section

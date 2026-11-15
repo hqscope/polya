@@ -41,6 +41,11 @@ export const FAQ_ITEMS: FaqItem[] = [
       "Not yet. Today you choose the study mode for each course yourself — Open, Guided, Practice, or Review — and Polya visibly follows it, with the active mode shown in every conversation. If you teach a course and want to set it for your students, get in touch.",
   },
   {
+    question: "Can I text Polya?",
+    answer:
+      "Yes, from an iPhone. Text (415) 579-6445 and your first text sends you a link to connect your Polya account. After that you can ask about your courses by text, hear from Polya before something’s due, and break a big assignment into a few small steps it checks in on. The same study rules apply as on the website.",
+  },
+  {
     question: "Is Polya free?",
     answer:
       "Polya is free to start. Sign in with Google, connect your school’s Canvas, and study with your courses.",
