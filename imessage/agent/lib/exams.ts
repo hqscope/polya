@@ -320,7 +320,7 @@ export function localDate(instant: Date, timezone: string): string {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-function localHour(instant: Date, timezone: string): number {
+export function localHour(instant: Date, timezone: string): number {
   const hour = new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "numeric", hourCycle: "h23" })
     .formatToParts(instant)
     .find((part) => part.type === "hour")?.value;

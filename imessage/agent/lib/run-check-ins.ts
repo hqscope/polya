@@ -1,7 +1,8 @@
 // The check-in loop as one call, shared by the eve schedule (schedules/check-ins.ts) and the
 // manual trigger route (channels/check-ins.ts). Each check-in is handed to the student's iMessage
 // thread, where the agent writes the actual text (instructions/check-ins.md). After the check-ins,
-// the same run texts exam reminders for exams students added in Study (exams.ts), then texts
+// the same run texts exam reminders for exams students added in Study (exams.ts), then the steps of
+// assignment plans students made by text (plans.ts), then texts
 // students whose Gradescope or Canvas connection stopped working (reconnect.ts), then runs Noel's
 // personal digest, which only ever reads and texts the hub owner (hub-digest.ts).
 import type { SessionAuthContext } from "eve/context";
@@ -18,6 +19,8 @@ import {
   releaseExamReminder,
 } from "./exams-db.ts";
 import { processExamReminders, type ExamRunCounts } from "./exams-runner.ts";
+import { claimPlanReminder, loadActivePlans, loadPlanSends, releasePlanReminder } from "./plans-db.ts";
+import { processPlanReminders, type PlanRunCounts } from "./plans-runner.ts";
 import { collectHubSnapshot } from "./hub-digest.ts";
 import {
   claimHubItems,
@@ -47,6 +50,8 @@ export type { CheckInRunCounts } from "./check-ins-runner.ts";
 export interface LoopRunCounts extends CheckInRunCounts {
   /** The exam pass, or null when it failed as a whole (the check-ins still ran). */
   exams: ExamRunCounts | null;
+  /** The assignment-plan pass, or null when it failed as a whole (the check-ins still ran). */
+  plans: PlanRunCounts | null;
   /** The reconnect pass, or null when it failed as a whole (the check-ins still ran). */
   reconnect: ReconnectRunCounts | null;
   /** Noel's personal digest, or null when it failed as a whole. Counts only, never content. */
@@ -54,7 +59,7 @@ export interface LoopRunCounts extends CheckInRunCounts {
 }
 
 /** Who a loop-started turn runs as. */
-export type LoopPrincipal = "polya-check-ins" | "polya-exams" | "polya-reconnect" | "polya-digest" | "polya-fixes";
+export type LoopPrincipal = "polya-check-ins" | "polya-exams" | "polya-plans" | "polya-reconnect" | "polya-digest" | "polya-fixes";
 
 /**
  * The principal a loop-started turn runs as: the loop itself, carrying the student's Polya user id
@@ -124,6 +129,25 @@ export async function runCheckIns(to: ScheduleToFn, now: Date): Promise<LoopRunC
     return null;
   });
 
+  // At most one plan text per student per local day, on a day with an unfinished step (plans.ts).
+  const plans = await processPlanReminders(
+    {
+      loadLinks: loadCheckInLinks,
+      loadPlans: loadActivePlans,
+      loadSends: loadPlanSends,
+      claim: claimPlanReminder,
+      release: releasePlanReminder,
+      send: (threadId, userId, message) => handToStudent(to, threadId, userId, message, "polya-plans"),
+      logError(message, details) {
+        console.error(`[polya plans] ${message}`, details);
+      },
+    },
+    now,
+  ).catch((error: unknown) => {
+    console.error("[polya plans] run failed", error instanceof Error ? error.message : error);
+    return null;
+  });
+
   // After the check-ins, so each Gradescope read is a hit on the 10-minute cache they just filled.
   const reconnect = await processReconnectNotices(
     {
@@ -172,5 +196,5 @@ export async function runCheckIns(to: ScheduleToFn, now: Date): Promise<LoopRunC
     return null;
   });
 
-  return { ...checkIns, exams, reconnect, digest };
+  return { ...checkIns, exams, plans, reconnect, digest };
 }

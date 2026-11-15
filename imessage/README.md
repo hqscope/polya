@@ -1,6 +1,6 @@
 # Polya on iMessage
 
-An [eve](https://eve.dev) agent that students text for classwork help. It follows the same study rules as Polya on the web: each course's mode (Open, Guided, Practice, Review) decides how much help is allowed, explanations are grounded in the student's own course materials, and it never sends a bare answer. A background loop also texts short check-ins about upcoming, newly posted, and newly graded assignments that offer to help plan, start, or review, never to do the work, plus reminders for exams students added in Study. Students can practice for those exams by text.
+An [eve](https://eve.dev) agent that students text for classwork help. It follows the same study rules as Polya on the web: each course's mode (Open, Guided, Practice, Review) decides how much help is allowed, explanations are grounded in the student's own course materials, and it never sends a bare answer. A background loop also texts short check-ins about upcoming, newly posted, and newly graded assignments that offer to help plan, start, or review, never to do the work, plus reminders for exams students added in Study. Students can practice for those exams by text, and break an assignment into a few dated steps that Polya texts them about on each step's day.
 
 This is its own deployable, separate from the Polya web app and from the scope-ops iMessage agent. It has its own Photon project, its own Vercel project (Root Directory `imessage`), and its own `package.json`.
 
@@ -27,6 +27,9 @@ agent/
     upcoming_assignments.ts
     check_in_settings.ts
     exam_prep.ts           read-only: upcoming exams, topics weakest first, formulas, mistakes, plan
+    assignment_plans.ts    read-only: the student's assignment plans with numbered, dated steps
+    save_assignment_plan.ts  creates, replaces, or removes the plan for one assignment
+    update_plan_step.ts    marks one step done or moves it to another day
     practice_question.ts   next Study practice question (may ask polya-study to write one)
     answer_practice.ts     grades an answer through polya-study and records it
     recent_study_history.ts  read-only: the student's recent Polya web conversations
@@ -124,6 +127,14 @@ Students add exams in Study on the Polya website (`polya_exams`, with topics, pr
 - `answer_practice` reads the texted answers (choice numbers or letters, numbers, or words) and sends them to `polya-study`'s `submit_attempt`. Grading, recording the attempt, and unlocking the key all happen there, so a texted answer counts exactly like one on the website.
 - `lib/study-api.ts` calls `polya-study` with `POLYA_SUPABASE_SERVICE_ROLE_KEY` as the bearer and the student's id in `x-polya-user-id`, taken from the session auth. `polya-study` accepts that caller for `generate_questions` and `submit_attempt` only, and applies the student's own hourly window, daily caps, AI budget, and ownership checks. `polya-study` has GoTrue verify the key with an admin lookup of that student, which only a service-role key may make. The key must be in JWT form (the legacy service-role key), because the function's gateway verifies JWTs.
 - Timed mock exams stay on the website; the agent links the exam's study page.
+
+## Assignment plans
+
+A student can break an assignment into a few dated steps by text (`instructions/core.md`, "Assignment plans"). Each step is something the student does; the agent never writes the work.
+
+- **Storage** (`lib/plans-db.ts`): one row per (student, assignment) in `polya_imessage_assignment_plans`, steps as a JSON array of `{ title, date, done }`. `item_key` is the assignment's primary reminder key; `item_keys` holds all its keys, so a plan is found from either its Canvas or Gradescope key and a `done` mark under any key ends it. From `supabase/migrations/20261115003953_polya_imessage_assignment_plans.sql`; until it's applied, the tools say plans aren't available and the loop skips plan texts.
+- **Rules** (`lib/plans.ts`, pure): 1 to 8 steps, each dated from the student's local today up to the due date. Saving again replaces the steps and keeps `done` on steps whose wording matches.
+- **Texts** (`lib/plans-runner.ts`): the check-in run has a plan pass after the exam pass. On a day with an unfinished step, from 9 AM to 9 PM local and outside quiet hours, at most one plan text per student per day, assignment due first. Never after the due time, and never once the assignment is marked done or while it's snoozed. Each text is claimed in `polya_imessage_reminders` under `plan:<plan id>:<date>` (kind `plan_step`), so moving a step starts fresh. The hand-off starts with `[polya plan]` (`instructions/check-ins.md`).
 
 ## Personal digest (hub owner only)
 
