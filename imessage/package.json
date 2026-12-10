@@ -26,5 +26,13 @@
     "@types/heic-convert": "^2.1.1",
     "@types/node": "^24.19.2",
     "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "eve": {
+      "undici": "8.12.4"
+    },
+    "@ai-sdk/provider-utils": {
+      "undici": "7.30.1"
+    }
   }
 }
