@@ -930,13 +930,16 @@ async function importCourseSite(
     .eq("course_id", courseId)
     .in("origin", Array.from(WEB_ORIGINS));
   const diff = diffSiteSources(sources, (existingRows ?? []) as ExistingSourceRow[], mode, startUrl);
-  await applySourceDiff(diff);
 
   const changed = diff.toInsert.length + diff.toRefresh.length;
   if (changed > 0) {
-    // Only now: a check that found nothing mustn't leave the course "importing".
+    // Only when something changed: a check that found nothing mustn't leave
+    // the course "importing". Before queueing, so a check that stops partway
+    // leaves the course importing (the sweep finishes it) rather than queued
+    // pages in a complete course.
     await service.from("polya_courses").update({ import_status: "importing" }).eq("id", courseId).eq("user_id", userId);
   }
+  await applySourceDiff(diff);
 
   // Counts only (no content), like the Canvas enumeration log.
   console.log(
