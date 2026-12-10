@@ -1,0 +1,18 @@
+{
+  "id": "dist-binom-offspring",
+  "model": "gemini-4-neon",
+  "effort": "high",
+  "maxTokens": 8192,
+  "raw": "The number of affected children \\(X\\) follows a **binomial distribution**, \\(\\text{Binomial}(4, 0.25)\\) [1, 2].\n\nEach child is an independent trial with probability \\(p = \\frac{1}{4} = 0.25\\) of inheriting the autosomal recessive phenotype from two carrier parents [2]. Across \\(n = 4\\) children, the probability that exactly \\(k\\) are affected is [1]:\n\\[\nP(X = k) = C(4, k)\\,(0.25)^k (0.75)^{4 - k}, \\quad k = 0, 1, 2, 3, 4\n\\]\n\nA few key numbers for this distribution:\n- **Mean:** \\(np = 4(0.25) = 1\\) affected child on average [1].\n- **Variance:** \\(np(1 - p) = 4(0.25)(0.75) = 0.75\\) [1].\n- **Probabilities by outcome:**\n  - \\(P(X = 0) = 0.75^4 \\approx 0.316\\) (the case worked out in lecture) [2]\n  - \\(P(X = 1) \\approx 0.422\\)\n  - \\(P(X = 2) \\approx 0.211\\)\n  - \\(P(X = 3) \\approx 0.047\\)\n  - \\(P(X = 4) \\approx 0.004\\)\n\nIn the distribution explorer below, \\(P(X = 0)\\) is highlighted to match the lecture example. Try adjusting \\(n\\) to see how the shape changes for larger families, or changing \\(p\\) (for instance, to \\(0.5\\) for an autosomal dominant trait from one heterozygous and one unaffected parent).\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Affected Offspring: Binomial(4, 0.25)\",\"summary\":\"Probability distribution for the number of affected children among n = 4 offspring of two carrier parents (p = 0.25), with P(X = 0) ≈ 0.316 highlighted [1, 2]. Sliders let you vary the number of offspring n and the probability p.\",\"cite\":[1,2],\"family\":\"binomial\",\"params\":[{\"name\":\"n\",\"min\":1,\"max\":20,\"step\":1,\"value\":4},{\"name\":\"p\",\"min\":0,\"max\":1,\"step\":0.05,\"value\":0.25}],\"view\":\"density\",\"highlight\":{\"from\":0,\"to\":0}}\n```\n\nAs you drag \\(n\\) up toward 20 while keeping \\(p = 0.25\\), notice what happens to the overall shape of the bars—does it remind you of another distribution from Lecture 11?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 20491,
+  "usage": {
+    "input_tokens": 2057,
+    "output_tokens": 2207,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 690
+  },
+  "at": "2026-12-07T00:00:40.144Z"
+}

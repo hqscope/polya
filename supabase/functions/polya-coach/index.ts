@@ -64,7 +64,12 @@ import {
   transcribePhotosForSearch,
 } from "../_shared/image-query.ts";
 import { buildSources, evidenceBlock, type EvidenceSource, type PolicyMode } from "../_shared/prompts.ts";
-import { addUsage, readSse, TurnAccumulator, ZERO_USAGE, type StreamUsage } from "../_shared/anthropic-stream.ts";
+import { historyFetchLimit, historyWindowSize, withHistoryBreakpoint } from "../_shared/history-cache.ts";
+import { addUsage, ZERO_USAGE, type StreamUsage } from "../_shared/anthropic-stream.ts";
+import { modelChain, providerFor, teachingConfig } from "../_shared/teaching-model.ts";
+import { createTeachingClient, shouldFallBack, type CallOutcome, type TeachingClient } from "../_shared/teaching-client.ts";
+import type { TeachingMessage } from "../_shared/gemini-stream.ts";
+import { visualNote, VisualTurn, type VisualOut } from "../_shared/visual-turn.ts";
 import { COACH_TOOLS, decideNext, TOOL_KIND, validateToolInput, type ToolContext, type ToolInput, type ToolName } from "../_shared/coach-tools.ts";
 import {
   attemptEventText,
@@ -97,20 +102,29 @@ import type { PartKey, PartResponse, PartResult } from "../_shared/study-grade.t
 import type { PublicPart } from "../_shared/study-questions.ts";
 import type { MockReport } from "../_shared/study-mock.ts";
 
-// claude-sonnet-5 has a row in ai-budget.ts MODEL_PRICES (a file that must stay
-// byte-identical across three repos), so budget estimates are exact.
-const COACH_MODEL = "claude-sonnet-5";
+// The teaching model (teaching-model.ts): claude-sonnet-5 unless
+// POLYA_TEACHING_MODEL picks gemini-4-neon. Both have rows in ai-budget.ts
+// MODEL_PRICES (a file that must stay byte-identical across three repos), so
+// budget estimates are exact.
+const env = (name: string) =>
+  (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get(name);
+const TEACHING = teachingConfig(env);
+if (TEACHING.unknownModel) {
+  console.warn(`[polya-coach] POLYA_TEACHING_MODEL "${TEACHING.unknownModel}" isn't a teaching model; using ${TEACHING.model}`);
+}
 const COACH_MAX_TOKENS = 8_000; // thinking counts against it
-const COACH_EFFORT = "medium"; // pinned: changing it would invalidate the cache
+const COACH_EFFORT = "medium"; // pinned: changing it would invalidate the cache (Gemini: the same thinking level)
 const COACH_MAX_CALLS = 3;
 const COACH_MAX_SEARCHES = 2;
+// The newest 12 to 17 stored rows: the window's start moves in steps so the
+// cached history prefix survives between turns (history-cache.ts).
 const HISTORY_ROWS = 12;
 // The edge function's wall clock is 150 s (Free plan). Leave room to persist.
 const TURN_DEADLINE_MS = 110_000;
 const CALL_TIMEOUT_MS = 85_000;
 const MIN_CALL_MS = 20_000;
-const ANTHROPIC_KEY = (globalThis as { Deno?: { env: { get(k: string): string | undefined } } })
-  .Deno?.env.get("ANTHROPIC_API_KEY") ?? "";
+const ANTHROPIC_KEY = env("ANTHROPIC_API_KEY") ?? "";
+const GEMINI_KEY = env("GEMINI_API_KEY") ?? "";
 
 const UNAVAILABLE = "Polya couldn't answer just now. Please try again in a moment.";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -308,7 +322,8 @@ async function handleTurn(request: Request, userId: string, body: CoachBody, isA
   // A typed message also sees the photos from the student's previous photo
   // message while the conversation is still on them; an action never does.
   let photos: TurnPhotos = { current: [], earlier: [], blocks: [] };
-  if (!event) photos = (await loadTurnPhotos(userId, photoPaths, context.recentRows, signedPhotos)) ?? photos;
+  // Earlier photos come from the newest HISTORY_ROWS rows, as before the stepped window.
+  if (!event) photos = (await loadTurnPhotos(userId, photoPaths, context.recentRows.slice(0, HISTORY_ROWS), signedPhotos)) ?? photos;
   const photoChars = (photos.current.length + photos.earlier.length) * CHAT_IMAGE_INPUT_CHARS;
 
   // What this message's photos say, for the course search only (the coach
@@ -330,22 +345,39 @@ async function handleTurn(request: Request, userId: string, body: CoachBody, isA
   const units = await retrieve(userClient, exam.course_id, retrievalQuery, excludeRoles);
   const sources: EvidenceSource[] = buildSources(units);
 
-  const systemBlocks = buildCoachSystemBlocks(context.courseName, context.mode, context.studyNote);
+  const systemBlocks = buildCoachSystemBlocks(context.courseName, context.mode, context.studyNote, {
+    visuals: TEACHING.visuals ? { allowHtml: TEACHING.visualsHtml } : null,
+  });
   const userTurn = buildCoachUserTurn({
     examState: context.examState,
     evidence: evidenceBlock(sources, units),
     message: message !== null ? messageWithPhotos(message, photos.current.length, photos.earlier.length) : undefined,
     eventText: target.eventText ?? undefined,
   });
-  const messages: unknown[] = [
-    ...context.history,
+  // Breakpoints: the system policy block, the end of the stored history (read
+  // by the next turn), and this turn's user message (read by this turn's
+  // later calls). Three of the four allowed; no tool definition carries one.
+  const messages: TeachingMessage[] = [
+    ...withHistoryBreakpoint(context.history),
     {
       role: "user",
-      content: [...photos.blocks, { type: "text", text: userTurn, cache_control: { type: "ephemeral" } }],
+      content: [...photos.blocks, { type: "text" as const, text: userTurn, cache_control: { type: "ephemeral" as const } }],
     },
   ];
-  const firstBody = requestBody(systemBlocks, messages, false);
-  if ((await claimModelBudget(userId, firstBody, photoChars)) !== "ok") return aiBusyResponse({ headers: corsHeaders });
+  const newClient = (model: string) =>
+    createTeachingClient({
+      model,
+      system: systemBlocks,
+      messages,
+      tools: COACH_TOOLS,
+      maxTokens: COACH_MAX_TOKENS,
+      effort: COACH_EFFORT,
+      lastCallNote: LAST_CALL_NOTE,
+      anthropic: { apiKey: ANTHROPIC_KEY },
+      geminiKey: GEMINI_KEY,
+    });
+  const firstClient = newClient(TEACHING.model);
+  if ((await claimModelBudget(userId, firstClient, {}, photoChars)) !== "ok") return aiBusyResponse({ headers: corsHeaders });
 
   if (!conversationId) {
     const { data, error } = await service
@@ -363,8 +395,8 @@ async function handleTurn(request: Request, userId: string, body: CoachBody, isA
     conversationId,
     today,
     mode: context.mode,
-    systemBlocks,
-    messages,
+    client: firstClient,
+    newClient,
     sources,
     excludeRoles,
     userClient,
@@ -580,11 +612,11 @@ async function loadContext(
     conversationId
       ? service
         .from("polya_messages")
-        .select("role, content, meta")
+        .select("role, content, meta", { count: "exact" })
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: false })
-        .limit(HISTORY_ROWS)
-      : Promise.resolve({ data: [] }),
+        .limit(historyFetchLimit(HISTORY_ROWS))
+      : Promise.resolve({ data: [], count: 0 }),
   ]);
 
   const topicRows = (topics.data ?? []) as TopicRow[];
@@ -660,7 +692,10 @@ async function loadContext(
     });
   }
 
-  const historyData = ((historyRows as { data: unknown }).data ?? []) as { role: string; content: string; meta: unknown }[];
+  // The stepped window (history-cache.ts); without a count, the newest HISTORY_ROWS rows.
+  const historyCount = (historyRows as { count?: number | null }).count;
+  const historyData = (((historyRows as { data: unknown }).data ?? []) as { role: string; content: string; meta: unknown }[])
+    .slice(0, typeof historyCount === "number" ? historyWindowSize(historyCount, HISTORY_ROWS) : HISTORY_ROWS);
   const mode = ((policy.data as { mode?: string } | null)?.mode ?? "guided") as PolicyMode;
   return {
     courseName: ((course.data as { name?: string } | null)?.name) ?? "your course",
@@ -744,24 +779,31 @@ async function missedDetails(
 // ---------------------------------------------------------------------------
 // Model calls.
 // ---------------------------------------------------------------------------
-function requestBody(systemBlocks: unknown[], messages: unknown[], last: boolean): Record<string, unknown> {
-  return {
-    model: COACH_MODEL,
-    max_tokens: COACH_MAX_TOKENS,
-    stream: true,
-    tools: COACH_TOOLS,
-    tool_choice: { type: last ? "none" : "auto" },
-    output_config: { effort: COACH_EFFORT },
-    system: systemBlocks,
-    messages,
-  };
-}
+// Every call of a turn sends tool_choice "auto": a different tool_choice on
+// the last call would drop the messages cache the earlier calls wrote. The
+// last call has no next call to read a tool result, so it carries a note not
+// to call tools (teaching-client.ts adds it after the latest tool results,
+// leaving the cached prefix untouched), and streamTurn ignores any it calls
+// anyway; only if it then wrote no text is it asked again with `toolsOff`
+// (tool_choice "none").
+const LAST_CALL_NOTE =
+  "This is the last step of this turn. Reply to the student in text now, using what you have; don't call any tools.";
 
-// Photos go to Claude as links, so their size isn't in the JSON: `photoChars`
-// adds what they really cost.
-async function claimModelBudget(userId: string, body: Record<string, unknown>, photoChars = 0) {
-  const inputChars = JSON.stringify({ system: body.system, tools: body.tools, messages: body.messages }).length + photoChars;
-  return await claimAiBudget(service, "anthropic", userId, estimateModelUnits(COACH_MODEL, inputChars, COACH_MAX_TOKENS));
+// Photos go to the model as links, so their size isn't in the JSON: `photoChars`
+// adds what they really cost. A Gemini call is charged to the Gemini budget.
+async function claimModelBudget(
+  userId: string,
+  client: TeachingClient,
+  options: { last?: boolean; toolsOff?: boolean },
+  photoChars = 0,
+) {
+  const inputChars = client.requestChars(options) + photoChars;
+  return await claimAiBudget(
+    service,
+    providerFor(client.model),
+    userId,
+    estimateModelUnits(client.model, inputChars, COACH_MAX_TOKENS),
+  );
 }
 
 interface TurnArgs {
@@ -770,8 +812,10 @@ interface TurnArgs {
   conversationId: string;
   today: string;
   mode: PolicyMode;
-  systemBlocks: unknown[];
-  messages: unknown[];
+  /** The first call's client (its budget is already claimed). */
+  client: TeachingClient;
+  /** A fresh client on another model, for a turn that falls back before anything happened. */
+  newClient: (model: string) => TeachingClient;
   sources: EvidenceSource[];
   excludeRoles: string[];
   userClient: ReturnType<typeof createUserClient>;
@@ -840,13 +884,43 @@ function streamTurn(args: TurnArgs): Response {
         newId: () => crypto.randomUUID(),
       });
 
+      // Text goes through the visuals splitter: a checked visual becomes a
+      // segment where it appeared; a failed one leaves only the text.
+      const visuals = new VisualTurn(TEACHING.visuals, {
+        mode: args.mode,
+        sourceCount: sources.length,
+        allowHtml: TEACHING.visualsHtml,
+      });
+      const sendVisual = (outs: VisualOut[]) => {
+        for (const out of outs) {
+          if (out.type === "text") pushText(out.text);
+          else if (out.type === "visual_pending") send("visual_pending", { index: out.index });
+          else if (out.type === "visual") {
+            segments.push({ type: "visual", index: out.index, spec: out.spec });
+            send("visual", { index: out.index, spec: out.spec });
+          } else send("visual_error", { index: out.index });
+        }
+      };
+
+      // A turn falls back to Claude only while nothing has happened in it:
+      // no text or visual shown and no tool run. Afterwards a failure ends the
+      // turn, because starting over would repeat what the tools already did.
+      const chain = modelChain(args.client.model);
+      let chainAt = 0;
+      let client = args.client;
+      let answeredBy = client.model;
+      const untouched = () => segments.length === 0 && toolsUsed.length === 0 && !visuals.shown;
+
+      // Set once the last call came back with no text: it is asked once more
+      // with tool_choice "none".
+      let lastWithoutTools = false;
       try {
         for (let callIndex = 0; callIndex < COACH_MAX_CALLS; callIndex++) {
           const elapsed = Date.now() - started;
           if (callIndex > 0 && TURN_DEADLINE_MS - elapsed < MIN_CALL_MS) break;
           const last = callIndex === COACH_MAX_CALLS - 1;
-          const body = requestBody(args.systemBlocks, args.messages, last);
-          if (callIndex > 0 && (await claimModelBudget(args.userId, body, args.photoChars)) !== "ok") {
+          const options = { last, toolsOff: lastWithoutTools };
+          if (callIndex > 0 && (await claimModelBudget(args.userId, client, options, args.photoChars)) !== "ok") {
             failure = { error: AI_BUSY_MESSAGE, code: "busy" };
             break;
           }
@@ -854,59 +928,80 @@ function streamTurn(args: TurnArgs): Response {
           const abort = new AbortController();
           const timer = setTimeout(() => abort.abort(), Math.min(CALL_TIMEOUT_MS, TURN_DEADLINE_MS - elapsed));
           calls++;
-          const accumulator = new TurnAccumulator();
           newTextBlock = callIndex > 0;
+          let result: CallOutcome | "threw";
           try {
-            const response = await fetch("https://api.anthropic.com/v1/messages", {
-              method: "POST",
-              signal: abort.signal,
-              headers: {
-                "x-api-key": ANTHROPIC_KEY,
-                "anthropic-version": "2023-06-01",
-                "content-type": "application/json",
-              },
-              body: JSON.stringify(body),
-            });
-            if (!response.ok || !response.body) {
-              const detail = await response.text().catch(() => "");
-              console.error("[polya-coach] anthropic error:", response.status, detail.slice(0, 300));
-              failure = { error: response.status === 529 || response.status === 429 ? AI_BUSY_MESSAGE : UNAVAILABLE, code: response.status === 529 || response.status === 429 ? "busy" : "unavailable" };
-              break;
-            }
-            for await (const event of readSse(response.body)) {
-              const out = accumulator.onEvent(event);
-              if (out.text) pushText(out.text);
-              if (out.toolStarted) {
+            result = await client.call({ ...options, signal: abort.signal }, (out) => {
+              if (out.text) sendVisual(visuals.push(out.text));
+              // The last call's tools never run, so it shows no tool status.
+              if (out.toolStarted && !last) {
                 send("status", { state: out.toolStarted === "ask_question" ? "writing_question" : out.toolStarted === "search_course" ? "searching" : "working" });
               }
-            }
+            });
           } catch (error) {
             const timedOut = abort.signal.aborted;
-            console.error(`[polya-coach] call ${callIndex + 1} failed${timedOut ? " (timeout)" : ""}:`, error);
-            failure = timedOut
-              ? { error: "That took longer than expected. Please try again.", code: "slow" }
-              : { error: UNAVAILABLE, code: "unavailable" };
-            break;
+            console.error(`[polya-coach] ${client.model} call ${callIndex + 1} failed${timedOut ? " (timeout)" : ""}:`, error);
+            if (timedOut) {
+              failure = { error: "That took longer than expected. Please try again.", code: "slow" };
+              break;
+            }
+            result = "threw";
           } finally {
             clearTimeout(timer);
           }
 
-          const result = accumulator.result();
-          usage = addUsage(usage, result.usage);
-          if (result.error) {
-            console.error("[polya-coach] stream error event:", result.error);
+          const hasNext = chainAt + 1 < chain.length;
+          if (shouldFallBack(result, !untouched(), hasNext)) {
+            const next = chain[++chainAt];
+            const reason = result === "threw" ? "stream error" : !result.ok ? `HTTP ${result.status}` : result.blocked ?? result.error;
+            console.warn(`[polya-coach] ${client.model} didn't answer (${reason}); retrying the turn on ${next}`);
+            client = args.newClient(next);
+            if ((await claimModelBudget(args.userId, client, {}, args.photoChars)) !== "ok") {
+              failure = { error: AI_BUSY_MESSAGE, code: "busy" };
+              break;
+            }
+            answeredBy = next;
+            callIndex = -1;
+            lastWithoutTools = false;
+            continue;
+          }
+          if (result === "threw") {
             failure = { error: UNAVAILABLE, code: "unavailable" };
             break;
           }
-          if (result.stopReason === "refusal") {
+          if (!result.ok) {
+            console.error(`[polya-coach] ${client.model} error:`, result.status, result.detail);
+            const busy = result.status === 529 || result.status === 429;
+            failure = { error: busy ? AI_BUSY_MESSAGE : UNAVAILABLE, code: busy ? "busy" : "unavailable" };
+            break;
+          }
+          usage = addUsage(usage, result.usage);
+          if (result.blocked) {
             failure = { error: "Polya couldn't help with that one. Try asking it a different way.", code: "declined" };
+            break;
+          }
+          if (result.error) {
+            console.error(`[polya-coach] ${client.model} stream error:`, result.error);
+            failure = { error: UNAVAILABLE, code: "unavailable" };
+            break;
+          }
+          // The last call never runs tools: there is no next call to read
+          // their results. A reply with no text is asked once more with tools
+          // off (the student must get an answer); otherwise the turn ends here.
+          if (last) {
+            if (!result.wroteText && !lastWithoutTools) {
+              if (result.toolUses.length > 0) console.warn("[polya-coach] last call wrote only tool calls; asking again without tools");
+              lastWithoutTools = true;
+              callIndex--; // repeat the last call
+              continue;
+            }
             break;
           }
           // A reply cut off mid tool call: never run a half-written tool.
           if (result.stopReason === "max_tokens" && result.toolUses.length > 0) break;
 
           const outcomes: { name: string; ok: boolean }[] = [];
-          const toolResults: unknown[] = [];
+          const toolResults: { id: string; name: string; content: string; isError: boolean }[] = [];
           for (const use of result.toolUses) {
             toolsUsed.push(use.name);
             const ran = await runTool(use, args, toolCtx(), sources, {
@@ -915,32 +1010,32 @@ function streamTurn(args: TurnArgs): Response {
               pushBlock,
               send,
               last,
+              model: answeredBy,
             });
             outcomes.push({ name: use.name, ok: ran.ok });
-            toolResults.push({
-              type: "tool_result",
-              tool_use_id: use.id,
-              content: ran.content,
-              ...(ran.ok ? {} : { is_error: true }),
-            });
+            toolResults.push({ id: use.id, name: use.name, content: ran.content, isError: !ran.ok });
           }
+          visuals.setSourceCount(sources.length);
 
           const turnHasText = segments.some((s) => s.type === "text" && s.text.trim());
           const next = decideNext({ stopReason: result.stopReason, outcomes, callIndex, maxCalls: COACH_MAX_CALLS, turnHasText });
           if (next === "end") break;
-          args.messages.push({ role: "assistant", content: result.content });
-          args.messages.push({ role: "user", content: toolResults });
+          client.appendToolRound(toolResults);
         }
+        sendVisual(visuals.end());
       } catch (error) {
         console.error("[polya-coach] turn failed:", error);
         failure = { error: UNAVAILABLE, code: "unavailable" };
       }
+      if (answeredBy !== args.client.model) console.info(`[polya-coach] answered by ${answeredBy} after ${args.client.model}`);
+      for (const f of visuals.failures) console.warn(`[polya-coach] visual ${f.index} (${f.kind}) not shown: ${f.code}: ${f.detail}`);
+      for (const d of visuals.droppedItems) console.warn(`[polya-coach] visual ${d.index}: quiz item dropped: ${d.detail}`);
 
       // Save whatever the student saw. A turn that produced nothing is not
       // saved, so the student (or the page) can simply try again.
       let messageId: string | null = null;
       if (segments.length > 0) {
-        messageId = await persist(args, segments, sources, usage, { calls, tools: toolsUsed, failed: failure?.code ?? null });
+        messageId = await persist(args, segments, sources, usage, answeredBy, { calls, tools: toolsUsed, failed: failure?.code ?? null });
       }
       await trackServer(args.userId, "coach_turn", args.exam.course_id, {
         kind: args.eventMeta?.kind ?? "message",
@@ -950,7 +1045,9 @@ function streamTurn(args: TurnArgs): Response {
         failed: failure?.code ?? null,
         input_tokens: usage.input_tokens,
         cache_read_tokens: usage.cache_read_input_tokens,
+        cache_write_tokens: usage.cache_creation_input_tokens,
       });
+      await logVisualFailures(args, messageId, answeredBy, visuals);
       if (failure) send("error", failure);
       send("done", { message_id: messageId, usage });
       if (open) {
@@ -980,6 +1077,8 @@ interface RunHooks {
   pushBlock: (block: CoachBlock) => void;
   send: (event: string, data: unknown) => void;
   last: boolean;
+  /** The model answering this turn, saved with any question it writes. */
+  model: string;
 }
 
 type Ran = { ok: boolean; content: string };
@@ -1047,7 +1146,7 @@ async function execute(input: ToolInput, args: TurnArgs, sources: EvidenceSource
           stem: question.stem,
           parts: question.parts,
           sources,
-          model: COACH_MODEL,
+          model: hooks.model,
         })
         .select("id")
         .single();
@@ -1177,11 +1276,14 @@ async function persist(
   segments: CoachSegment[],
   sources: EvidenceSource[],
   usage: StreamUsage,
+  model: string,
   meta: { calls: number; tools: string[]; failed: string | null },
 ): Promise<string | null> {
   const topicTitle = (id: string) => args.context.topics.find((t) => t.id === id)?.title ?? null;
   const content = segments
-    .map((s) => (s.type === "text" ? s.text.trim() : blockSummary(s.block, topicTitle)))
+    .map((s) =>
+      s.type === "text" ? s.text.trim() : s.type === "block" ? blockSummary(s.block, topicTitle) : s.spec ? visualNote(s.spec) : ""
+    )
     .filter(Boolean)
     .join("\n\n");
   try {
@@ -1202,7 +1304,7 @@ async function persist(
         blocks: segments,
         sources,
         policy_mode: args.mode,
-        model: COACH_MODEL,
+        model,
         usage,
         meta: { kind: "turn", ...meta },
       })
@@ -1217,4 +1319,23 @@ async function persist(
     console.error("[polya-coach] persist failed:", error);
     return null;
   }
+}
+
+// Visuals that failed validation, for polya_visual_events (no text, codes only).
+async function logVisualFailures(args: TurnArgs, messageId: string | null, model: string, turn: VisualTurn): Promise<void> {
+  if (turn.failures.length === 0) return;
+  const { error } = await service.from("polya_visual_events").insert(
+    turn.failures.map((failure) => ({
+      user_id: args.userId,
+      conversation_id: args.conversationId,
+      message_id: messageId,
+      surface: "coach",
+      visual_index: Math.min(failure.index, 9),
+      kind: failure.kind,
+      model,
+      event: "validation_error",
+      error_code: failure.code,
+    })),
+  );
+  if (error) console.error("[polya-coach] visual event log failed:", error.message);
 }

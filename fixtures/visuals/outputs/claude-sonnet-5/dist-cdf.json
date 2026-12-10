@@ -1,0 +1,17 @@
+{
+  "id": "dist-cdf",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Good question — these are two different ways of describing the same distribution.\n\n**Density (PDF)** – at a given value x, it tells you the relative likelihood of landing near x. For a continuous variable like the normal, the height of the curve itself isn't a probability (a single point has probability 0); what matters is the *area* under the curve between two values. The normal's density is the familiar bell shape, peaked at μ and spreading out according to σ [4].\n\n**Cumulative distribution (CDF)** – at a value x, it tells you \\( P(X \\le x) \\), the total probability accumulated from \\(-\\infty\\) up to x. For a normal, this is an S-shaped curve: it starts near 0, rises through 0.5 at \\(x = \\mu\\) (half the area is below the mean), and approaches 1 as x grows.\n\nSo the CDF at any point is just the running total of area under the density curve up to that point — density is the rate of accumulation, CDF is the accumulated total.\n\nThis connects to the empirical rule you've seen: about 68% of values fall within one σ of μ, 95% within two σ, 99.7% within three σ [4]. Those percentages are just differences of the CDF at μ±σ, μ±2σ, μ±3σ. And the z-score \\( z = (x-\\mu)/\\sigma \\) [5] is how you convert any x into \"how many σ away from the mean,\" which is what lets you read off probabilities from a standard normal table regardless of the original μ and σ.\n\nTry the toggle below — switch between density and CDF for the same normal curve and watch how the bell shape relates to the S-curve.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Normal: Density vs. CDF\",\"summary\":\"The same normal distribution shown as a density (bell curve) and as a cumulative distribution (S-curve); changing mu and sigma shifts and stretches both.\",\"cite\":[4,5],\"family\":\"normal\",\"params\":[{\"name\":\"mu\",\"min\":-5,\"max\":5,\"step\":0.5,\"value\":0},{\"name\":\"sigma\",\"min\":0.5,\"max\":3,\"step\":0.25,\"value\":1}],\"view\":\"density\",\"highlight\":{\"from\":-1,\"to\":1}}\n```\n\nDoes the relationship between the two curves make sense, or do you want to walk through how an area under the density becomes a single point on the CDF?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8910,
+  "usage": {
+    "input_tokens": 838,
+    "output_tokens": 797,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:01.291Z"
+}

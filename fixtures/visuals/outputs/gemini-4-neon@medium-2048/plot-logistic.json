@@ -1,0 +1,18 @@
+{
+  "id": "plot-logistic",
+  "model": "gemini-4-neon",
+  "effort": "medium",
+  "maxTokens": 2048,
+  "raw": "",
+  "stopReason": "max_tokens",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 16826,
+  "usage": {
+    "input_tokens": 2580,
+    "output_tokens": 2048,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:36.477Z"
+}

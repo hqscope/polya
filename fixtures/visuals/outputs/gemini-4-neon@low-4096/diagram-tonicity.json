@@ -1,0 +1,18 @@
+{
+  "id": "diagram-tonicity",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Osmosis is the diffusion of water across a selectively permeable membrane toward the side with the higher solute concentration [6]. Here is how an animal cell responds in each type of solution (shown in the diagram below):\n\n- **Hypotonic solution:** The outside solution has a lower solute concentration than the inside of the cell, so net water moves *into* the cell and it swells [6].\n- **Isotonic solution:** Your lecture excerpt doesn't mention isotonic solutions directly, but in general biology an isotonic solution has the same solute concentration as the cell. Water moves in and out at equal rates, so there is no net change and the cell keeps its normal shape.\n- **Hypertonic solution:** The outside solution has a higher solute concentration than the inside of the cell, so net water moves *out* of the cell and it shrinks [6].\n\n```polya-visual\n{\"kind\":\"labeled_diagram\",\"title\":\"Animal cell in hypotonic, isotonic, and hypertonic solutions\",\"summary\":\"Three animal cells side by side showing net water movement by osmosis: in a hypotonic solution water enters and the cell swells, in an isotonic solution water moves in and out equally so the cell keeps its normal shape, and in a hypertonic solution water leaves and the cell shrinks.\",\"cite\":[6],\"width\":540,\"height\":210,\"shapes\":[{\"type\":\"circle\",\"cx\":90,\"cy\":115,\"r\":44,\"color\":\"blue\",\"fill\":false},{\"type\":\"line\",\"x1\":20,\"y1\":115,\"x2\":42,\"y2\":115,\"color\":\"blue\",\"arrow\":true},{\"type\":\"line\",\"x1\":160,\"y1\":115,\"x2\":138,\"y2\":115,\"color\":\"blue\",\"arrow\":true},{\"type\":\"circle\",\"cx\":270,\"cy\":115,\"r\":32,\"color\":\"green\",\"fill\":false},{\"type\":\"line\",\"x1\":210,\"y1\":108,\"x2\":234,\"y2\":108,\"color\":\"green\",\"arrow\":true},{\"type\":\"line\",\"x1\":234,\"y1\":122,\"x2\":210,\"y2\":122,\"color\":\"green\",\"arrow\":true},{\"type\":\"line\",\"x1\":330,\"y1\":108,\"x2\":306,\"y2\":108,\"color\":\"green\",\"arrow\":true},{\"type\":\"line\",\"x1\":306,\"y1\":122,\"x2\":330,\"y2\":122,\"color\":\"green\",\"arrow\":true},{\"type\":\"circle\",\"cx\":450,\"cy\":115,\"r\":22,\"color\":\"red\",\"fill\":false},{\"type\":\"line\",\"x1\":424,\"y1\":115,\"x2\":398,\"y2\":115,\"color\":\"red\",\"arrow\":true},{\"type\":\"line\",\"x1\":476,\"y1\":115,\"x2\":502,\"y2\":115,\"color\":\"red\",\"arrow\":true}],\"labels\":[{\"x\":90,\"y\":28,\"text\":\"Hypotonic\"},{\"x\":90,\"y\":46,\"text\":\"Water moves in\"},{\"x\":90,\"y\":185,\"text\":\"Cell swells\"},{\"x\":270,\"y\":28,\"text\":\"Isotonic\"},{\"x\":270,\"y\":46,\"text\":\"No net movement\"},{\"x\":270,\"y\":185,\"text\":\"Normal shape\"},{\"x\":450,\"y\":28,\"text\":\"Hypertonic\"},{\"x\":450,\"y\":46,\"text\":\"Water moves out\"},{\"x\":450,\"y\":185,\"text\":\"Cell shrinks\"}]}\n```\n\nWould you like to test yourself with a quick scenario on predicting which way water moves?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 16376,
+  "usage": {
+    "input_tokens": 2657,
+    "output_tokens": 2092,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:05:36.183Z"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "dist-binom-shape",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "The binomial distribution counts successes in \\(n\\) independent trials, each with success probability \\(p\\) [1]. Its shape depends on both:\n\n**Effect of \\(p\\):**\n- At \\(p = 0.5\\), the distribution is symmetric around \\(np\\).\n- As \\(p\\) moves toward 0 or 1, the distribution becomes skewed — skewed right for small \\(p\\), skewed left for large \\(p\\), because outcomes pile up near one end (0 or \\(n\\)).\n\n**Effect of \\(n\\):**\n- Larger \\(n\\) spreads the distribution over more possible values of \\(k\\) and makes it look smoother and more bell-shaped, even if \\(p\\) is far from 0.5.\n- The mean is \\(np\\) and variance is \\(np(1-p)\\) [1], so both the center and the spread grow with \\(n\\).\n\nA concrete anchor from your course: with \\(n = 4\\) and \\(p = 0.25\\) (offspring with a recessive phenotype), \\(P(\\text{0 affected}) = 0.75^4 \\approx 0.316\\) [2] — notice this is the single largest probability, since the distribution is skewed right (most mass sits near 0 because \\(p\\) is small).\n\nAs a rule of thumb, when \\(np\\) and \\(n(1-p)\\) are both reasonably large (often cited as both ≥ 5 or so), the binomial starts to look close to a normal curve — this connects to the CLT idea that sums of many independent trials trend toward normality [7].\n\nTry the sliders below to see how changing \\(n\\) and \\(p\\) reshapes the distribution — watch what happens to symmetry and spread.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Binomial shape vs. n and p\",\"summary\":\"Shows how the binomial distribution's symmetry and spread change as you adjust the number of trials n and the success probability p.\",\"cite\":[1,2],\"family\":\"binomial\",\"params\":[{\"name\":\"n\",\"min\":1,\"max\":30,\"step\":1,\"value\":4},{\"name\":\"p\",\"min\":0,\"max\":1,\"step\":0.05,\"value\":0.25}],\"view\":\"density\",\"highlight\":{\"from\":0,\"to\":0}}\n```\n\nWant to try a specific case — like how the shape looks with a very small \\(p\\) but large \\(n\\)?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8244,
+  "usage": {
+    "input_tokens": 830,
+    "output_tokens": 808,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:54.094Z"
+}

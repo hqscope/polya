@@ -1,0 +1,17 @@
+{
+  "id": "plot-logistic-rate",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Logistic growth is fastest at \\(N = K/2\\) [2]. Here's why: in \\(dN/dt = rN(1-N/K)\\) [2], dN/dt is the product of two terms — \\(N\\) (which grows) and \\((1-N/K)\\) (which shrinks as N approaches K). The product of a growing and a shrinking term peaks at the midpoint, which you can confirm with calculus (take the derivative of dN/dt with respect to N, set it to zero) or just see in the plot below.\n\nTry moving the K slider and watch where the curve peaks — it should always land at N = K/2.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Logistic growth rate vs. population size\",\"summary\":\"Plots dN/dt = rN(1-N/K) as a function of N, showing the growth rate rises then falls, peaking at N = K/2.\",\"cite\":[2],\"x\":{\"label\":\"N (population size)\",\"min\":0,\"max\":10000},\"y\":{\"label\":\"dN/dt\",\"min\":0,\"max\":null},\"curves\":[{\"expr\":\"r*x*(1-x/K)\",\"label\":\"dN/dt\"}],\"sliders\":[{\"name\":\"r\",\"label\":\"r (per hour)\",\"min\":0.1,\"max\":1,\"step\":0.1,\"value\":0.5},{\"name\":\"K\",\"label\":\"K (carrying capacity)\",\"min\":1000,\"max\":10000,\"step\":500,\"value\":10000}]}\n```\n\nNotice the curve is a downward parabola in N — zero at both \\(N=0\\) and \\(N=K\\), and highest exactly halfway between them. Does that match what you'd expect from the population's behavior over time too (the S-shaped curve in [3])?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 5805,
+  "usage": {
+    "input_tokens": 595,
+    "output_tokens": 549,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:42.982Z"
+}

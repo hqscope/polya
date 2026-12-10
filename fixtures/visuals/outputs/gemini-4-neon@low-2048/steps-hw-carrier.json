@@ -1,0 +1,18 @@
+{
+  "id": "steps-hw-carrier",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 2048,
+  "raw": "Assuming the population is in Hardy–Weinberg equilibrium, we can find the carrier frequency (heterozygotes, \\(Aa\\)) in four steps:\n\n1. **Identify \\(q^2\\) from the recessive phenotype.**  \n   Individuals with the recessive phenotype have genotype \\(aa\\), which occurs at frequency \\(q^2\\) [2]. Since 16% of the population shows this phenotype,\n   \\[q^2 = 0.16\\] [4]\n\n2. **Find the recessive allele frequency \\(q\\).**  \n   Take the square root of \\(q^2\\):\n   \\[q = \\sqrt{0.16} = 0.4\\] [4]\n\n3. **Find the dominant allele frequency \\(p\\).**  \n   For a gene with two alleles, the allele frequencies must add up to 1 (\\(p + q = 1\\)) [1]:\n   \\[p = 1 - 0.4 = 0.6\\] [4]\n\n4. **Calculate the carrier frequency \\(2pq\\).**  \n   Carriers are heterozygotes (\\(Aa\\)), which have genotype frequency \\(2pq\\) [2]:\n   \\[2pq = 2 \\times 0.6 \\times 0.4 = 0.48\\] [4]\n\nSo **48%** of the population are carriers [4]. You can also click through the steps below to review each calculation one at a time.\n\n```polya-visual\n{\n  \"kind\": \"step_reveal\",\n  \"title\": \"Finding Carrier Frequency from Recessive Phenotype\",\n  \"summary\": \"A four-step walkthrough finding the carrier frequency (2pq = 0.48) when 16% of a population has the recessive phenotype.\",\n  \"cite\": [1, 2, 4],\n  \"steps\": [\n    {\"title\": \"1. Set up q²\", \"body\": \"The recessive phenotype (aa) has frequency q² [2]. Since 16% of the population shows it, q² = 0.16 [4].\"},\n    {\"title\": \"2. Solve for q\", \"body\": \"Take the square root to find the recessive allele frequency: q = √0.16 = 0.4 [4].\"},\n    {\"title\": \"3. Solve for p\", \"body\": \"Because allele frequencies sum to 1 (p + q = 1) [1], we get p = 1 − 0.4 = 0.6 [4].\"},\n    {\"title\": \"4. Calculate carrier frequency (2pq)\", \"body\": \"Carriers are heterozygotes (Aa) with frequency 2pq [2]: 2 × 0.6 × 0.4 = 0.48 [4].\"}\n  ],\n  \"final\": \"The carrier frequency is 0.48 (48% of the population) [4].\"\n}\n```\n\nWould you like to try a similar problem with a different percentage to practice?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 12599,
+  "usage": {
+    "input_tokens": 2559,
+    "output_tokens": 1587,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:32.250Z"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "quiz-growth",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Here is a quick four-question quiz on exponential and logistic growth from Lecture 13 [1]–[5]. It covers growth rates, doubling time, carrying capacity, and \\(r\\)- vs. \\(K\\)-selected species.\n\nTry the quiz below, and let me know if you want to walk through any of the questions afterward.\n\n```polya-visual\n{\n  \"kind\": \"quiz\",\n  \"title\": \"Exponential vs. Logistic Growth\",\n  \"summary\": \"A four-question quiz testing key differences between exponential and logistic growth, doubling time, peak growth rate, and r- vs. K-selected species.\",\n  \"cite\": [1, 2, 4, 5],\n  \"items\": [\n    {\n      \"type\": \"mc\",\n      \"prompt\": \"In logistic growth with carrying capacity K, at what population size N is the growth rate dN/dt fastest?\",\n      \"options\": [\n        {\"text\": \"N = K / 2\", \"expr\": \"\", \"correct\": true},\n        {\"text\": \"N = K\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"N = 0\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"N = 2K\", \"expr\": \"\", \"correct\": false}\n      ],\n      \"explanation\": \"In logistic growth, dN/dt = rN(1 − N/K) reaches its maximum when N = K/2 and drops to zero when N reaches K [2].\"\n    },\n    {\n      \"type\": \"numeric\",\n      \"prompt\": \"A bacterial culture grows exponentially with r = 0.5 per hour. What is its doubling time in hours? (You can enter a decimal or an expression like ln(2)/0.5.)\",\n      \"answer_expr\": \"ln(2)/0.5\",\n      \"explanation\": \"For exponential growth, the doubling time is ln(2)/r [1]. With r = 0.5 per hour [4], that gives ln(2)/0.5 ≈ 1.39 hours.\"\n    },\n    {\n      \"type\": \"mc\",\n      \"prompt\": \"How does the per-capita growth rate behave in exponential growth compared to logistic growth?\",\n      \"options\": [\n        {\"text\": \"It stays constant in exponential growth, but decreases toward 0 as N approaches K in logistic growth.\", \"expr\": \"\", \"correct\": true},\n        {\"text\": \"It increases over time in exponential growth, and stays constant in logistic growth.\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"It stays constant in both models.\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"It decreases toward 0 in both models.\", \"expr\": \"\", \"correct\": false}\n      ],\n      \"explanation\": \"In exponential growth, the per-capita growth rate r stays constant [1]. In logistic growth, the factor (1 − N/K) slows growth down until it stops at N = K [2].\"\n    },\n    {\n      \"type\": \"mc\",\n      \"prompt\": \"Which statement best describes a K-selected species?\",\n      \"options\": [\n        {\"text\": \"Lives near carrying capacity and invests more in each offspring.\", \"expr\": \"\", \"correct\": true},\n        {\"text\": \"Has a high r and produces many offspring with little investment.\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"Grows exponentially without resource limits.\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"Always has a population size below K/2.\", \"expr\": \"\", \"correct\": false}\n      ],\n      \"explanation\": \"K-selected species live near carrying capacity and invest more in each offspring, whereas r-selected species have high r and many offspring [5].\"\n    }\n  ]\n}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11188,
+  "usage": {
+    "input_tokens": 2646,
+    "output_tokens": 1460,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:11.029Z"
+}

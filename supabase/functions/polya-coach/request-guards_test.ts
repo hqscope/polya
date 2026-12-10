@@ -7,6 +7,7 @@
 // Run: deno test --allow-env --allow-read --no-check supabase/functions/polya-coach/
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { authRoute, jsonResponse, loadHandler, rpcName, setBackend, TEST_USER_JWT } from "../_shared/test-serve.ts";
+import { countCacheBreakpoints } from "../_shared/history-cache.ts";
 
 const handler = await loadHandler(new URL("./index.ts", import.meta.url).href);
 const URL_ = "http://polya.test/functions/v1/polya-coach";
@@ -16,6 +17,9 @@ const CONV_ID = "00000000-0000-4000-8000-0000000000f1";
 const TOPIC_A = "00000000-0000-4000-8000-0000000000a1";
 const TOPIC_B = "00000000-0000-4000-8000-0000000000a2";
 const QUESTION_ID = "00000000-0000-4000-8000-0000000000b1";
+// The server only takes a client date within a day of its own clock, and a
+// plan's days must start on that date, so plan tests use the real UTC date.
+const TODAY = new Date().toISOString().slice(0, 10);
 
 const EXAM = {
   id: EXAM_ID,
@@ -67,6 +71,9 @@ interface Options {
   conversations?: unknown[];
   messageCount?: number;
   claude?: Response[];
+  /** Stored rows for the history query (newest first), and the conversation's row count. */
+  history?: unknown[];
+  historyTotal?: number;
 }
 
 type Call = { what: string; body?: unknown };
@@ -101,8 +108,13 @@ function backend(options: Options = {}): Call[] {
         return jsonResponse(options.exams ?? [EXAM]);
       case "GET polya_conversations":
         return jsonResponse(options.conversations ?? []);
-      case "GET polya_messages":
-        return jsonResponse([]);
+      case "GET polya_messages": {
+        const rows = options.history ?? [];
+        if (options.historyTotal === undefined) return jsonResponse(rows);
+        return new Response(JSON.stringify(rows), {
+          headers: { "Content-Type": "application/json", "content-range": `0-${rows.length - 1}/${options.historyTotal}` },
+        });
+      }
       case "GET polya_courses":
         return jsonResponse([{ name: "Stat 134" }]);
       case "GET polya_course_policies":
@@ -240,7 +252,7 @@ Deno.test("an opening turn: inventory, then a plan and replies; thinking replaye
         {
           tool: "save_plan",
           input: {
-            days: [{ date: "2026-10-20", focus: "Chebyshev", tasks: [{ topic: 1, text: "Integer thresholds" }] }],
+            days: [{ date: TODAY, focus: "Chebyshev", tasks: [{ topic: 1, text: "Integer thresholds" }] }],
             note: "Weakest first.",
           },
         },
@@ -248,7 +260,7 @@ Deno.test("an opening turn: inventory, then a plan and replies; thinking replaye
       ]),
     ],
   });
-  const response = await handler(post({ exam_id: EXAM_ID, event: { kind: "open" }, client_today: "2026-10-20" }));
+  const response = await handler(post({ exam_id: EXAM_ID, event: { kind: "open" }, client_today: TODAY }));
   assertEquals(response.status, 200);
   const stream = await events(response);
   assertEquals(stream[0]!.event, "sources");
@@ -281,7 +293,7 @@ Deno.test("an opening turn: inventory, then a plan and replies; thinking replaye
     (rows[1]!.blocks as { type: string; block?: { type: string } }[]).map((s) => s.block?.type ?? s.type),
     ["text", "inventory", "text", "plan", "replies"],
   );
-  assert(String(rows[1]!.content).includes("[Saved a study plan: 2026-10-20 Chebyshev]"));
+  assert(String(rows[1]!.content).includes(`[Saved a study plan: ${TODAY} Chebyshev]`));
 });
 
 Deno.test("a practice question is checked, saved with its key server-side, and ends the turn", async () => {
@@ -337,4 +349,82 @@ Deno.test("a refusal or a failed first call saves nothing and says so", async ()
   const error = stream.find((e) => e.event === "error")!;
   assertEquals(error.data.code, "busy");
   assertEquals(calls.filter((c) => c.what === "POST polya_messages").length, 0);
+});
+
+// --- prompt caching -------------------------------------------------------------
+
+Deno.test("the last call keeps tool_choice auto, is told not to call tools, and its tools never run", async () => {
+  const calls = backend({
+    conversations: [{ id: CONV_ID, exam_id: EXAM_ID }],
+    claude: [
+      claudeStream([{ tool: "show_inventory", input: {} }]),
+      claudeStream([{ tool: "show_inventory", input: {} }]),
+      claudeStream([{ text: "Here's where you stand." }, { tool: "ask_question", input: VALID_QUESTION }]),
+    ],
+  });
+  const response = await handler(post({ exam_id: EXAM_ID, conversation_id: CONV_ID, message: "what's left?" }));
+  const stream = await events(response);
+  assertEquals(stream.at(-1)!.event, "done");
+  assert(!stream.some((e) => e.event === "status" && e.data.state === "writing_question"));
+  assertEquals(stream.filter((e) => e.event === "block").map((e) => (e.data.block as { type: string }).type), ["inventory", "inventory"]);
+  assertEquals(calls.filter((c) => c.what === "POST polya_practice_questions").length, 0);
+
+  const bodies = claudeBodies(calls);
+  assertEquals(bodies.length, 3);
+  assertEquals(bodies.map((b) => (b.tool_choice as { type: string }).type), ["auto", "auto", "auto"]);
+  for (const body of bodies) assert(countCacheBreakpoints(body) <= 4);
+  const finalContent = (bodies[2]!.messages as { content: { type: string; text?: string }[] }[]).at(-1)!.content;
+  assertEquals(finalContent.at(-1)!.type, "text");
+  assert(finalContent.at(-1)!.text!.includes("don't call any tools"));
+  assertEquals(finalContent[0]!.type, "tool_result");
+  // Calls 1 and 2 send the same prefix the last call extends.
+  const second = bodies[1]!.messages as unknown[];
+  assertEquals((bodies[2]!.messages as unknown[]).slice(0, second.length - 1), second.slice(0, -1));
+});
+
+Deno.test("a last call with only tool calls is asked once more with tool_choice none", async () => {
+  const calls = backend({
+    conversations: [{ id: CONV_ID, exam_id: EXAM_ID }],
+    claude: [
+      claudeStream([{ tool: "show_inventory", input: {} }]),
+      claudeStream([{ tool: "show_inventory", input: {} }]),
+      claudeStream([{ tool: "ask_question", input: VALID_QUESTION }]),
+      claudeStream([{ text: "Start with Chebyshev." }], "end_turn"),
+    ],
+  });
+  const response = await handler(post({ exam_id: EXAM_ID, conversation_id: CONV_ID, message: "what's left?" }));
+  const stream = await events(response);
+  const text = stream.filter((e) => e.event === "delta").map((e) => e.data.text).join("");
+  assert(text.includes("Start with Chebyshev."));
+  const bodies = claudeBodies(calls);
+  assertEquals(bodies.map((b) => (b.tool_choice as { type: string }).type), ["auto", "auto", "auto", "none"]);
+  assertEquals(calls.filter((c) => c.what === "POST polya_practice_questions").length, 0);
+});
+
+Deno.test("history: stepped window, one breakpoint on its last message, three breakpoints in all", async () => {
+  // 20 stored rows: the window starts at row 6, so the newest 14 go out.
+  const rows = Array.from({ length: 17 }, (_, i) => {
+    const n = 19 - i; // newest first
+    return { role: n % 2 === 0 ? "user" : "assistant", content: `row ${n}`, meta: null };
+  });
+  const calls = backend({
+    conversations: [{ id: CONV_ID, exam_id: EXAM_ID }],
+    history: rows,
+    historyTotal: 20,
+    claude: [claudeStream([{ text: "Sure." }], "end_turn")],
+  });
+  const response = await handler(post({ exam_id: EXAM_ID, conversation_id: CONV_ID, message: "next" }));
+  await events(response);
+  const query = calls.find((c) => c.what.startsWith("GET polya_messages"))!.what;
+  assert(query.includes("limit=17"), query);
+  const body = claudeBodies(calls)[0]!;
+  assertEquals(countCacheBreakpoints(body), 3);
+  assertEquals((body.system as { cache_control?: unknown }[]).map((b) => Boolean(b.cache_control)), [false, true]);
+  const messages = body.messages as { role: string; content: unknown }[];
+  assertEquals(messages.length, 15); // 14 history rows + this turn
+  assertEquals(messages[0], { role: "user", content: "row 6" });
+  assertEquals(messages[13], {
+    role: "assistant",
+    content: [{ type: "text", text: "row 19", cache_control: { type: "ephemeral" } }],
+  });
 });

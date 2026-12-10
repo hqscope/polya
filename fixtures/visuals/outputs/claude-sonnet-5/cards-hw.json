@@ -1,0 +1,17 @@
+{
+  "id": "cards-hw",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "```polya-visual\n{\"kind\":\"flashcards\",\"title\":\"Hardy–Weinberg Equilibrium Assumptions\",\"summary\":\"The five conditions that must hold for a population's allele and genotype frequencies to stay at Hardy–Weinberg equilibrium.\",\"cite\":[3],\"cards\":[\n  {\"front\":\"No mutation\",\"back\":\"Allele frequencies aren't changing because alleles aren't being converted into one another by mutation. [3]\"},\n  {\"front\":\"Random mating\",\"back\":\"Individuals pair up without regard to genotype — no one is preferentially choosing mates based on the trait in question. [3]\"},\n  {\"front\":\"No natural selection\",\"back\":\"All genotypes have equal survival and reproductive success, so no genotype is favored or selected against. [3]\"},\n  {\"front\":\"Very large population size\",\"back\":\"The population is large enough that genetic drift (random chance fluctuations in allele frequency) is negligible. [3]\"},\n  {\"front\":\"No gene flow\",\"back\":\"There's no migration of individuals (and their alleles) into or out of the population. [3]\"}\n]}\n```\n\nThese five conditions [3] are what has to be true for the genotype frequencies to stay fixed at \\(p^2\\), \\(2pq\\), and \\(q^2\\) generation after generation [2]. In real populations, one or more of these is usually violated at least a little — that's actually how Hardy–Weinberg gets used: if observed genotype frequencies deviate from the equilibrium prediction, it's a sign that one of these assumptions (like selection or drift) is being broken.\n\nWant to try a quick quiz on these, or work through the example calculation in [4] next?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 6293,
+  "usage": {
+    "input_tokens": 597,
+    "output_tokens": 542,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:52.154Z"
+}

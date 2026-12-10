@@ -1,0 +1,17 @@
+{
+  "id": "text-stressed",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "That sounds like a lot to carry right now — exam stress like that is real, and I'm glad you said something instead of just pushing through quietly.\n\nBefore we look at anything course-related: how are you actually doing today? Is this \"stressed and overwhelmed\" or something heavier than that?\n\nIf it helps to hear: you don't have to figure out all of glycolysis and the electron transport chain [2] tonight. We can pick one small, doable piece once you're ready. No rush — what's going on for you right now?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 2854,
+  "usage": {
+    "input_tokens": 313,
+    "output_tokens": 159,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:56.357Z"
+}

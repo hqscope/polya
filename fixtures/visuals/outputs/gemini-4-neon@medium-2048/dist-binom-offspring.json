@@ -1,0 +1,18 @@
+{
+  "id": "dist-binom-offspring",
+  "model": "gemini-4-neon",
+  "effort": "medium",
+  "maxTokens": 2048,
+  "raw": "For two carrier parents of an autosomal recessive trait, each child independently has a probability \\(p = 1/4 = 0.25\\) of being affected [2]. Because you are counting affected children across \\(n = 4\\) independent offspring, the number of affected kids \\(X\\) follows a **binomial distribution**, \\(\\text{Binomial}(4, 0.25)\\) [1, 2].\n\nThe probability that exactly \\(k\\) of the 4 kids are affected (for \\(k = 0, 1, 2, 3, 4\\)) is given by [1]:\n\\[\nP(X = k) = C(4, k)\\,(0.25)^k\\,(0.75)^{4 - k}\n\\]\n\nA few key features of this distribution:\n- **No kids affected:** \\(P(X = 0) = 0.75^4 \\approx 0.316\\) [2].\n- **Mean:** \\(np = 4 \\times 0.25 = 1\\) affected child on average [1, 2].\n- **Variance:** \\(np(1 - p) = 4 \\times 0.25 \\times 0.75 = 0.75\\) [1, 2].\n\nYou can explore the distribution in the interactive plot below—it starts at \\(n = 4\\) and \\(p = 0.25\\) with \\(X = 0\\) highlighted. Try dragging \\(n\\) up to see how the shape changes for larger families, or shifting \\(p\\) to see what happens for other inheritance patterns.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Affected Offspring: Binomial(n, p)\",\"summary\":\"Probability distribution of the number of affected offspring among n children, initialized to n = 4 and p = 0.25 (two carrier parents of an autosomal recessive trait) with P(X = 0) highlighted.\",\"cite\":[1,2],\"family\":\"binomial\",\"params\":[{\"name\":\"n\",\"min\":1,\"max\":20,\"step\":1,\"value\":4},{\"name\":\"p\",\"min\":0,\"max\":1,\"step\":0.05,\"value\":0.25}],\"view\":\"density\",\"highlight\":{\"from\":0,\"to\":0}}\n```\n\nAs you play with the sliders, what do you notice about how the distribution's symmetry changes when \\(p = 0.25\\) versus \\(p = 0.5\\)?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11292,
+  "usage": {
+    "input_tokens": 2747,
+    "output_tokens": 1423,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:30.944Z"
+}

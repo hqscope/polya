@@ -1,0 +1,18 @@
+{
+  "id": "plot-logistic",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Logistic growth models a population whose growth is limited by resources [2]. It builds on exponential growth by adding a **carrying capacity** \\(K\\)—the maximum population size the environment can sustain [2]:\n\n\\[\\frac{dN}{dt} = rN\\left(1 - \\frac{N}{K}\\right)\\]\n\nThat extra factor \\(\\left(1 - \\frac{N}{K}\\right)\\) is what creates the **S-shaped curve** [2, 3]:\n\n- **Early on (\\(N\\) is small):** \\(\\frac{N}{K}\\) is close to \\(0\\), so the population grows almost exponentially [1, 2, 3].\n- **In the middle (\\(N = K/2\\)):** Growth is at its fastest—this is the steepest part of the S [2].\n- **Near the top (\\(N\\) approaches \\(K\\)):** \\(\\left(1 - \\frac{N}{K}\\right)\\) approaches \\(0\\), so growth slows down and levels off at \\(K\\) [2, 3].\n\nThe equation for the curve itself is [3]:\n\n\\[N(t) = \\frac{K}{1 + \\left(\\frac{K - N_0}{N_0}\\right)e^{-rt}}\\]\n\n### How \\(K\\) changes the curve\n- **Increasing \\(K\\)** raises the ceiling where the curve flattens out. Because the population has more room to grow before resources get tight, it stays in the fast-growing phase longer and reaches a higher midpoint (\\(K/2\\)).\n- **Decreasing \\(K\\)** lowers the ceiling, so the curve bends over and levels off earlier at a smaller population size.\n\nTry dragging the **\\(K\\)** slider in the plot below, which starts with the bacterial culture example from Lecture 13 (\\(N_0 = 100\\) cells, \\(r = 0.5\\text{ hr}^{-1}\\), \\(K = 10{,}000\\) cells) [4]. Notice how the dashed ceiling and the flat top of the S-curve move together.\n\n```polya-visual\n{\n  \"kind\": \"function_plot\",\n  \"title\": \"Logistic Growth S-Curve\",\n  \"summary\": \"Interactive plot of the logistic growth curve N(t) = K / (1 + ((K - 100)/100)e^(-rt)) alongside a horizontal line at the carrying capacity K, starting at the lecture's bacterial culture example (N0 = 100, r = 0.5, K = 10,000).\",\n  \"cite\": [2, 3, 4],\n  \"x\": {\"label\": \"Time t (hours)\", \"min\": 0, \"max\": 20},\n  \"y\": {\"label\": \"Population N(t) (cells)\", \"min\": 0, \"max\": 20000},\n  \"curves\": [\n    {\"expr\": \"K / (1 + ((K - 100) / 100) * exp(-r * x))\", \"label\": \"N(t)\"},\n    {\"expr\": \"K\", \"label\": \"Carrying capacity K\"}\n  ],\n  \"sliders\": [\n    {\"name\": \"K\", \"label\": \"Carrying capacity K (cells)\", \"min\": 2000, \"max\": 20000, \"step\": 1000, \"value\": 10000},\n    {\"name\": \"r\", \"label\": \"Growth rate r (per hr)\", \"min\": 0.1, \"max\": 1.0, \"step\": 0.1, \"value\": 0.5}\n  ],\n  \"presets\": [\n    {\"label\": \"Lecture example (K = 10,000)\", \"values\": {\"K\": 10000, \"r\": 0.5}},\n    {\"label\": \"Lower K (5,000)\", \"values\": {\"K\": 5000, \"r\": 0.5}},\n    {\"label\": \"Higher K (18,000)\", \"values\": {\"K\": 18000, \"r\": 0.5}}\n  ]\n}\n```\n\nDoes seeing how \\(K\\) shifts the ceiling make the S-curve click, or would you like to look at what happens if you change \\(r\\) too?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 20450,
+  "usage": {
+    "input_tokens": 2659,
+    "output_tokens": 2639,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:01.295Z"
+}

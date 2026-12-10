@@ -1,0 +1,17 @@
+{
+  "id": "cards-kinetics",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Here are flashcards covering the key enzyme kinetics terms from Lecture 9.\n\n```polya-visual\n{\"kind\":\"flashcards\",\"title\":\"Enzyme Kinetics Terms\",\"summary\":\"Core vocabulary from the Michaelis–Menten model of enzyme kinetics.\",\"cite\":[1,2,3,4,6,7,8],\"cards\":[\n  {\"front\":\"Vmax\",\"back\":\"The maximum reaction rate, reached when the enzyme is fully saturated with substrate [2].\"},\n  {\"front\":\"Km (Michaelis constant)\",\"back\":\"The substrate concentration at which the rate v is exactly half of Vmax [2].\"},\n  {\"front\":\"What does a low Km mean?\",\"back\":\"High apparent affinity — the enzyme reaches half-max rate at a low [S] [3].\"},\n  {\"front\":\"What does a high Km mean?\",\"back\":\"Low apparent affinity — more substrate is needed to reach half-max rate [3].\"},\n  {\"front\":\"Behavior at low [S] (≪ Km)\",\"back\":\"Rate rises almost linearly with [S] [4].\"},\n  {\"front\":\"Behavior at high [S] (≫ Km)\",\"back\":\"Rate levels off near Vmax; adding more substrate barely helps [4].\"},\n  {\"front\":\"Competitive inhibitor\",\"back\":\"Binds the active site, competing with substrate. Raises apparent Km, leaves Vmax unchanged, since enough substrate can outcompete it [6].\"},\n  {\"front\":\"Noncompetitive inhibitor\",\"back\":\"Binds elsewhere on the enzyme. Lowers Vmax, leaves Km unchanged, since extra substrate can't undo it [7].\"},\n  {\"front\":\"Lineweaver–Burk plot\",\"back\":\"Graphs 1/v vs 1/[S]; a straight line with slope Km/Vmax, y-intercept 1/Vmax, and x-intercept −1/Km [8].\"},\n  {\"front\":\"ES complex\",\"back\":\"The enzyme-substrate complex formed when E binds S, which then turns over to release product: E + S ⇌ ES → E + P [1].\"}\n]}\n```\n\nWant me to also make a quick quiz to test whether you've got these down, or go through the worked Vmax/Km example [5] together?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 7108,
+  "usage": {
+    "input_tokens": 958,
+    "output_tokens": 761,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:49.004Z"
+}

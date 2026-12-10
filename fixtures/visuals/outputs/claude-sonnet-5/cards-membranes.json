@@ -1,0 +1,17 @@
+{
+  "id": "cards-membranes",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Here's a set covering the key membrane transport vocabulary from Lecture 8 [1][2][3][5][6].\n\n```polya-visual\n{\"kind\":\"flashcards\",\"title\":\"Membrane Transport Vocabulary\",\"summary\":\"Core terms from Lecture 8 on membrane structure and transport mechanisms.\",\"cite\":[1,2,3,4,5,6],\"cards\":[\n{\"front\":\"Phospholipid bilayer\",\"back\":\"Structure of the plasma membrane; each phospholipid has a hydrophilic phosphate head facing water and two hydrophobic fatty-acid tails facing the membrane interior [1].\"},\n{\"front\":\"Integral protein vs. peripheral protein\",\"back\":\"Integral proteins span the bilayer; peripheral proteins sit on its surface [2].\"},\n{\"front\":\"Cholesterol (in the membrane)\",\"back\":\"Sits among the fatty-acid tails and buffers membrane fluidity [2].\"},\n{\"front\":\"Glycoprotein\",\"back\":\"A membrane protein with carbohydrate chains attached, found on the outside face of the membrane [2].\"},\n{\"front\":\"Simple diffusion\",\"back\":\"Movement of small nonpolar molecules (e.g., O2, CO2) down their concentration gradient directly through the bilayer [3].\"},\n{\"front\":\"Facilitated diffusion\",\"back\":\"Movement of ions and polar molecules down their gradient through channel or carrier proteins [3].\"},\n{\"front\":\"Fick's law\",\"back\":\"Rate of diffusion is proportional to membrane area times the concentration difference, divided by membrane thickness [4].\"},\n{\"front\":\"Active transport\",\"back\":\"Moves solutes against their concentration gradient; requires energy [5].\"},\n{\"front\":\"Sodium–potassium pump\",\"back\":\"Uses one ATP to move 3 Na+ out of the cell and 2 K+ into the cell [5].\"},\n{\"front\":\"Osmosis\",\"back\":\"Diffusion of water across a selectively permeable membrane toward the side with higher solute concentration [6].\"},\n{\"front\":\"Hypotonic solution (effect on animal cell)\",\"back\":\"Solute concentration is lower outside the cell than inside, so water enters and the cell swells [6].\"},\n{\"front\":\"Hypertonic solution (effect on animal cell)\",\"back\":\"Solute concentration is higher outside the cell than inside, so water leaves and the cell shrinks [6].\"}\n]}\n```\n\nWant me to make a quick quiz afterward to check which of these have stuck?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 7004,
+  "usage": {
+    "input_tokens": 725,
+    "output_tokens": 836,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:50.111Z"
+}

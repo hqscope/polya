@@ -1,0 +1,18 @@
+{
+  "id": "steps-logistic-half",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "In logistic growth, the population growth rate is given by:\n\\[\n\\frac{dN}{dt} = rN\\left(1 - \\frac{N}{K}\\right)\n\\]\nwhere \\(r\\) is the per-capita growth rate, \\(N\\) is the current population size, and \\(K\\) is the carrying capacity [2].\n\nThere are two good ways to see why this rate peaks at \\(N = K/2\\).\n\n### 1. The biological intuition: two competing forces\nThe formula multiplies two terms together:\n- **\\(N\\) (how many individuals are reproducing):** When \\(N\\) is very small, there are plenty of resources, but not many individuals around to reproduce—so total growth \\(dN/dt\\) is small.\n- **\\(1 - \\frac{N}{K}\\) (the fraction of carrying capacity still available):** As \\(N\\) gets close to \\(K\\), resources run low, this term shrinks toward \\(0\\), and growth stops when \\(N = K\\) [2].\n\nAt \\(N = K/2\\), you hit the sweet spot: the population is large enough to produce lots of offspring, while half of the carrying capacity is still unused.\n\n### 2. The math: symmetry of a parabola\nIf you expand the right-hand side, you get a quadratic function of \\(N\\):\n\\[\n\\frac{dN}{dt} = rN - \\frac{r}{K}N^2\n\\]\nBecause the \\(N^2\\) term is negative, graphing \\(dN/dt\\) against \\(N\\) gives a **downward-opening parabola**. It equals \\(0\\) at two points: \\(N = 0\\) and \\(N = K\\). Since a parabola is symmetric, its highest point (the vertex) sits halfway between those two zeros—at \\(N = K/2\\).\n\n*(If you prefer calculus: taking the derivative with respect to \\(N\\) and setting it to \\(0\\) gives \\(r - \\frac{2r}{K}N = 0\\), which solves directly to \\(N = \\frac{K}{2}\\)).*\n\nIn the plot below, you can adjust \\(K\\) and \\(r\\) to see how the peak of the parabola always stays at \\(N = K/2\\).\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Logistic Growth Rate vs. Population Size\",\"summary\":\"A downward-opening parabola showing dN/dt = rN(1 - N/K) as a function of population size N, peaking at N = K/2 and returning to zero at N = 0 and N = K.\",\"cite\":[2],\"x\":{\"label\":\"Population size N\",\"min\":0,\"max\":100},\"y\":{\"label\":\"Growth rate dN/dt\",\"min\":0,\"max\":null},\"curves\":[{\"expr\":\"r*x*(1 - x/K)\",\"label\":\"dN/dt\"}],\"sliders\":[{\"name\":\"r\",\"label\":\"r\",\"min\":0.1,\"max\":1.0,\"step\":0.1,\"value\":0.5},{\"name\":\"K\",\"label\":\"K\",\"min\":20,\"max\":100,\"step\":10,\"value\":100}],\"presets\":[{\"label\":\"K = 100 (peak at 50)\",\"values\":{\"K\":100,\"r\":0.5}},{\"label\":\"K = 60 (peak at 30)\",\"values\":{\"K\":60,\"r\":0.5}}]}\n```\n\nDoes that make sense, or would you like to connect this to how it looks on the S-shaped \\(N(t)\\) curve?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 15156,
+  "usage": {
+    "input_tokens": 2651,
+    "output_tokens": 2040,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:33.479Z"
+}

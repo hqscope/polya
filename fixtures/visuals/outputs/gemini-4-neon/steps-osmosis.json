@@ -1,0 +1,18 @@
+{
+  "id": "steps-osmosis",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "When an animal cell is placed in a **hypotonic solution**, the process unfolds in three main steps:\n\n1. **Solute concentration difference:** A hypotonic solution has a lower solute concentration outside the cell than inside the cell, meaning the interior of the cell has the higher solute concentration [6].\n2. **Net water movement (osmosis):** Water diffuses across the selectively permeable plasma membrane toward the side with the higher solute concentration [6]. As a result, there is a net movement of water *into* the cell.\n3. **Cell swelling:** As water flows in, the animal cell takes on volume and **swells** [6]. (Because animal cells don't have a rigid cell wall, if enough water enters, the cell can eventually burst—a process called lysis.)\n\nYou can walk through each stage below to review how the concentration gradient drives the outcome.\n\n```polya-visual\n{\n  \"kind\": \"step_reveal\",\n  \"title\": \"Animal Cell in a Hypotonic Solution\",\n  \"summary\": \"A three-step walkthrough showing how a lower outside solute concentration drives water into an animal cell by osmosis, causing it to swell.\",\n  \"cite\": [6],\n  \"steps\": [\n    {\n      \"title\": \"1. Compare solute concentrations\",\n      \"body\": \"The surrounding hypotonic solution has a lower solute concentration than the inside of the cell, so the cell interior has the higher solute concentration [6].\"\n    },\n    {\n      \"title\": \"2. Water moves by osmosis\",\n      \"body\": \"Water diffuses across the selectively permeable membrane toward the side with the higher solute concentration—creating a net flow of water into the cell [6].\"\n    },\n    {\n      \"title\": \"3. The cell swells\",\n      \"body\": \"As water enters, the animal cell expands in volume and swells [6].\"\n    }\n  ],\n  \"final\": \"Net result: water moves into the animal cell by osmosis, causing it to swell [6] (and potentially burst if too much water enters).\"\n}\n```\n\nWould you like to compare this with what happens in a hypertonic solution?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8854,
+  "usage": {
+    "input_tokens": 2659,
+    "output_tokens": 936,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:27.514Z"
+}

@@ -2,8 +2,10 @@
 // Flow: POST only -> auth -> input caps -> hourly window -> ownership -> daily
 // meter (both fail closed) -> load policy
 // + history -> classify intent -> hybrid retrieve -> build prompt (charter+policy
-// cached, evidence untrusted-framed) -> stream Claude Sonnet 5 -> emit sources,
-// then text deltas, then done; persist both messages before closing.
+// cached, evidence untrusted-framed) -> stream the teaching model
+// (teaching-model.ts: Claude Sonnet 5 unless POLYA_TEACHING_MODEL says Gemini 4
+// Neon, with Claude as the fallback) -> emit sources, then text deltas and any
+// checked visuals, then done; persist both messages before closing.
 import { corsHeaders, json } from "../_shared/cors.ts";
 import { HttpError, requireAuthUser, createUserClient } from "../_shared/auth-user.ts";
 import { assertConversationOwned, assertCourseOwned } from "../_shared/authz.ts";
@@ -12,6 +14,11 @@ import { service } from "../_shared/service.ts";
 import { checkAndCountTutorUsage } from "../_shared/usage.ts";
 import { checkMessageWithPhotos, TUTOR_MESSAGE_MAX_CHARS } from "../_shared/tutor-limits.ts";
 import { aiBusyResponse, claimAiBudget, estimateModelUnits } from "../_shared/ai-budget.ts";
+import { GEMINI_TUTOR_THINKING, modelChain, providerFor, teachingConfig } from "../_shared/teaching-model.ts";
+import { createTeachingClient, shouldFallBack, type CallOutcome } from "../_shared/teaching-client.ts";
+import type { TeachingMessage } from "../_shared/gemini-stream.ts";
+import { assistantHistoryText, VisualTurn, type VisualOut } from "../_shared/visual-turn.ts";
+import type { StreamUsage } from "../_shared/anthropic-stream.ts";
 import { claimRateLimit, withinDailyCap } from "../_shared/rate-limit.ts";
 import {
   CHAT_PHOTOS_DAILY_BUCKET,
@@ -39,6 +46,7 @@ import {
   transcribePhotosForSearch,
 } from "../_shared/image-query.ts";
 import { retrieve } from "../_shared/retrieval.ts";
+import { historyFetchLimit, historyWindowSize, withHistoryBreakpoint } from "../_shared/history-cache.ts";
 import {
   buildSources,
   buildSystemBlocks,
@@ -55,18 +63,30 @@ import {
   type PolicyMode,
 } from "../_shared/prompts.ts";
 
-const TUTOR_MODEL = "claude-sonnet-5";
+const env = (name: string) =>
+  (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get(name);
+const TEACHING = teachingConfig(env);
+if (TEACHING.unknownModel) {
+  console.warn(`[polya-tutor] POLYA_TEACHING_MODEL "${TEACHING.unknownModel}" isn't a teaching model; using ${TEACHING.model}`);
+}
 // Haiku 5.5 is the cheap tier (10x cheaper than Haiku 4.5). Its safety
 // classifiers can decline a turn with stop_reason "refusal" and it has no
-// server-side fallback, so streamTutor retries a declined turn on TUTOR_MODEL.
+// server-side fallback, so streamTutor retries a declined turn on the
+// fallback model (modelChain), as it does a failed or blocked Gemini turn.
 const MODEL_ALLOWLIST = new Set(["claude-sonnet-5", "claude-haiku-5-5"]);
 const MAX_TOKENS = 2048;
+// With visuals on, a reply may carry a visual's spec as well as its text:
+// at 2,048 tokens, 7 of 60 eval replies on Neon and 2 of 6 diagram replies
+// on Claude ran out mid-visual (npm run eval:visuals, 2026-12-06).
+const VISUALS_MAX_TOKENS = 4096;
+// The newest 12 to 17 stored rows: the window's start moves in steps so the
+// cached history prefix survives between turns (history-cache.ts).
 const HISTORY_TURNS = 12;
 // COSTS.md §2's upper case (charter, ~24 evidence units, 12-turn history) is
 // about 13,300 input tokens; at the budget's 3 chars/token that's ~40k chars.
 const TUTOR_BASE_INPUT_CHARS = 42_000;
-const ANTHROPIC_KEY = (globalThis as { Deno?: { env: { get(k: string): string | undefined } } })
-  .Deno?.env.get("ANTHROPIC_API_KEY") ?? "";
+const ANTHROPIC_KEY = env("ANTHROPIC_API_KEY") ?? "";
+const GEMINI_KEY = env("GEMINI_API_KEY") ?? "";
 
 interface TutorBody {
   conversation_id?: string;
@@ -139,7 +159,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     );
   }
   const message = typeof body.message === "string" ? body.message.trim() : "";
-  const model = body.model && MODEL_ALLOWLIST.has(body.model) ? body.model : TUTOR_MODEL;
+  const model = body.model && MODEL_ALLOWLIST.has(body.model) ? body.model : TEACHING.model;
 
   // A-17: hourly per-user window under the daily meter below. Keyed on the
   // user alone (no client-supplied id), so it can run before the ownership
@@ -179,7 +199,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const recentRows = body.conversation_id ? await loadRecentRows(userClient, body.conversation_id) : [];
   let photos: TurnPhotos = { current: [], earlier: [], blocks: [] };
   if (photoPaths.length > 0 || recentRows.length > 0) {
-    const loaded = await loadTurnPhotos(user.id, photoPaths, recentRows);
+    // Earlier photos come from the newest HISTORY_TURNS rows, as before the stepped window.
+    const loaded = await loadTurnPhotos(user.id, photoPaths, recentRows.slice(0, HISTORY_TURNS));
     if (!loaded) {
       return json({ error: "That photo isn't available. Try adding it again.", code: "bad_request" }, 400);
     }
@@ -220,23 +241,24 @@ Deno.serve(async (request: Request): Promise<Response> => {
   // allowance; plus the quick read of this turn's photos for the search.
   // Fails closed: over budget or a metering error both get the busy 503.
   const photoCount = photos.current.length + photos.earlier.length;
-  const budget = await claimAiBudget(
-    service,
-    "anthropic",
-    user.id,
-    estimateModelUnits(
-      model,
-      TUTOR_BASE_INPUT_CHARS + message.length + (effectiveLecture ? LECTURE_CONTEXT_MAX_CHARS : 0) +
-        photoCount * CHAT_IMAGE_INPUT_CHARS,
-      MAX_TOKENS,
-    ) +
-      (photos.current.length > 0
-        ? estimateModelUnits(PHOTO_SEARCH_MODEL, photoSearchInputChars(photos.current.length), PHOTO_SEARCH_MAX_TOKENS)
-        : 0),
-  );
+  // A Neon turn is charged to the Gemini budget; the photo read stays on Claude's.
+  const turnInputChars =
+    TUTOR_BASE_INPUT_CHARS + message.length + (effectiveLecture ? LECTURE_CONTEXT_MAX_CHARS : 0) +
+    photoCount * CHAT_IMAGE_INPUT_CHARS;
+  const photoSearchUnits = photos.current.length > 0
+    ? estimateModelUnits(PHOTO_SEARCH_MODEL, photoSearchInputChars(photos.current.length), PHOTO_SEARCH_MAX_TOKENS)
+    : 0;
+  const maxTokens = TEACHING.visuals ? VISUALS_MAX_TOKENS : MAX_TOKENS;
+  const turnUnits = estimateModelUnits(model, turnInputChars, maxTokens);
+  const budget = providerFor(model) === "anthropic"
+    ? await claimAiBudget(service, "anthropic", user.id, turnUnits + photoSearchUnits)
+    : await claimBoth(user.id, turnUnits, photoSearchUnits);
   if (budget !== "ok") {
     return aiBusyResponse({ headers: corsHeaders });
   }
+  // Charged only if this turn has to fall back to Claude.
+  const claimFallback = async (fallbackModel: string) =>
+    (await claimAiBudget(service, "anthropic", user.id, estimateModelUnits(fallbackModel, turnInputChars, maxTokens))) === "ok";
 
   // Policy (default guided) + course name, and what this turn's photos say
   // (for the course search only; the answer reads the photos themselves).
@@ -255,12 +277,17 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   const transcript = await transcriptPromise;
 
-  // Conversation (create if new) + recent history (oldest first for the model).
+  // Conversation (create if new) + recent history (oldest first for the
+  // model). Stored rows never change, so the history renders byte-identically
+  // turn to turn; the breakpoint on its last message lets the next turn read
+  // it from cache (the third of four breakpoints, after the two system blocks).
   const conversationId = await ensureConversation(user.id, body, photoTitle(message, transcript));
-  const history = [...recentRows].reverse().map((row) => ({
-    role: row.role as "user" | "assistant",
-    content: row.role === "user" ? historyText(row.content, row.meta) : row.content,
-  }));
+  const history = withHistoryBreakpoint(
+    [...recentRows].reverse().map((row) => ({
+      role: row.role as "user" | "assistant",
+      content: row.role === "user" ? historyText(row.content, row.meta) : assistantHistoryText(row.content, row.meta),
+    })),
+  );
 
   // Intent + retrieval (practice mode hides solution keys). A mastery-answer
   // turn retrieves on the check question — that's what the evidence must judge
@@ -273,7 +300,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const sources = buildSources(units);
 
   // Prompt assembly.
-  const systemBlocks = buildSystemBlocks(courseName, mode, studyNote);
+  const systemBlocks = buildSystemBlocks(courseName, mode, studyNote, {
+    visuals: TEACHING.visuals ? { allowHtml: TEACHING.visualsHtml } : null,
+  });
   const masteryBlock =
     mastery?.phase === "start"
       ? `\n\n${masteryAskBlock(mastery.concept)}`
@@ -289,7 +318,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     units,
     message: messageWithPhotos(message, photos.current.length, photos.earlier.length),
   });
-  const userContent = photos.blocks.length > 0 ? [...photos.blocks, { type: "text", text: userTurn }] : userTurn;
+  const userContent = photos.blocks.length > 0 ? [...photos.blocks, { type: "text" as const, text: userTurn }] : userTurn;
   const messages = [...history, { role: "user" as const, content: userContent }];
 
   return streamTutor({
@@ -305,8 +334,19 @@ Deno.serve(async (request: Request): Promise<Response> => {
     photoPaths,
     mastery,
     lecture: effectiveLecture,
+    maxTokens,
+    allowHtml: TEACHING.visualsHtml,
+    claimFallback,
   });
 });
+
+// A Gemini turn with photos: the turn on the Gemini budget, the photo read
+// (Claude) on Anthropic's. Both must clear.
+async function claimBoth(userId: string, turnUnits: number, photoSearchUnits: number): Promise<"ok" | "busy"> {
+  const gemini = await claimAiBudget(service, "gemini", userId, turnUnits);
+  if (gemini !== "ok" || photoSearchUnits === 0) return gemini === "ok" ? "ok" : "busy";
+  return (await claimAiBudget(service, "anthropic", userId, photoSearchUnits)) === "ok" ? "ok" : "busy";
+}
 
 // Validate the mastery request and load the check being answered. Throws
 // HttpError on any ownership/state mismatch.
@@ -331,19 +371,23 @@ async function resolveMastery(userId: string, body: TutorBody): Promise<MasteryC
   return { phase: "answer", concept: "", checkId: data.id as string, question: data.question as string };
 }
 
-// The conversation's most recent stored rows, newest first. Read as the
-// student (RLS), after assertConversationOwned.
+// The conversation's most recent stored rows, newest first: the stepped
+// window over all of them (history-cache.ts), counted in the same query. Read
+// as the student (RLS), after assertConversationOwned. Without a count it
+// falls back to the newest HISTORY_TURNS rows.
 async function loadRecentRows(
   userClient: ReturnType<typeof createUserClient>,
   conversationId: string,
 ): Promise<Array<{ role: string; content: string; meta: unknown }>> {
-  const { data } = await userClient
+  const { data, count } = await userClient
     .from("polya_messages")
-    .select("role, content, meta")
+    .select("role, content, meta", { count: "exact" })
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: false })
-    .limit(HISTORY_TURNS);
-  return (data ?? []) as Array<{ role: string; content: string; meta: unknown }>;
+    .limit(historyFetchLimit(HISTORY_TURNS));
+  const rows = (data ?? []) as Array<{ role: string; content: string; meta: unknown }>;
+  const keep = typeof count === "number" ? historyWindowSize(count, HISTORY_TURNS) : HISTORY_TURNS;
+  return rows.slice(0, keep);
 }
 
 // Ownership of a client-supplied conversation_id is asserted up front in the
@@ -364,15 +408,20 @@ interface StreamArgs {
   courseId: string;
   conversationId: string;
   model: string;
-  systemBlocks: unknown[];
+  systemBlocks: ReturnType<typeof buildSystemBlocks>;
   // The newest user turn is content blocks when it carries photos.
-  messages: Array<{ role: "user" | "assistant"; content: unknown }>;
+  messages: TeachingMessage[];
   sources: EvidenceSource[];
   mode: PolicyMode;
   studentMessage: string;
   photoPaths: string[];
   mastery: MasteryContext | null;
   lecture: LectureContext | null;
+  /** The reply's output cap, as the budget claim assumed. */
+  maxTokens: number;
+  allowHtml: boolean;
+  /** Charges the fallback model's turn before a retry on it; false when the budget is spent. */
+  claimFallback: (model: string) => Promise<boolean>;
 }
 
 // A judge turn must open with "VERDICT: x\n"; buffer at most this many chars
@@ -407,18 +456,31 @@ function streamTutor(args: StreamArgs): Response {
         }),
       );
 
-      // displayText is what the student sees (verdict header stripped);
-      // headerBuffer accumulates the opening line of a judge turn.
-      let displayText = "";
+      // turn.text is what the student sees (verdict header and visual blocks
+      // stripped); headerBuffer accumulates the opening line of a judge turn.
+      // Visuals are split out whenever the model was told about them; a
+      // mastery check shows none (its question and verdict stand alone).
+      const turn = new VisualTurn(TEACHING.visuals, {
+        mode: args.mode,
+        sourceCount: args.sources.length,
+        allowHtml: args.allowHtml,
+      }, args.mastery === null);
       let verdict: MasteryVerdict | null = null;
       let headerBuffer = "";
       let headerDone = !judging;
-      let usage: unknown = null;
+      let usage: StreamUsage | null = null;
+      let answeredBy = args.model;
 
+      const send = (outs: VisualOut[]) => {
+        for (const out of outs) {
+          if (out.type === "text") controller.enqueue(sse("delta", { text: out.text }));
+          else if (out.type === "visual_pending") controller.enqueue(sse("visual_pending", { index: out.index, offset: out.offset }));
+          else if (out.type === "visual") controller.enqueue(sse("visual", { index: out.index, offset: out.offset, spec: out.spec }));
+          else controller.enqueue(sse("visual_error", { index: out.index }));
+        }
+      };
       const emitText = (text: string) => {
-        if (!text) return;
-        displayText += text;
-        controller.enqueue(sse("delta", { text }));
+        if (text) send(turn.push(text));
       };
 
       const consumeHeader = (chunk: string) => {
@@ -443,60 +505,68 @@ function streamTutor(args: StreamArgs): Response {
       };
 
       try {
-        // The cheap tier (Haiku 5.5) can decline a turn with stop_reason
-        // "refusal" and has no server-side fallback. If nothing has reached the
-        // student yet, redo the turn on the default model; a decline after text
-        // has streamed ends the turn instead.
-        const models = args.model === TUTOR_MODEL ? [args.model] : [args.model, TUTOR_MODEL];
-        let refused = false;
-        for (const model of models) {
-          refused = false;
-          const anthropic = await fetch("https://api.anthropic.com/v1/messages", {
-            method: "POST",
-            headers: {
-              "x-api-key": ANTHROPIC_KEY,
-              "anthropic-version": "2023-06-01",
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({
-              model,
-              max_tokens: MAX_TOKENS,
-              stream: true,
-              system: args.systemBlocks,
-              messages: args.messages,
-            }),
+        // Try the chosen model, then the fallback (Claude Sonnet 5), but only
+        // while the student has seen nothing: a failed call, a broken stream,
+        // a Claude refusal or a Gemini safety block before any text starts the
+        // turn over; once text has streamed, the turn ends where it is.
+        const chain = modelChain(args.model);
+        let outcome: CallOutcome | null = null;
+        for (let i = 0; i < chain.length; i++) {
+          const model = chain[i];
+          const hasNext = i + 1 < chain.length;
+          if (i > 0 && !(await args.claimFallback(model))) break;
+          const client = createTeachingClient({
+            model,
+            system: args.systemBlocks,
+            messages: args.messages,
+            maxTokens: args.maxTokens,
+            effort: providerFor(model) === "gemini" ? GEMINI_TUTOR_THINKING : undefined,
+            anthropic: { apiKey: ANTHROPIC_KEY },
+            geminiKey: GEMINI_KEY,
           });
-
-          if (!anthropic.ok || !anthropic.body) {
-            const detail = await anthropic.text().catch(() => "");
-            console.error("[polya-tutor] anthropic error:", anthropic.status, detail.slice(0, 300));
-            controller.enqueue(
-              sse("error", { error: "The tutor is unavailable right now. Please try again." }),
-            );
-            controller.close();
-            return;
+          let result: CallOutcome | "threw";
+          try {
+            result = await client.call({}, (out) => {
+              if (!out.text) return;
+              if (headerDone) emitText(out.text);
+              else consumeHeader(out.text);
+            });
+          } catch (error) {
+            if (!hasNext || turn.shown || headerBuffer) throw error;
+            console.error(`[polya-tutor] ${model} stream failed:`, error);
+            result = "threw";
           }
-
-          for await (const evt of parseAnthropicSse(anthropic.body)) {
-            if (evt.type === "content_block_delta" && evt.delta?.type === "text_delta") {
-              const text = evt.delta.text ?? "";
-              if (headerDone) emitText(text);
-              else consumeHeader(text);
-            } else if (evt.type === "message_delta") {
-              if (evt.usage) usage = evt.usage;
-              if (evt.delta?.stop_reason === "refusal") refused = true;
-            }
+          if (shouldFallBack(result, turn.shown || headerBuffer.length > 0, hasNext)) {
+            const reason = result === "threw" ? "stream error" : !result.ok ? `HTTP ${result.status}` : result.blocked ?? result.error;
+            console.warn(`[polya-tutor] ${model} didn't answer (${reason}); retrying on ${chain[i + 1]}`);
+            continue;
           }
-          if (!refused || displayText || headerBuffer) break;
-          console.warn(`[polya-tutor] ${model} declined the turn; retrying on ${TUTOR_MODEL}`);
+          if (result === "threw") throw new Error(`${model} stream failed`);
+          outcome = result;
+          answeredBy = model;
+          break;
         }
-        if (refused) {
+        if (!outcome) {
+          controller.enqueue(sse("error", { error: "The tutor is unavailable right now. Please try again." }));
+          controller.close();
+          return;
+        }
+        if (!outcome.ok) {
+          console.error(`[polya-tutor] ${answeredBy} error:`, outcome.status, outcome.detail);
+          controller.enqueue(sse("error", { error: "The tutor is unavailable right now. Please try again." }));
+          controller.close();
+          return;
+        }
+        usage = outcome.usage;
+        if (answeredBy !== args.model) console.info(`[polya-tutor] answered by ${answeredBy} after ${args.model}`);
+        if (outcome.blocked && !turn.shown && !headerBuffer) {
           controller.enqueue(
             sse("error", { error: "The tutor couldn't answer that one. Try asking it a different way." }),
           );
           controller.close();
           return;
         }
+        if (outcome.error) console.warn(`[polya-tutor] ${answeredBy} stream ended with: ${outcome.error}`);
         // Stream ended while still buffering (single-line reply).
         if (!headerDone) {
           verdict = parseVerdictLine(headerBuffer);
@@ -507,15 +577,29 @@ function streamTutor(args: StreamArgs): Response {
             emitText(headerBuffer);
           }
         }
+        send(turn.end());
+        if (!turn.text.trim() && turn.visuals.length === 0) {
+          controller.enqueue(sse("error", { error: "The tutor is unavailable right now. Please try again." }));
+          controller.close();
+          return;
+        }
       } catch (error) {
         console.error("[polya-tutor] stream error:", error);
         controller.enqueue(sse("error", { error: "The tutor connection dropped. Please try again." }));
         controller.close();
         return;
       }
+      for (const failure of turn.failures) {
+        console.warn(`[polya-tutor] visual ${failure.index} (${failure.kind}) not shown: ${failure.code}: ${failure.detail}`);
+      }
+      for (const drop of turn.droppedItems) {
+        console.warn(`[polya-tutor] visual ${drop.index}: quiz item dropped: ${drop.detail}`);
+      }
+      const displayText = turn.text;
 
       // Persist both turns (and the mastery outcome) before signalling done.
-      const messageId = await persist(args, displayText, usage);
+      const messageId = await persist(args, displayText, usage, answeredBy, turn);
+      await logVisualFailures(args, messageId, answeredBy, turn);
       const masteryCheckId = await persistMastery(args, displayText, verdict);
       await trackServer(args.userId, "tutor_turn", args.courseId, {
         mode: args.mode,
@@ -591,7 +675,13 @@ async function persistMastery(
   }
 }
 
-async function persist(args: StreamArgs, assistantText: string, usage: unknown): Promise<string | null> {
+async function persist(
+  args: StreamArgs,
+  assistantText: string,
+  usage: StreamUsage | null,
+  answeredBy: string,
+  turn: VisualTurn,
+): Promise<string | null> {
   try {
     await service.from("polya_messages").insert({
       user_id: args.userId,
@@ -609,8 +699,9 @@ async function persist(args: StreamArgs, assistantText: string, usage: unknown):
         content: assistantText,
         sources: args.sources,
         policy_mode: args.mode,
-        model: args.model,
+        model: answeredBy,
         usage,
+        meta: turn.visuals.length > 0 ? { visuals: turn.visuals } : null,
       })
       .select("id")
       .single();
@@ -625,33 +716,26 @@ async function persist(args: StreamArgs, assistantText: string, usage: unknown):
   }
 }
 
-// Minimal SSE parser for the Anthropic event stream.
-async function* parseAnthropicSse(
-  body: ReadableStream<Uint8Array>,
-): AsyncGenerator<{
-  type: string;
-  delta?: { type?: string; text?: string; stop_reason?: string | null };
-  usage?: unknown;
-}> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const events = buffer.split("\n\n");
-    buffer = events.pop() ?? "";
-    for (const block of events) {
-      const dataLine = block.split("\n").find((line) => line.startsWith("data:"));
-      if (!dataLine) continue;
-      const payload = dataLine.slice(5).trim();
-      if (!payload || payload === "[DONE]") continue;
-      try {
-        yield JSON.parse(payload);
-      } catch {
-        // ignore keepalive / partial lines
-      }
-    }
-  }
+// Visuals that failed validation, for polya_visual_events (no text, codes only).
+async function logVisualFailures(
+  args: StreamArgs,
+  messageId: string | null,
+  model: string,
+  turn: VisualTurn,
+): Promise<void> {
+  if (turn.failures.length === 0) return;
+  const { error } = await service.from("polya_visual_events").insert(
+    turn.failures.map((failure) => ({
+      user_id: args.userId,
+      conversation_id: args.conversationId,
+      message_id: messageId,
+      surface: "tutor",
+      visual_index: Math.min(failure.index, 9),
+      kind: failure.kind,
+      model,
+      event: "validation_error",
+      error_code: failure.code,
+    })),
+  );
+  if (error) console.error("[polya-tutor] visual event log failed:", error.message);
 }

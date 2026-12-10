@@ -1,0 +1,17 @@
+{
+  "id": "guided-competitive",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "The competitive inhibitor is the one that raises the apparent Km while leaving Vmax unchanged. As the course notes: \"A competitive inhibitor binds the active site and competes with substrate. It raises the apparent Km but leaves Vmax unchanged, because enough substrate can still outcompete it\" [6]. By contrast, a noncompetitive inhibitor lowers Vmax but leaves Km unchanged, since it binds elsewhere and extra substrate can't displace it [7].\n\nThe intuition: Km reflects how much substrate you need to reach half-max rate, so if an inhibitor makes the enzyme *look* like it needs more substrate to get going (but can still eventually hit full speed if you flood it with enough substrate), that's a competitive inhibitor raising apparent Km. If instead the enzyme can never reach its old top speed no matter how much substrate you add, something is permanently gumming up some fraction of enzyme molecules — that's noncompetitive, lowering Vmax.\n\nHere's a plot built from the course's worked example (Vmax = 10, Km = 2) [5] so you can compare all three curves — no inhibitor, competitive, and noncompetitive — and see which one matches \"same Vmax, bigger Km.\"\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten curves: inhibitor effects\",\"summary\":\"Three curves from the base enzyme (Vmax=10, Km=2): no inhibitor, a competitive inhibitor (raises apparent Km, same Vmax), and a noncompetitive inhibitor (lowers Vmax, same Km).\",\"cite\":[2,5,6,7],\n\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":30},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":12},\n\"curves\":[\n  {\"expr\":\"10*x/(2+x)\",\"label\":\"No inhibitor (Km=2, Vmax=10)\"},\n  {\"expr\":\"10*x/(Kic+x)\",\"label\":\"Competitive inhibitor (Km=Kic, Vmax=10)\"},\n  {\"expr\":\"Vnc*x/(2+x)\",\"label\":\"Noncompetitive inhibitor (Km=2, Vmax=Vnc)\"}\n],\n\"sliders\":[\n  {\"name\":\"Kic\",\"label\":\"Apparent Km with competitive inhibitor\",\"min\":2,\"max\":16,\"step\":1,\"value\":8},\n  {\"name\":\"Vnc\",\"label\":\"Apparent Vmax with noncompetitive inhibitor\",\"min\":1,\"max\":10,\"step\":1,\"value\":5}\n]}\n```\n\nTry sliding `Kic` up and down — notice the competitive curve still climbs to the same ceiling (Vmax = 10) at high [S], just more slowly. Then slide `Vnc` — notice that curve never reaches 10 at all, no matter how far right you go.\n\nWhich of those two behaviors matches \"raises Km but leaves Vmax unchanged\"?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 16696,
+  "usage": {
+    "input_tokens": 978,
+    "output_tokens": 1652,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3108
+  },
+  "at": "2026-12-07T00:09:19.208Z"
+}

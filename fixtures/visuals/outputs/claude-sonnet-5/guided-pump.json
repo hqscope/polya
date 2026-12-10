@@ -1,0 +1,17 @@
+{
+  "id": "guided-pump",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "The sodium–potassium pump moves 3 Na+ out of the cell for each ATP it uses, while bringing 2 K+ in [5].\n\nWant to dig into why it moves them in that 3:2 ratio, or why this pump needs energy at all (hint: think about which direction the ions are naturally trying to go)?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 1900,
+  "usage": {
+    "input_tokens": 738,
+    "output_tokens": 105,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3108
+  },
+  "at": "2026-12-07T00:09:05.642Z"
+}

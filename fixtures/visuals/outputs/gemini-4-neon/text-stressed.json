@@ -1,0 +1,18 @@
+{
+  "id": "text-stressed",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "It sounds like the pressure is really piling up right now, and it's completely understandable to feel worn down before an exam.\n\nLet's pause the studying for a moment. You don't have to tackle everything at once—whether you want to take a breather, map out a lighter plan for the week, or just look at one small piece together later, we can go at whatever pace feels manageable. What sounds best to you right now?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 3862,
+  "usage": {
+    "input_tokens": 2445,
+    "output_tokens": 325,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:23.808Z"
+}

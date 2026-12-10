@@ -6,7 +6,8 @@
 //
 // Pure module: no runtime globals.
 
-import { HOLD_BACK_RULES, policyBlock, sanitizeUntrusted, WELLBEING_RULES, type PolicyMode, type SystemBlock } from "./prompts.ts";
+import { HOLD_BACK_RULES, policyBlock, sanitizeUntrusted, WELLBEING_RULES, type PolicyMode, type SystemBlock, type SystemBlockOptions } from "./prompts.ts";
+import { visualsGuide } from "./visual-prompt.ts";
 import { CALCULATOR_RULES, MATH_STYLE } from "./study-prompts.ts";
 import type { PartKey, PartResponse, PartResult } from "./study-grade.ts";
 import type { PublicPart } from "./study-questions.ts";
@@ -116,13 +117,24 @@ Solve every part yourself before calling. If a part's answer isn't certain from 
 
 ${MATH_STYLE}`;
 
-/** Exactly two cached blocks: the charter, then the course's study mode. Byte-stable per course and mode. */
-export function buildCoachSystemBlocks(courseName: string, mode: PolicyMode, studyNote: string | null): SystemBlock[] {
+/** Exactly two blocks: the charter, then the course's study mode. Byte-stable per course and mode.
+ * One breakpoint, on the policy block, caches both (the prefix includes the
+ * charter); the slot a charter breakpoint would take goes to the history
+ * (polya-coach, history-cache.ts) instead. */
+export function buildCoachSystemBlocks(
+  courseName: string,
+  mode: PolicyMode,
+  studyNote: string | null,
+  options: SystemBlockOptions = {},
+): CoachSystemBlock[] {
   return [
-    { type: "text", text: COACH_CHARTER.replace("{{COURSE}}", courseName), cache_control: { type: "ephemeral" } },
+    { type: "text", text: COACH_CHARTER.replace("{{COURSE}}", courseName) },
+    ...(options.visuals ? [{ type: "text" as const, text: visualsGuide(options.visuals) }] : []),
     { type: "text", text: policyBlock(mode, studyNote), cache_control: { type: "ephemeral" } },
   ];
 }
+
+export type CoachSystemBlock = Omit<SystemBlock, "cache_control"> & { cache_control?: SystemBlock["cache_control"] };
 
 // ---------------------------------------------------------------------------
 // <exam_state>

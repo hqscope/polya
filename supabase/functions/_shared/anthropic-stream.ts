@@ -8,6 +8,7 @@
 // ends, never while partial.
 //
 // Pure module: web-standard globals only (no Deno), so Node tests can import it.
+import { readSsePayloads } from "./sse-read.ts";
 
 export type ContentBlock =
   | { type: "text"; text: string }
@@ -52,36 +53,11 @@ export interface StreamEvent {
 
 /** Server-sent events from a response body, one parsed `data:` payload each. */
 export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator<StreamEvent> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  const flush = function* (block: string): Generator<StreamEvent> {
-    const data = block
-      .split("\n")
-      .filter((line) => line.startsWith("data:"))
-      .map((line) => line.slice(5).replace(/^ /, ""))
-      .join("\n")
-      .trim();
-    if (!data || data === "[DONE]") return;
-    try {
-      const parsed: unknown = JSON.parse(data);
-      if (parsed && typeof parsed === "object" && typeof (parsed as { type?: unknown }).type === "string") {
-        yield parsed as StreamEvent;
-      }
-    } catch {
-      // A keepalive or a malformed line: skip it.
+  for await (const parsed of readSsePayloads(body)) {
+    if (parsed && typeof parsed === "object" && typeof (parsed as { type?: unknown }).type === "string") {
+      yield parsed as StreamEvent;
     }
-  };
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true }).replace(/\r\n?/g, "\n");
-    const blocks = buffer.split("\n\n");
-    buffer = blocks.pop() ?? "";
-    for (const block of blocks) yield* flush(block);
   }
-  buffer += decoder.decode().replace(/\r\n?/g, "\n");
-  if (buffer.trim()) yield* flush(buffer);
 }
 
 const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);

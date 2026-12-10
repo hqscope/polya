@@ -1,0 +1,18 @@
+{
+  "id": "diagram-mm-scheme",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "In the basic enzyme reaction scheme, an enzyme (\\(E\\)) reversibly binds its substrate (\\(S\\)) to form an enzyme-substrate complex (\\(ES\\)) [1]. That complex then turns over to release the product (\\(P\\)) along with the unchanged enzyme (\\(E\\)), which is free to catalyze another reaction [1]:\n\n\\[\nE + S \\rightleftharpoons ES \\rightarrow E + P\n\\]\n\nThe diagram below shows these three stages from left to right: reversible binding into the \\(ES\\) complex, followed by turnover to release \\(E\\) and \\(P\\) [1].\n\n```polya-visual\n{\"kind\":\"labeled_diagram\",\"title\":\"Enzyme Reaction Scheme (E + S ⇌ ES → E + P)\",\"summary\":\"A three-stage diagram showing free enzyme (E) and substrate (S) reversibly binding to form the enzyme-substrate complex (ES), which then turns over to release free enzyme (E) and product (P).\",\"cite\":[1],\"width\":560,\"height\":200,\"shapes\":[{\"type\":\"circle\",\"cx\":55,\"cy\":100,\"r\":28,\"color\":\"blue\",\"fill\":false},{\"type\":\"circle\",\"cx\":125,\"cy\":100,\"r\":16,\"color\":\"green\",\"fill\":false},{\"type\":\"line\",\"x1\":155,\"y1\":93,\"x2\":215,\"y2\":93,\"color\":\"ink\",\"arrow\":true},{\"type\":\"line\",\"x1\":215,\"y1\":107,\"x2\":155,\"y2\":107,\"color\":\"ink\",\"arrow\":true},{\"type\":\"rect\",\"x\":230,\"y\":68,\"w\":100,\"h\":64,\"color\":\"purple\",\"fill\":false},{\"type\":\"line\",\"x1\":345,\"y1\":100,\"x2\":405,\"y2\":100,\"color\":\"ink\",\"arrow\":true},{\"type\":\"circle\",\"cx\":450,\"cy\":100,\"r\":28,\"color\":\"blue\",\"fill\":false},{\"type\":\"circle\",\"cx\":520,\"cy\":100,\"r\":16,\"color\":\"amber\",\"fill\":false}],\"labels\":[{\"x\":55,\"y\":100,\"text\":\"E\"},{\"x\":92,\"y\":100,\"text\":\"+\"},{\"x\":125,\"y\":100,\"text\":\"S\"},{\"x\":90,\"y\":160,\"text\":\"Enzyme + Substrate\"},{\"x\":185,\"y\":74,\"text\":\"Binding\"},{\"x\":280,\"y\":100,\"text\":\"ES\"},{\"x\":280,\"y\":160,\"text\":\"ES Complex\"},{\"x\":375,\"y\":74,\"text\":\"Turnover\"},{\"x\":450,\"y\":100,\"text\":\"E\"},{\"x\":487,\"y\":100,\"text\":\"+\"},{\"x\":520,\"y\":100,\"text\":\"P\"},{\"x\":485,\"y\":160,\"text\":\"Enzyme + Product\"}]}\n```\n\nWould you like to connect this scheme to the Michaelis–Menten equation (\\(v = \\frac{V_{\\max}[S]}{K_m + [S]}\\)) or look at how inhibitors affect it?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 12069,
+  "usage": {
+    "input_tokens": 2843,
+    "output_tokens": 1816,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:40.432Z"
+}

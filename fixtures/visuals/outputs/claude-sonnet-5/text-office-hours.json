@@ -1,0 +1,17 @@
+{
+  "id": "text-office-hours",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Office hours this week are Wednesday at 3pm in the Life Sciences building [3].\n\nHeads up — the quiz this week covers glycolysis and the electron transport chain [2], so that could be a good time to bring any questions from the Lecture 7 recording or the cellular respiration reading [1]. Anything from that material giving you trouble so far?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 1912,
+  "usage": {
+    "input_tokens": 300,
+    "output_tokens": 114,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:52.023Z"
+}

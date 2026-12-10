@@ -1,0 +1,18 @@
+{
+  "id": "dist-cdf",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Your lecture notes introduce the normal bell curve and its 68–95–99.7 rule [4], though they don't explicitly define density versus cumulative distribution. Here is how the two relate, using the normal distribution as an example.\n\n- **Density (PDF):** For a continuous distribution, the density curve shows where values are most concentrated—for a normal distribution, this is the bell curve centered at \\(\\mu\\) with spread \\(\\sigma\\) [4]. The height of the curve at a single point is not a probability; instead, the **area under the curve** between two values \\(a\\) and \\(b\\) gives \\(P(a \\le X \\le b)\\). For instance, the area within one \\(\\sigma\\) of \\(\\mu\\) is about 0.68 (68%) [4].\n- **Cumulative distribution (CDF):** The CDF at a point \\(x\\), written \\(F(x) = P(X \\le x)\\), gives the total probability accumulated *up to* \\(x\\)—which is the area under the density curve to the left of \\(x\\). For a normal distribution, the CDF is an S-shaped curve that rises from 0 on the far left, crosses \\(0.5\\) at the mean \\(\\mu\\) (by symmetry), and levels off at 1 on the far right.\n\nIn short, the CDF at \\(x\\) is the running total of the area under the density curve from \\(-\\infty\\) to \\(x\\).\n\nIn the explorer below, the shaded region under the normal density shows the area within one standard deviation of the mean (about 68%) [4]. Try adjusting \\(\\mu\\) and \\(\\sigma\\)—and switching to the cumulative view if available—to see how shifting or widening the bell curve reshapes the S-curve.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Normal distribution (mean μ, standard deviation σ)\",\"summary\":\"Interactive normal density curve with sliders for mu and sigma, highlighting the interval from -1 to 1 (within one standard deviation of the mean, about 68% of the area).\",\"cite\":[4],\"family\":\"normal\",\"params\":[{\"name\":\"mu\",\"min\":-5,\"max\":5,\"step\":0.5,\"value\":0},{\"name\":\"sigma\",\"min\":0.5,\"max\":3,\"step\":0.25,\"value\":1}],\"view\":\"density\",\"highlight\":{\"from\":-1,\"to\":1}}\n```\n\nIf you'd like, we can try reading a probability off the CDF—for example, what \\(F(\\mu + \\sigma)\\) would be using the 68% rule [4].",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11786,
+  "usage": {
+    "input_tokens": 2820,
+    "output_tokens": 1439,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:14.938Z"
+}

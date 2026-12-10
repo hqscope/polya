@@ -1,0 +1,17 @@
+{
+  "id": "steps-mm-example",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Let's walk through it using the Michaelis–Menten equation and the example from your lecture notes [2][5].\n\n**Step 1 — Write the equation**\n\\[\nv = \\frac{V_{max}[S]}{K_m + [S]}\n\\]\nThis gives the rate \\(v\\) as a function of substrate concentration [S] [2].\n\n**Step 2 — Plug in the known constants**\nFor this enzyme, \\(V_{max} = 10\\ \\mu\\text{mol/min}\\) and \\(K_m = 2\\ \\text{mM}\\) [5].\n\n**Step 3 — Plug in [S] = 2 mM**\n\\[\nv = \\frac{10 \\times 2}{2 + 2}\n\\]\n\n**Step 4 — Simplify the denominator**\n\\[\n2 + 2 = 4\n\\]\n\n**Step 5 — Simplify the numerator and divide**\n\\[\nv = \\frac{20}{4} = 5\\ \\mu\\text{mol/min}\n\\]\n\nSo at \\([S] = K_m\\), the rate is exactly half of \\(V_{max}\\) — which is exactly what \\(K_m\\) is defined to mean [2]. That's a nice sanity check: whenever \\([S] = K_m\\), you should always get \\(v = V_{max}/2\\).\n\nHere's the same process as an interactive walkthrough if you want to click through it again:\n\n```polya-visual\n{\"kind\":\"step_reveal\",\"title\":\"Michaelis-Menten worked example at [S] = 2 mM\",\"summary\":\"Step-by-step substitution into v = Vmax[S]/(Km+[S]) using Vmax=10, Km=2, [S]=2.\",\"cite\":[2,5],\n\"steps\":[\n {\"title\":\"Write the equation\",\"body\":\"v = Vmax[S] / (Km + [S])\"},\n {\"title\":\"Substitute values\",\"body\":\"Vmax = 10, Km = 2, [S] = 2 → v = (10 × 2) / (2 + 2)\"},\n {\"title\":\"Simplify denominator\",\"body\":\"2 + 2 = 4\"},\n {\"title\":\"Simplify numerator and divide\",\"body\":\"v = 20 / 4 = 5 µmol/min\"}\n],\"final\":\"v = 5 µmol/min, which is exactly half of Vmax — confirming [S] = Km.\"}\n```\n\nWant to try the second part of the example, [S] = 18 mM, on your own first?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 9491,
+  "usage": {
+    "input_tokens": 974,
+    "output_tokens": 969,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:04.581Z"
+}

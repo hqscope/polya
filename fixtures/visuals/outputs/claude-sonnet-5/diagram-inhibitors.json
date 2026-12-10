@@ -1,0 +1,17 @@
+{
+  "id": "diagram-inhibitors",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Here's the key distinction, straight from your notes:\n\n- **Competitive inhibitor**: binds the *active site* itself, directly competing with substrate for that spot. Enough substrate can still outcompete it, so \\(V_{max}\\) is unchanged, but apparent \\(K_m\\) goes up [6].\n- **Noncompetitive inhibitor**: binds a *different site* on the enzyme (not the active site). It changes the enzyme's shape/function so product can't form as fast, lowering \\(V_{max}\\), while \\(K_m\\) stays the same since substrate binding itself isn't blocked [7].\n\nHere's a sketch showing both binding locations on the same enzyme:\n\n```polya-visual\n{\"kind\":\"labeled_diagram\",\"title\":\"Competitive vs. Noncompetitive Inhibition\",\"summary\":\"One enzyme shown twice: on the left, a competitive inhibitor occupies the active site in place of substrate; on the right, a noncompetitive inhibitor binds a separate allosteric site while the active site stays open.\",\"cite\":[1,6,7],\"width\":560,\"height\":260,\n\"shapes\":[\n  {\"type\":\"circle\",\"cx\":140,\"cy\":130,\"r\":70,\"color\":\"blue\",\"fill\":false},\n  {\"type\":\"rect\",\"x\":120,\"y\":105,\"w\":40,\"h\":30,\"color\":\"ink\",\"fill\":false},\n  {\"type\":\"rect\",\"x\":122,\"y\":108,\"w\":34,\"h\":24,\"color\":\"red\",\"fill\":true},\n  {\"type\":\"circle\",\"cx\":420,\"cy\":130,\"r\":70,\"color\":\"blue\",\"fill\":false},\n  {\"type\":\"rect\",\"x\":400,\"y\":105,\"w\":40,\"h\":30,\"color\":\"ink\",\"fill\":false},\n  {\"type\":\"circle\",\"cx\":470,\"cy\":80,\"r\":16,\"color\":\"purple\",\"fill\":true}\n],\n\"labels\":[\n  {\"x\":140,\"y\":40,\"text\":\"Competitive inhibitor\"},\n  {\"x\":140,\"y\":210,\"text\":\"blocks active site directly\"},\n  {\"x\":140,\"y\":120,\"text\":\"inhibitor\"},\n  {\"x\":420,\"y\":40,\"text\":\"Noncompetitive inhibitor\"},\n  {\"x\":420,\"y\":210,\"text\":\"binds elsewhere, active site still open\"},\n  {\"x\":420,\"y\":120,\"text\":\"active site\"},\n  {\"x\":470,\"y\":55,\"text\":\"inhibitor\"}\n]}\n```\n\nNotice in the right-hand enzyme, the active site (the notch) is drawn empty/open — that's the point: a noncompetitive inhibitor doesn't block substrate from binding there, it just disrupts the enzyme's ability to convert S to P once bound [7].\n\nWant to connect this to how each type shifts the Lineweaver–Burk plot [8], or check your understanding with a quick quiz?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11227,
+  "usage": {
+    "input_tokens": 969,
+    "output_tokens": 1153,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:31.916Z"
+}

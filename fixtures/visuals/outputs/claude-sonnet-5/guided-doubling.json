@@ -1,0 +1,17 @@
+{
+  "id": "guided-doubling",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "This is a homework problem, so let's start with what you've got so far: have you tried plugging into the doubling time formula, or is this your first look at it?\n\nAs a hint for where to look — the relationship between doubling time and \\(r\\) is given right in your notes [1]. Take a look at that formula and see what it gives you when \\(r = 0.5\\) per hour.",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 3157,
+  "usage": {
+    "input_tokens": 602,
+    "output_tokens": 139,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3108
+  },
+  "at": "2026-12-07T00:09:07.200Z"
+}

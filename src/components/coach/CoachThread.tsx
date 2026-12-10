@@ -5,6 +5,7 @@ import { memo } from "react";
 import RichText from "@/components/chat/RichText";
 import MessageBubble from "@/components/chat/MessageBubble";
 import QuestionCard from "@/components/study/QuestionCard";
+import Visual, { VisualPlaceholder } from "@/components/visuals/Visual";
 import { InventoryBlock, MistakeCard, MockCard, StageLine, StudyPlanView } from "@/components/coach/blocks";
 import type { BuildState } from "@/lib/mock-client";
 import type { CoachBlock, CoachMessage } from "@/lib/coach";
@@ -31,6 +32,7 @@ export interface ThreadHandlers {
 export interface Shared extends ThreadHandlers {
   courseId: string;
   examId: string;
+  conversationId: string | null;
   today: string;
   cards: Record<string, CardState>;
   topicTitle: (id: string) => string | null;
@@ -159,6 +161,23 @@ const CoachTurn = memo(function CoachTurn({
               activeCitation={activeCitation}
               caret={message.streaming && i === lastText && i === message.segments.length - 1}
             />
+          </div>
+        ) : segment.type === "visual" ? (
+          <div key={i} className="min-w-0">
+            {segment.spec ? (
+              <Visual
+                spec={segment.spec}
+                logRef={
+                  message.messageId
+                    ? { surface: "coach", conversationId: shared.conversationId, messageId: message.messageId, index: segment.index }
+                    : null
+                }
+                onCite={(n) => shared.onCite(message.localId, n)}
+                activeCitation={activeCitation}
+              />
+            ) : (
+              <VisualPlaceholder />
+            )}
           </div>
         ) : (
           <div key={i} className="min-w-0 motion-safe:animate-fade-up">

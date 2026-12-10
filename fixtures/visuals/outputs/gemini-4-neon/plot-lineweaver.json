@@ -1,0 +1,18 @@
+{
+  "id": "plot-lineweaver",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "The Lineweaver–Burk plot turns the curved Michaelis–Menten equation into a straight line by taking the **reciprocal** of both sides [2, 8].\n\n### Why it’s a straight line\n\nStart with the Michaelis–Menten equation [2]:\n\\[\nv = \\frac{V_{\\max}[S]}{K_m + [S]}\n\\]\n\nFlip both sides to get \\(\\frac{1}{v}\\):\n\\[\n\\frac{1}{v} = \\frac{K_m + [S]}{V_{\\max}[S]}\n\\]\n\nSplit the fraction into two terms and cancel \\([S]\\) in the second term:\n\\[\n\\frac{1}{v} = \\frac{K_m}{V_{\\max}} \\cdot \\frac{1}{[S]} + \\frac{1}{V_{\\max}}\n\\]\n\nIf you plot \\(y = \\frac{1}{v}\\) against \\(x = \\frac{1}{[S]}\\), this has the exact form of a line, \\(y = mx + b\\), with slope \\(\\frac{K_m}{V_{\\max}}\\) [8].\n\n### What the intercepts mean\n\n* **y-intercept \\(\\left(\\frac{1}{V_{\\max}}\\right)\\):** This is where \\(\\frac{1}{[S]} = 0\\), which corresponds to infinitely high substrate concentration (\\([S] \\to \\infty\\)). At saturation, the rate reaches \\(V_{\\max}\\), so \\(\\frac{1}{v} = \\frac{1}{V_{\\max}}\\) [2, 8].\n* **x-intercept \\(\\left(-\\frac{1}{K_m}\\right)\\):** Setting \\(\\frac{1}{v} = 0\\) and solving for \\(\\frac{1}{[S]}\\) gives \\(-\\frac{1}{K_m}\\) [8]. Even though a negative concentration isn't physically real, extrapolating the line back to the x-axis lets you read off \\(K_m\\) directly. A line crossing closer to zero means a larger \\(K_m\\) (lower apparent affinity) [3].\n\nYou can explore how changing \\(K_m\\) and \\(V_{\\max}\\) shifts the line and its intercepts in the plot below—starting with the course's worked example (\\(V_{\\max} = 10\\,\\mu\\text{mol/min}\\), \\(K_m = 2\\,\\text{mM}\\)) [5], plus presets for how competitive and noncompetitive inhibitors affect the line [6, 7].\n\n```polya-visual\n{\n  \"kind\": \"function_plot\",\n  \"title\": \"Lineweaver–Burk Plot (1/v vs. 1/[S])\",\n  \"summary\": \"Interactive double-reciprocal plot of 1/v against 1/[S] showing how Km and Vmax control the slope, y-intercept (1/Vmax), and x-intercept (-1/Km).\",\n  \"cite\": [2, 5, 6, 7, 8],\n  \"x\": { \"label\": \"1/[S] (1/mM)\", \"min\": -1, \"max\": 2 },\n  \"y\": { \"label\": \"1/v (min/µmol)\", \"min\": 0, \"max\": 0.6 },\n  \"curves\": [\n    { \"expr\": \"(Km/Vmax)*x + 1/Vmax\", \"label\": \"1/v\" }\n  ],\n  \"sliders\": [\n    { \"name\": \"Km\", \"label\": \"Km (mM)\", \"min\": 0.5, \"max\": 10, \"step\": 0.5, \"value\": 2 },\n    { \"name\": \"Vmax\", \"label\": \"Vmax (µmol/min)\", \"min\": 2, \"max\": 20, \"step\": 1, \"value\": 10 }\n  ],\n  \"presets\": [\n    { \"label\": \"Worked example [5]\", \"values\": { \"Km\": 2, \"Vmax\": 10 } },\n    { \"label\": \"Competitive inhibitor [6]\", \"values\": { \"Km\": 6, \"Vmax\": 10 } },\n    { \"label\": \"Noncompetitive inhibitor [7]\", \"values\": { \"Km\": 2, \"Vmax\": 5 } }\n  ],\n  \"marks\": [\n    { \"x\": 0, \"label\": \"y-intercept (1/Vmax)\" }\n  ]\n}\n```\n\nTry toggling between the **Competitive inhibitor** and **Noncompetitive inhibitor** presets: notice which intercept stays fixed in each case?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 15394,
+  "usage": {
+    "input_tokens": 2846,
+    "output_tokens": 1949,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:07:42.942Z"
+}

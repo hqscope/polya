@@ -1,0 +1,18 @@
+{
+  "id": "plot-km-affinity",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "On a Michaelis–Menten rate curve—which plots initial rate \\(v\\) against substrate concentration \\([S]\\) using \\(v = \\frac{V_{\\max}[S]}{K_m + [S]}\\) [2]—both a low-\\(K_m\\) enzyme and a high-\\(K_m\\) enzyme level off toward the same \\(V_{\\max}\\) if they have the same maximum rate, but they get there at very different speeds [2, 4]:\n\n- **Low \\(K_m\\) (high apparent affinity):** The curve rises steeply at low \\([S]\\) and reaches \\(\\frac{1}{2}V_{\\max}\\) quickly, leveling off near \\(V_{\\max}\\) at relatively modest substrate concentrations [2, 3, 4]. For instance, in the lecture example with \\(V_{\\max} = 10\\text{ }\\mu\\text{mol/min}\\) and \\(K_m = 2\\text{ mM}\\), the enzyme is already at half its maximum rate (\\(5\\text{ }\\mu\\text{mol/min}\\)) at just \\([S] = 2\\text{ mM}\\) [5].\n- **High \\(K_m\\) (low apparent affinity):** The curve rises much more gradually. You need a much higher \\([S]\\) to reach \\(\\frac{1}{2}V_{\\max}\\), so the curve stays closer to the rising, nearly linear region for longer before approaching \\(V_{\\max}\\) [2, 3, 4].\n\nYou can compare the two shapes directly in the plot below—try toggling between the **Low Km** and **High Km** presets or dragging the \\(K_m\\) slider while keeping \\(V_{\\max}\\) fixed.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten rate curve: low vs. high Km\",\"summary\":\"Plots initial reaction rate v against substrate concentration [S] for v = Vmax*[S]/(Km + [S]), with sliders for Km and Vmax and presets comparing a low Km (2 mM, high affinity) and a high Km (10 mM, low affinity).\",\"cite\":[2,3,4,5],\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":30},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":12},\"curves\":[{\"expr\":\"Vmax*x/(Km+x)\",\"label\":\"v\"}],\"sliders\":[{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":0.5,\"max\":15,\"step\":0.5,\"value\":2},{\"name\":\"Vmax\",\"label\":\"Vmax (µmol/min)\",\"min\":2,\"max\":12,\"step\":1,\"value\":10}],\"presets\":[{\"label\":\"Low Km (high affinity)\",\"values\":{\"Km\":2,\"Vmax\":10}},{\"label\":\"High Km (low affinity)\",\"values\":{\"Km\":10,\"Vmax\":10}}]}\n```\n\nNotice how changing \\(K_m\\) stretches or compresses the curve horizontally without changing the ceiling \\(V_{\\max}\\)—which is also what happens when you add a competitive inhibitor [6]. Want to look at how a noncompetitive inhibitor changes the curve next, or try reading \\(K_m\\) off a graph?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 12376,
+  "usage": {
+    "input_tokens": 2844,
+    "output_tokens": 1641,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:07:39.923Z"
+}

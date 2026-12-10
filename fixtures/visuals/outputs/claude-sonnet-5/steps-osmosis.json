@@ -1,0 +1,17 @@
+{
+  "id": "steps-osmosis",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "In a hypotonic solution, the solute concentration *outside* the cell is lower than *inside* the cell — so water is more concentrated outside, solutes more concentrated inside.\n\nHere's the logic, step by step:\n\n1. **Compare concentrations.** Hypotonic = fewer solutes outside than inside the cell [6].\n2. **Water follows the gradient.** Osmosis moves water across the membrane toward the side with *higher* solute concentration — that's the inside of the cell [6].\n3. **Net water movement is into the cell.** Water diffuses in faster than it diffuses out.\n4. **The cell swells.** As water accumulates inside, cell volume increases [6].\n5. **Possible outcome: lysis.** Animal cells have no rigid cell wall to resist this pressure, so if enough water enters, the cell can burst.\n\nContrast this with a hypertonic solution, where the outside has more solutes, so water leaves and the cell shrinks [6].\n\n```polya-visual\n{\"kind\":\"step_reveal\",\"title\":\"Animal Cell in a Hypotonic Solution\",\"summary\":\"Shows the sequence from comparing solute concentrations to net water movement into the cell and swelling.\",\"cite\":[6],\"steps\":[\n {\"title\":\"1. Compare concentrations\",\"body\":\"Hypotonic solution = lower solute concentration outside the cell than inside [6].\"},\n {\"title\":\"2. Water follows the gradient\",\"body\":\"Osmosis moves water toward the side with higher solute concentration — here, that's inside the cell [6].\"},\n {\"title\":\"3. Net water flux\",\"body\":\"More water enters the cell than leaves it.\"},\n {\"title\":\"4. Cell swells\",\"body\":\"Water accumulation increases cell volume [6].\"},\n {\"title\":\"5. Risk of lysis\",\"body\":\"Animal cells lack a rigid wall, so excessive swelling can cause the membrane to burst.\"}\n],\"final\":null}\n```\n\nQuick check: what would you predict happens to a *plant* cell in the same hypotonic solution, given that plant cells have a rigid cell wall? (Not covered directly in these excerpts — good one to reason through from what you know about cell walls.)",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8026,
+  "usage": {
+    "input_tokens": 731,
+    "output_tokens": 771,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:14.926Z"
+}

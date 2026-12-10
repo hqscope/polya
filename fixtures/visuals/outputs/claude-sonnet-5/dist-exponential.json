@@ -1,0 +1,17 @@
+{
+  "id": "dist-exponential",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "The exponential distribution describes how long you wait until the next event in a Poisson process — say, time between mutations, or time until the next receptor-binding event [6]. Its density starts highest at \\(t=0\\) and decays smoothly toward zero, never going negative, and it has a long right tail (waiting a very long time is unlikely but always possible).\n\nThe key facts [6]:\n- Mean waiting time is \\(1/\\lambda\\).\n- \\(P(T > t) = e^{-\\lambda t}\\) — the probability you're still waiting past time \\(t\\).\n- It's *memoryless*: no matter how long you've already waited, the chance of waiting an additional \\(t\\) is still \\(e^{-\\lambda t}\\) — the distribution \"forgets\" the past.\n\nSo \\(\\lambda\\) controls the rate of events: a bigger \\(\\lambda\\) means events happen more often, so the average wait \\(1/\\lambda\\) shrinks and the curve drops off steeply right from the start (most waits are short). A smaller \\(\\lambda\\) means rarer events, longer average wait, and a flatter, more spread-out curve.\n\nTry the slider below and watch how changing \\(\\lambda\\) squeezes or stretches the curve.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Exponential waiting-time density\",\"summary\":\"Shows the exponential density f(t) = λe^(−λt) and how increasing λ makes short waits more likely while shrinking the mean wait 1/λ.\",\"cite\":[6],\"x\":{\"label\":\"t (time)\",\"min\":0,\"max\":10},\"y\":{\"label\":\"f(t)\",\"min\":0,\"max\":3},\"curves\":[{\"expr\":\"lambda*exp(-lambda*x)\",\"label\":\"f(t) = λe^(−λt)\"}],\"sliders\":[{\"name\":\"lambda\",\"label\":\"λ (rate)\",\"min\":0.1,\"max\":3,\"step\":0.1,\"value\":1}]}\n```\n\nWhat rate λ would you expect if, say, mutations occurred on average once every 5 generations — and what would the mean wait \\(1/\\lambda\\) come out to?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 7851,
+  "usage": {
+    "input_tokens": 837,
+    "output_tokens": 682,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:59.722Z"
+}

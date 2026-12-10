@@ -1,0 +1,18 @@
+{
+  "id": "guided-z",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Assuming the data follow a **normal distribution** (the bell curve), Lecture 11 gives the standard approximate percentages for how many values fall within 1, 2, and 3 standard deviations (\\(\\sigma\\)) of the mean (\\(\\mu\\)) [4].\n\nLet's start with what you already have from your notes: do you recall the approximate percentage of values that fall within \\(2\\sigma\\) of the mean? (And as a quick check, what would the \\(z\\)-score be for a value that is 2 standard deviations above the mean [5]?)",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8131,
+  "usage": {
+    "input_tokens": 2850,
+    "output_tokens": 711,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:42.537Z"
+}

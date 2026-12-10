@@ -1,0 +1,18 @@
+{
+  "id": "guided-mm-value",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 2048,
+  "raw": "I'll help you work out \\( v \\) yourself and give you an interactive Michaelis–Menten graph so you can see how the curve behaves.\n\nFrom Lecture 9, the Michaelis–Menten equation relates initial rate \\( v \\) to substrate concentration \\( [S] \\):\n\n\\[ v = \\frac{V_{\\max}[S]}{K_m + [S]} \\]\n\nNotice something special about your numbers: your substrate concentration \\( [S] = 2\\text{ mM} \\) is equal to \\( K_m = 2\\text{ mM} \\). By definition, \\( K_m \\) is the substrate concentration at which \\( v \\) is exactly half of \\( V_{\\max} \\) [2].\n\nIn the plot below, try moving the \\( V_{\\max} \\) and \\( K_m \\) sliders to see how the curve rises steeply at low \\( [S] \\) and levels off toward \\( V_{\\max} \\) at high \\( [S] \\) [4].\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten Curve\",\"summary\":\"Interactive plot of initial reaction rate v versus substrate concentration [S], with sliders to adjust Vmax and Km.\",\"cite\":[2,4],\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":20},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":20},\"curves\":[{\"expr\":\"Vmax*x/(Km+x)\",\"label\":\"v\"}],\"sliders\":[{\"name\":\"Vmax\",\"label\":\"Vmax (µmol/min)\",\"min\":2,\"max\":20,\"step\":1,\"value\":12},{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":0.5,\"max\":10,\"step\":0.5,\"value\":4}]}\n```\n\nUsing either the equation or the definition of \\( K_m \\), what do you get for \\( v \\) when \\( V_{\\max} = 10\\text{ }\\mu\\text{mol/min} \\), \\( K_m = 2\\text{ mM} \\), and \\( [S] = 2\\text{ mM} \\)?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 12787,
+  "usage": {
+    "input_tokens": 2813,
+    "output_tokens": 1681,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:48.522Z"
+}

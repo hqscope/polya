@@ -1,0 +1,18 @@
+{
+  "id": "dist-binom-offspring",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "The number of affected offspring follows a **binomial distribution**, \\(\\text{Binomial}(n = 4, p = 0.25)\\) [2].\n\nEach of the \\(n = 4\\) children is an independent trial with probability \\(p = 1/4 = 0.25\\) of inheriting the autosomal recessive phenotype [1, 2]. The probability that exactly \\(k\\) kids are affected is [1]:\n\n\\[P(X = k) = C(4, k)(0.25)^k(0.75)^{4 - k}\\]\n\nA few key features of this distribution:\n- **Mean:** \\(np = 4(0.25) = 1\\) affected child on average [1].\n- **Variance:** \\(np(1 - p) = 4(0.25)(0.75) = 0.75\\) [1].\n- **No kids affected:** \\(P(X = 0) = 0.75^4 \\approx 0.316\\) [2].\n\nYou can use the explorer below to inspect the probabilities for each outcome, or slide \\(n\\) and \\(p\\) to see how the distribution shifts with different family sizes or inheritance probabilities.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Affected Offspring: Binomial(n, p)\",\"summary\":\"Probability distribution of the number of affected offspring among n = 4 children of two carrier parents (p = 0.25), with P(X = 0) highlighted.\",\"cite\":[1,2],\"family\":\"binomial\",\"params\":[{\"name\":\"n\",\"min\":1,\"max\":20,\"step\":1,\"value\":4},{\"name\":\"p\",\"min\":0,\"max\":1,\"step\":0.05,\"value\":0.25}],\"view\":\"density\",\"highlight\":{\"from\":0,\"to\":0}}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 9188,
+  "usage": {
+    "input_tokens": 2826,
+    "output_tokens": 1206,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:03.149Z"
+}

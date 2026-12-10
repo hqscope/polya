@@ -1,0 +1,18 @@
+{
+  "id": "plot-logistic-rate",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Logistic growth is fastest when the population size is half the carrying capacity, \\( N = K/2 \\) [2].\n\nYou can see why from the logistic growth equation [2]:\n\\[\n\\frac{dN}{dt} = rN\\left(1 - \\frac{N}{K}\\right)\n\\]\n\n- **When \\( N \\) is small:** There are plenty of resources, so \\( \\left(1 - \\frac{N}{K}\\right) \\approx 1 \\), but there are only a few individuals reproducing, keeping \\( \\frac{dN}{dt} \\) small.\n- **When \\( N \\) approaches \\( K \\):** Resources become scarce and \\( \\left(1 - \\frac{N}{K}\\right) \\) approaches \\( 0 \\), so growth slows down and stops at \\( N = K \\) [2].\n- **At \\( N = K/2 \\):** The equation is a downward-opening parabola with zeros at \\( N = 0 \\) and \\( N = K \\), so its peak sits right in the middle at \\( N = K/2 \\), where the maximum growth rate is \\( \\frac{rK}{4} \\).\n\nIn the plot below, the default values match the bacterial culture example from Lecture 13 (\\( r = 0.5\\text{ hr}^{-1} \\), \\( K = 10{,}000\\text{ cells} \\)), where growth peaks at \\( N = 5{,}000\\text{ cells} \\) [4]. Try adjusting \\( r \\) and \\( K \\) to see how the peak height and position change.\n\n```polya-visual\n{\n  \"kind\": \"function_plot\",\n  \"title\": \"Logistic Growth Rate (dN/dt) vs. Population Size (N)\",\n  \"summary\": \"A downward-opening parabola plotting dN/dt = rN(1 - N/K) against N. With the Lecture 13 defaults (r = 0.5, K = 10,000), the curve peaks at N = 5,000 (K/2) and reaches zero at N = 10,000 (K).\",\n  \"cite\": [2, 4],\n  \"x\": {\"label\": \"N (cells)\", \"min\": 0, \"max\": 10000},\n  \"y\": {\"label\": \"dN/dt (cells/hr)\", \"min\": 0, \"max\": null},\n  \"curves\": [{\"expr\": \"r*x*(1 - x/K)\", \"label\": \"dN/dt\"}],\n  \"sliders\": [\n    {\"name\": \"r\", \"label\": \"r (per hr)\", \"min\": 0.1, \"max\": 1.0, \"step\": 0.1, \"value\": 0.5},\n    {\"name\": \"K\", \"label\": \"K (cells)\", \"min\": 2000, \"max\": 10000, \"step\": 1000, \"value\": 10000}\n  ],\n  \"presets\": [\n    {\"label\": \"Lecture 13 example\", \"values\": {\"r\": 0.5, \"K\": 10000}},\n    {\"label\": \"Lower K\", \"values\": {\"r\": 0.5, \"K\": 6000}}\n  ],\n  \"marks\": [{\"x\": 5000, \"label\": \"K/2 (for K = 10,000)\"}]\n}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 12914,
+  "usage": {
+    "input_tokens": 2653,
+    "output_tokens": 1896,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:07:55.857Z"
+}

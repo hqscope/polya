@@ -1,0 +1,18 @@
+{
+  "id": "steps-hw-carrier",
+  "model": "gemini-4-neon",
+  "effort": "high",
+  "maxTokens": 8192,
+  "raw": "Assuming the population is in Hardy–Weinberg equilibrium [2, 3], we use two relationships from Lecture 15: allele frequencies add to 1 (\\( p + q = 1 \\)) [1], and genotype frequencies are \\( p^2 \\) for \\( AA \\), \\( 2pq \\) for \\( Aa \\) (carriers), and \\( q^2 \\) for \\( aa \\) [2].\n\nHere is the walkthrough, matching the example in your notes [4]:\n\n1. **Match the recessive phenotype to \\( q^2 \\).**  \n   Only homozygous recessive individuals (\\( aa \\)) show the recessive phenotype, so their frequency is \\( q^2 \\) [2]:\n   \\[ q^2 = 0.16 \\]\n   (Be sure to convert 16% to a decimal before taking the square root [4].)\n\n2. **Find the recessive allele frequency \\( q \\).**  \n   Take the square root of \\( q^2 \\) [4]:\n   \\[ q = \\sqrt{0.16} = 0.4 \\]\n\n3. **Find the dominant allele frequency \\( p \\).**  \n   Since \\( p + q = 1 \\) [1]:\n   \\[ p = 1 - q = 1 - 0.4 = 0.6 \\]\n\n4. **Calculate the carrier frequency \\( 2pq \\).**  \n   Carriers are heterozygotes (\\( Aa \\)), whose frequency is \\( 2pq \\) [2]:\n   \\[ 2pq = 2(0.6)(0.4) = 0.48 \\]\n   So **48%** of the population are carriers [4].\n\nYou can also click through each step one at a time in the walkthrough below to test yourself as you go.\n\n```polya-visual\n{\"kind\":\"step_reveal\",\"title\":\"Finding Carrier Frequency from 16% Recessive Phenotype\",\"summary\":\"Four steps converting a 16% recessive phenotype frequency (q² = 0.16) into a 48% carrier frequency (2pq = 0.48) under Hardy–Weinberg equilibrium.\",\"cite\":[1,2,4],\"steps\":[{\"title\":\"1. Set q² equal to the recessive phenotype frequency\",\"body\":\"Individuals with the recessive phenotype have genotype aa, whose frequency is q² [2]. Converting 16% to a decimal gives q² = 0.16 [4].\"},{\"title\":\"2. Solve for q\",\"body\":\"Take the square root to find the frequency of the recessive allele a: q = √0.16 = 0.4 [4].\"},{\"title\":\"3. Solve for p\",\"body\":\"Because p + q = 1 [1], the dominant allele A has frequency p = 1 − 0.4 = 0.6 [4].\"},{\"title\":\"4. Compute the carrier frequency 2pq\",\"body\":\"Carriers have genotype Aa with frequency 2pq [2]: 2 × 0.6 × 0.4 = 0.48 [4].\"}],\"final\":\"Carrier frequency (2pq) = 0.48, or 48% of the population [4].\"}\n```\n\nAs a quick check, what would the frequency of homozygous dominant (\\( AA \\)) individuals be in this same population?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 16205,
+  "usage": {
+    "input_tokens": 2559,
+    "output_tokens": 1938,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:35.859Z"
+}

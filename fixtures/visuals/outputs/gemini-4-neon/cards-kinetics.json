@@ -1,0 +1,18 @@
+{
+  "id": "cards-kinetics",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Here are the key enzyme kinetics terms from Lecture 9, followed by an interactive set of flashcards below so you can quiz yourself:\n\n- **Enzyme–substrate complex (\\(ES\\)):** The intermediate formed when an enzyme (\\(E\\)) binds its substrate (\\(S\\)) before turning over to release product (\\(P\\)): \\(E + S \\rightleftharpoons ES \\rightarrow E + P\\) [1].\n- **Michaelis–Menten equation:** Gives the initial reaction rate: \\(v = \\frac{V_{\\max}[S]}{K_m + [S]}\\) [2].\n- **\\(V_{\\max}\\):** The maximum rate when every enzyme is saturated with substrate [2].\n- **\\(K_m\\):** The substrate concentration at which \\(v\\) is exactly half of \\(V_{\\max}\\) [2]. A low \\(K_m\\) means high apparent affinity for the substrate, while a high \\(K_m\\) means low apparent affinity [3].\n- **Competitive inhibitor:** Binds the active site and competes with substrate, raising apparent \\(K_m\\) while leaving \\(V_{\\max}\\) unchanged [6].\n- **Noncompetitive inhibitor:** Binds elsewhere on the enzyme, lowering \\(V_{\\max}\\) while leaving \\(K_m\\) unchanged [7].\n- **Lineweaver–Burk plot:** A straight-line graph of \\(\\frac{1}{v}\\) against \\(\\frac{1}{[S]}\\), with slope \\(\\frac{K_m}{V_{\\max}}\\), y-intercept \\(\\frac{1}{V_{\\max}}\\), and x-intercept \\(-\\frac{1}{K_m}\\) [8].\n\n```polya-visual\n{\"kind\":\"flashcards\",\"title\":\"Enzyme Kinetics Terms\",\"summary\":\"Seven flashcards covering key enzyme kinetics terms from Lecture 9: enzyme-substrate complex, Michaelis-Menten equation, Vmax, Km, competitive and noncompetitive inhibitors, and the Lineweaver-Burk plot.\",\"cite\":[1,2,3,6,7,8],\"cards\":[{\"front\":\"Enzyme–substrate complex (ES)\",\"back\":\"The intermediate formed when an enzyme (E) binds its substrate (S) before turning over to release product (P): E + S ⇌ ES → E + P [1].\"},{\"front\":\"Michaelis–Menten equation\",\"back\":\"Gives the initial reaction rate: v = Vmax[S] / (Km + [S]) [2].\"},{\"front\":\"Vmax\",\"back\":\"The maximum reaction rate, reached when every enzyme molecule is saturated with substrate [2].\"},{\"front\":\"Km\",\"back\":\"The substrate concentration at which v is exactly half of Vmax [2]. Low Km = high apparent affinity; high Km = low apparent affinity [3].\"},{\"front\":\"Competitive inhibitor\",\"back\":\"Binds the active site and competes with substrate. Raises apparent Km, leaves Vmax unchanged because enough substrate can outcompete it [6].\"},{\"front\":\"Noncompetitive inhibitor\",\"back\":\"Binds elsewhere on the enzyme. Lowers Vmax and leaves Km unchanged because extra substrate cannot undo it [7].\"},{\"front\":\"Lineweaver–Burk plot\",\"back\":\"Graphs 1/v against 1/[S] as a straight line with slope Km/Vmax, y-intercept 1/Vmax, and x-intercept −1/Km [8].\"}]}\n```\n\nWant to test yourself with a few quick practice questions on how these terms work in calculations?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11613,
+  "usage": {
+    "input_tokens": 2834,
+    "output_tokens": 1468,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:13.354Z"
+}

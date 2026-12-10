@@ -6,6 +6,7 @@ import { redirectToLogin } from "@/lib/auth/login-redirect";
 import ChatView from "@/components/chat/ChatView";
 import type { ChatMessage } from "@/components/chat/MessageBubble";
 import { imagesFromMeta } from "../../../../../supabase/functions/_shared/chat-images.ts";
+import { storedVisuals } from "../../../../../supabase/functions/_shared/visual-turn.ts";
 import { buildPracticeSeed } from "../../../../../supabase/functions/_shared/study-seed.ts";
 import type { PartResponse, PartResult } from "../../../../../supabase/functions/_shared/study-grade.ts";
 import type { PublicPart } from "../../../../../supabase/functions/_shared/study-questions.ts";
@@ -96,14 +97,17 @@ export default async function CoursePage({
     if (thread?.exam_id) redirect(`/app/courses/${id}/study/${thread.exam_id}`);
     const { data: rows } = await supabase
       .from("polya_messages")
-      .select("role, content, sources, meta")
+      .select("id, role, content, sources, meta")
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: true });
-    initialMessages = ((rows ?? []) as Array<ChatMessage & { sources: unknown; meta: unknown }>).map((row) => {
+    initialMessages = ((rows ?? []) as Array<ChatMessage & { id: string; sources: unknown; meta: unknown }>).map((row) => {
       const photos = imagesFromMeta(row.meta).map((path) => ({ path }));
+      const visuals = row.role === "assistant" ? storedVisuals(row.meta) : [];
       return {
+        id: row.id,
         role: row.role,
         content: row.content,
+        visuals: visuals.length > 0 ? visuals : undefined,
         sources: Array.isArray(row.sources) && row.sources.length > 0 ? row.sources : undefined,
         photos: photos.length > 0 ? photos : undefined,
       };

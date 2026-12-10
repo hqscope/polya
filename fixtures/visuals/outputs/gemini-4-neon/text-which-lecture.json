@@ -1,0 +1,18 @@
+{
+  "id": "text-which-lecture",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Population growth is covered in **Lecture 13 - Population Growth** [1]. \n\nIt covers exponential growth [1], logistic growth and carrying capacity [2, 3], a worked bacterial culture example [4], and \\(r\\)- vs. \\(K\\)-selected species [5]. Would you like to review any of those topics?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 3218,
+  "usage": {
+    "input_tokens": 2644,
+    "output_tokens": 139,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:23.774Z"
+}

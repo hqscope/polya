@@ -1,0 +1,18 @@
+{
+  "id": "quiz-mm",
+  "model": "gemini-4-neon",
+  "effort": "medium",
+  "maxTokens": 2048,
+  "raw": "Here is a four-question check on Michaelis–Menten kinetics from Lecture 9, covering \\(K_m\\) and affinity [2, 3], calculating initial rate [2], inhibition [6, 7], and the Lineweaver–Burk plot [8]. You can work through them directly in the interactive quiz below (or reply with your answers if you prefer):\n\n1. **Affinity and \\(K_m\\):** Enzyme A has \\(K_m = 0.5\\text{ mM}\\) and Enzyme B has \\(K_m = 5\\text{ mM}\\) for the same substrate. Which has the higher apparent affinity?\n2. **Rate calculation:** If \\(V_{\\max} = 12\\text{ }\\mu\\text{mol/min}\\) and \\(K_m = 3\\text{ mM}\\), what is \\(v\\) when \\([S] = 9\\text{ mM}\\)?\n3. **Inhibition:** How does a competitive inhibitor affect apparent \\(K_m\\) and \\(V_{\\max}\\)?\n4. **Lineweaver–Burk plot:** On a plot of \\(1/v\\) versus \\(1/[S]\\), what does the \\(y\\)-intercept equal?\n\n```polya-visual\n{\"kind\":\"quiz\",\"title\":\"Michaelis–Menten Kinetics Check\",\"summary\":\"Four quick questions on Km and affinity, calculating initial rate v, competitive inhibition, and the Lineweaver–Burk y-intercept.\",\"cite\":[2,3,6,7,8],\"items\":[{\"type\":\"mc\",\"prompt\":\"Enzyme A has Km = 0.5 mM and Enzyme B has Km = 5 mM for the same substrate. Which enzyme has the higher apparent affinity?\",\"options\":[{\"text\":\"Enzyme A, because a lower Km means it reaches half of Vmax at a lower [S]\",\"expr\":\"\",\"correct\":true},{\"text\":\"Enzyme B, because a higher Km means tighter substrate binding\",\"expr\":\"\",\"correct\":false},{\"text\":\"They have the same affinity unless their Vmax values differ\",\"expr\":\"\",\"correct\":false}],\"explanation\":\"A lower Km means the enzyme reaches half its maximum rate at a lower substrate concentration, indicating higher apparent affinity [2, 3].\"},{\"type\":\"numeric\",\"prompt\":\"An enzyme has Vmax = 12 µmol/min and Km = 3 mM. What is the initial rate v (in µmol/min) when [S] = 9 mM?\",\"answer_expr\":\"",
+  "stopReason": "max_tokens",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 14724,
+  "usage": {
+    "input_tokens": 2756,
+    "output_tokens": 2048,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:48.476Z"
+}

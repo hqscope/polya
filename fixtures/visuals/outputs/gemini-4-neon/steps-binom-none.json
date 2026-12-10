@@ -1,0 +1,18 @@
+{
+  "id": "steps-binom-none",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Here is how to find the probability that none of the 4 offspring are affected, assuming two carrier parents for an autosomal recessive phenotype [2]:\n\n1. **Identify the distribution.** Each of the \\(n = 4\\) offspring is an independent trial with probability \\(p = \\frac{1}{4} = 0.25\\) of being affected [2]. That means the number of affected offspring \\(X\\) follows a \\(\\text{Binomial}(4, 0.25)\\) distribution [1, 2].\n2. **Use the binomial probability formula.** The probability of getting exactly \\(k\\) successes in \\(n\\) trials is:\n   \\[P(X = k) = C(n, k)\\, p^k (1 - p)^{n - k}\\]\n   [1].\n3. **Plug in \\(n = 4\\), \\(p = 0.25\\), and \\(k = 0\\) (none affected):**\n   \\[P(X = 0) = C(4, 0)\\,(0.25)^0 (1 - 0.25)^{4 - 0}\\]\n4. **Simplify.** Since \\(C(4, 0) = 1\\) and \\((0.25)^0 = 1\\), you are left with the probability that all 4 offspring are unaffected (\\(1 - 0.25 = 0.75\\) each):\n   \\[P(X = 0) = 0.75^4 \\approx 0.316\\]\n   [2].\n\nSo there is about a **31.6%** chance that none of the 4 offspring are affected [2]. You can explore the full \\(\\text{Binomial}(4, 0.25)\\) distribution in the plot below, with \\(X = 0\\) highlighted.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Binomial(4, 0.25) — Affected Offspring\",\"summary\":\"Probability distribution for the number of affected offspring among 4 children of two carrier parents, with X = 0 (none affected) highlighted at about 0.316.\",\"cite\":[1,2],\"family\":\"binomial\",\"params\":[{\"name\":\"n\",\"min\":1,\"max\":12,\"step\":1,\"value\":4},{\"name\":\"p\",\"min\":0,\"max\":1,\"step\":0.05,\"value\":0.25}],\"view\":\"density\",\"highlight\":{\"from\":0,\"to\":0}}\n```\n\nWould you like to try finding the probability for a different outcome, like *at least one* affected offspring?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11074,
+  "usage": {
+    "input_tokens": 2820,
+    "output_tokens": 1410,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:28.358Z"
+}

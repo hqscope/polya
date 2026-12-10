@@ -1,0 +1,18 @@
+{
+  "id": "plot-competitive",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "A competitive inhibitor binds the enzyme's active site and competes directly with the substrate [6]. On the Michaelis–Menten curve—given by \\(v = \\frac{V_{\\max}[S]}{K_m + [S]}\\) [2]—this produces two key changes compared with the uninhibited enzyme:\n\n- **Higher apparent \\(K_m\\) (shifts the curve right/down at low \\([S]\\)):** Because the inhibitor competes for the active site, you need a higher substrate concentration to reach half-maximal velocity (\\(\\frac{1}{2}V_{\\max}\\)) [2, 6]. At low \\([S]\\), the inhibited curve rises more slowly than the uninhibited one.\n- **Unchanged \\(V_{\\max}\\) (same ceiling at high \\([S]\\)):** At very high \\([S]\\), substrate outcompetes the inhibitor, so the inhibited curve still levels off toward the exact same \\(V_{\\max}\\) [4, 6].\n\nThe plot below uses the course's worked-example enzyme (\\(V_{\\max} = 10\\text{ }\\mu\\text{mol/min}\\) and uninhibited \\(K_m = 2\\text{ mM}\\)) [5]. Drag the **Apparent \\(K_m\\)** slider to see how adding more competitive inhibitor flattens the early rise while keeping the same upper limit.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Competitive Inhibition on the Michaelis–Menten Curve\",\"summary\":\"Compares the uninhibited Michaelis–Menten curve (Vmax = 10 µmol/min, Km = 2 mM) with a competitively inhibited curve whose apparent Km increases via a slider, showing a slower rise at low [S] but the same Vmax at high [S].\",\"cite\":[2,5,6],\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":40},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":11},\"curves\":[{\"expr\":\"10*x/(2+x)\",\"label\":\"No inhibitor (Km = 2 mM)\"},{\"expr\":\"10*x/(Km_app+x)\",\"label\":\"With competitive inhibitor\"}],\"sliders\":[{\"name\":\"Km_app\",\"label\":\"Apparent Km (mM)\",\"min\":2,\"max\":12,\"step\":0.5,\"value\":6}],\"presets\":[{\"label\":\"Moderate inhibitor\",\"values\":{\"Km_app\":6}},{\"label\":\"Strong inhibitor\",\"values\":{\"Km_app\":10}}],\"marks\":[{\"x\":2,\"label\":\"Km (no inhibitor)\"}]}\n```\n\nWould you like to compare this with how a **noncompetitive** inhibitor changes the curve, or see how it looks on a **Lineweaver–Burk** plot?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 18081,
+  "usage": {
+    "input_tokens": 2844,
+    "output_tokens": 1858,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:07:45.628Z"
+}

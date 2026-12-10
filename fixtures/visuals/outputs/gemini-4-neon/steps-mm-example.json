@@ -1,0 +1,18 @@
+{
+  "id": "steps-mm-example",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Here is the step-by-step walkthrough for the worked example from Lecture 9 [5]:\n\n1. **Start with the Michaelis–Menten equation** [2]:\n   \\[\n   v = \\frac{V_{\\max}[S]}{K_m + [S]}\n   \\]\n2. **Identify the given values** from the worked example [5]:\n   - \\(V_{\\max} = 10\\text{ }\\mu\\text{mol/min}\\)\n   - \\(K_m = 2\\text{ mM}\\)\n   - \\([S] = 2\\text{ mM}\\)\n3. **Substitute the values into the equation** [5]:\n   \\[\n   v = \\frac{10 \\times 2}{2 + 2}\n   \\]\n4. **Simplify to find \\(v\\)** [5]:\n   \\[\n   v = \\frac{20}{4} = 5\\text{ }\\mu\\text{mol/min}\n   \\]\n\nNotice that \\(5\\text{ }\\mu\\text{mol/min}\\) is exactly half of \\(V_{\\max}\\)—which is a good sanity check, since \\(K_m\\) is defined as the substrate concentration where \\(v\\) is half of \\(V_{\\max}\\), and here \\([S] = K_m\\) [2].\n\nYou can also step through the calculation one stage at a time below.\n\n```polya-visual\n{\n  \"kind\": \"step_reveal\",\n  \"title\": \"Computing v at [S] = 2 mM\",\n  \"summary\": \"A four-step walkthrough of plugging Vmax = 10 µmol/min, Km = 2 mM, and [S] = 2 mM into the Michaelis–Menten equation to get v = 5 µmol/min.\",\n  \"cite\": [2, 5],\n  \"steps\": [\n    {\n      \"title\": \"1. Write the Michaelis–Menten equation\",\n      \"body\": \"v = Vmax[S] / (Km + [S]) [2]\"\n    },\n    {\n      \"title\": \"2. List the given values\",\n      \"body\": \"From the worked example: Vmax = 10 µmol/min, Km = 2 mM, and [S] = 2 mM [5].\"\n    },\n    {\n      \"title\": \"3. Substitute into the equation\",\n      \"body\": \"v = (10 × 2) / (2 + 2) [5]\"\n    },\n    {\n      \"title\": \"4. Simplify\",\n      \"body\": \"v = 20 / 4 = 5 µmol/min [5]\"\n    }\n  ],\n  \"final\": \"v = 5 µmol/min — exactly half of Vmax, because [S] = Km [2].\"\n}\n```\n\nWould you like to try the second part of the worked example (\\([S] = 18\\text{ mM}\\)) next?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11602,
+  "usage": {
+    "input_tokens": 2853,
+    "output_tokens": 1381,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:18.322Z"
+}

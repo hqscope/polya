@@ -11,6 +11,7 @@
 // Pure module: no runtime globals.
 
 import type { Inventory } from "./study-inventory.ts";
+import { VISUAL_KINDS, type VisualSpec } from "./visuals.ts";
 import type { PublicPart } from "./study-questions.ts";
 import type { StoredStage } from "./study-progress.ts";
 
@@ -71,7 +72,10 @@ export type CoachBlock =
   | { type: "replies"; replies: string[] }
   | { type: "mock"; mock: MockSummary };
 
-export type CoachSegment = { type: "text"; text: string } | { type: "block"; block: CoachBlock };
+/** A checked interactive visual in a coach reply; `spec` is null only while the browser waits for it. */
+export type VisualSegment = { type: "visual"; index: number; spec: VisualSpec | null };
+
+export type CoachSegment = { type: "text"; text: string } | { type: "block"; block: CoachBlock } | VisualSegment;
 
 /** Stored on a student row that a click sent rather than typed. */
 export type EventMeta =
@@ -228,9 +232,16 @@ export function parseSegments(value: unknown): CoachSegment[] | null {
     } else if (entry.type === "block") {
       const block = parseCoachBlock(entry.block);
       if (block) segments.push({ type: "block", block });
+    } else if (entry.type === "visual" && typeof entry.index === "number" && isStoredSpec(entry.spec)) {
+      segments.push({ type: "visual", index: entry.index, spec: entry.spec });
     }
   }
   return segments;
+}
+
+// Stored visuals were checked before they were saved; this only confirms the shape.
+function isStoredSpec(value: unknown): value is VisualSpec {
+  return isObject(value) && isString(value.kind) && (VISUAL_KINDS as readonly string[]).includes(value.kind) && isString(value.title);
 }
 
 export function parseEventMeta(value: unknown): EventMeta | null {

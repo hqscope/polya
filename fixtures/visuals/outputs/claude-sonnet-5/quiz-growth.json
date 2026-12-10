@@ -1,0 +1,17 @@
+{
+  "id": "quiz-growth",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Good topic — this is one of those places where students mix up the two models. Let's check your grasp with a few quick questions.\n\n```polya-visual\n{\"kind\":\"quiz\",\"title\":\"Exponential vs Logistic Growth\",\"summary\":\"Checks the key differences between exponential and logistic population growth models.\",\"cite\":[1,2,3,4],\"items\":[\n  {\"type\":\"mc\",\"prompt\":\"Which equation describes exponential growth?\",\"options\":[\n    {\"text\":\"dN/dt = rN\", \"expr\":\"\", \"correct\":true},\n    {\"text\":\"dN/dt = rN(1 − N/K)\", \"expr\":\"\", \"correct\":false},\n    {\"text\":\"N(t) = K / (1 + ((K−N0)/N0) e^(−rt))\", \"expr\":\"\", \"correct\":false}\n  ],\"explanation\":\"Exponential growth has no limiting term — the per-capita growth rate r is constant [1]. Logistic growth includes the (1 − N/K) term that slows growth as N approaches K [2].\"},\n  {\"type\":\"mc\",\"prompt\":\"In the logistic model, at what population size is growth fastest?\",\"options\":[\n    {\"text\":\"N = K\", \"expr\":\"\", \"correct\":false},\n    {\"text\":\"N = K/2\", \"expr\":\"\", \"correct\":true},\n    {\"text\":\"N = N0\", \"expr\":\"\", \"correct\":false}\n  ],\"explanation\":\"Growth rate dN/dt is maximized when N = K/2, which is the inflection point of the S-shaped curve [2].\"},\n  {\"type\":\"mc\",\"prompt\":\"What shape does the logistic growth curve have, compared to exponential?\",\"options\":[\n    {\"text\":\"Both are J-shaped\", \"expr\":\"\", \"correct\":false},\n    {\"text\":\"Exponential is J-shaped; logistic is S-shaped, leveling off at K\", \"expr\":\"\", \"correct\":true},\n    {\"text\":\"Exponential is S-shaped; logistic is J-shaped\", \"expr\":\"\", \"correct\":false}\n  ],\"explanation\":\"Exponential growth produces an ever-accelerating J-curve [1], while logistic growth starts exponentially but levels off at carrying capacity K, forming an S-curve [3].\"},\n  {\"type\":\"mc\",\"prompt\":\"A species with high r and many small offspring, thriving in unstable or open environments, is best described as:\",\"options\":[\n    {\"text\":\"K-selected\", \"expr\":\"\", \"correct\":false},\n    {\"text\":\"r-selected\", \"expr\":\"\", \"correct\":true}\n  ],\"explanation\":\"r-selected species prioritize rapid reproduction (high r) over large investment per offspring, unlike K-selected species that live near carrying capacity [5].\"},\n  {\"type\":\"numeric\",\"prompt\":\"Using N(t) = K / (1 + ((K−N0)/N0) e^(−rt)) with r = 0.5/hr, N0 = 100, K = 10,000 — what is N0 e^(rt) at t = 0 under the *exponential* model (just N0 e^(r·0))? (Enter the number.)\",\"answer_expr\":\"100\",\"explanation\":\"At t = 0, e^(r·0) = 1, so N(0) = N0 = 100 — both models start at the same initial population [1][4].\"}\n]}\n```\n\nGive these a shot, and let me know which ones feel shaky — we can dig into the reasoning behind any of them.",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 10622,
+  "usage": {
+    "input_tokens": 589,
+    "output_tokens": 1099,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:45.334Z"
+}

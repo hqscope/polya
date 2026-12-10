@@ -1,0 +1,18 @@
+{
+  "id": "plot-mm",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 2048,
+  "raw": "As you add more substrate, the initial reaction rate \\(v\\) follows the **Michaelis–Menten equation** [2]:\n\n\\[v = \\frac{V_{\\max}[S]}{K_m + [S]}\\]\n\nThis produces a hyperbolic curve with two distinct regions [4]:\n- **At low \\([S]\\) (\\([S] \\ll K_m\\)):** Most enzyme active sites are open, so the rate rises almost linearly as you add substrate [4].\n- **At high \\([S]\\) (\\([S] \\gg K_m\\)):** The enzyme approaches saturation, so the curve flattens out near \\(V_{\\max}\\) and adding more substrate barely increases the rate [2, 4].\n\n### How \\(V_{\\max}\\) and \\(K_m\\) shape the curve\n- **\\(V_{\\max}\\)** sets the ceiling of the curve—the maximum rate reached when every enzyme molecule is saturated with substrate [2]. Raising \\(V_{\\max}\\) stretches the curve upward.\n- **\\(K_m\\)** is the substrate concentration at which the rate is exactly half of \\(V_{\\max}\\) [2]. A **low \\(K_m\\)** means high apparent affinity, so the curve rises steeply and hits half-max at a low \\([S]\\); a **high \\(K_m\\)** means low apparent affinity, so the curve rises more gradually [3].\n\nThe plot below starts at the worked example from lecture (\\(V_{\\max} = 10\\,\\mu\\text{mol/min}\\) and \\(K_m = 2\\,\\text{mM}\\)), where \\(v = 5\\,\\mu\\text{mol/min}\\) at \\([S] = 2\\,\\text{mM}\\) and \\(v = 9\\,\\mu\\text{mol/min}\\) at \\([S] = 18\\,\\text{mM}\\) [5]. Try dragging the sliders or using the presets to see how changing \\(V_{\\max}\\) and \\(K_m\\) reshapes the curve.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten Kinetics\",\"summary\":\"Interactive plot of initial reaction rate v versus substrate concentration [S], starting at Vmax = 10 µmol/min and Km = 2 mM, with sliders to adjust Vmax and Km.\",\"cite\":[2,3,4,5],\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":25},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":20},\"curves\":[{\"expr\":\"Vmax*x/(Km+x)\",\"label\":\"v\"}],\"sliders\":[{\"name\":\"Vmax\",\"label\":\"Vmax (µmol/min)\",\"min\":2,\"max\":20,\"step\":1,\"value\":10},{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":0.5,\"max\":10,\"step\":0.5,\"value\":2}],\"presets\":[{\"label\":\"Lecture example\",\"values\":{\"Vmax\":10,\"Km\":2}},{\"label\":\"Low affinity (high Km)\",\"values\":{\"Vmax\":10,\"Km\":8}},{\"label\":\"Lower Vmax\",\"values\":{\"Vmax\":5,\"Km\":2}}]}\n```\n\nNotice what happens when you increase \\(K_m\\) while keeping \\(V_{\\max}\\) fixed: does the curve still head toward the same ceiling, and if so, what changes about getting there?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 15500,
+  "usage": {
+    "input_tokens": 2773,
+    "output_tokens": 1775,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:35.138Z"
+}

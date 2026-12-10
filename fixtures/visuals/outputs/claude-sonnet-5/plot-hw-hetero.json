@@ -1,0 +1,17 @@
+{
+  "id": "plot-hw-hetero",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "This is a nice one to visualize directly, since \\(2pq\\) traces a curve as allele frequency shifts.\n\nHere's the key relationship: since \\(p + q = 1\\), you can write \\(q = 1-p\\), so\n\n\\[\n2pq = 2p(1-p)\n\\]\n\nThis is a downward-opening parabola in \\(p\\):\n\n- At \\(p=0\\) or \\(p=1\\): \\(2pq = 0\\) — no heterozygotes, because one allele is absent entirely.\n- As \\(p\\) moves away from the extremes, \\(2pq\\) rises.\n- It peaks at \\(p = q = 0.5\\), where \\(2pq = 2(0.5)(0.5) = 0.5\\) — **half the population heterozygous**, the maximum possible value [5].\n- The curve is symmetric: \\(2pq\\) at \\(p = 0.3\\) equals \\(2pq\\) at \\(p = 0.7\\), since swapping which allele is \"common\" doesn't change the heterozygote frequency.\n\nSo heterozygosity is lowest when one allele dominates the gene pool, and highest when both alleles are equally common — which makes intuitive sense, since you need a good mix of both alleles for AA/aa pairings to turn into Aa pairings.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Heterozygote frequency vs. allele frequency\",\"summary\":\"Shows 2pq as a function of p, peaking at p=0.5 where half the population is heterozygous.\",\"cite\":[2,5],\"x\":{\"label\":\"p\",\"min\":0,\"max\":1},\"y\":{\"label\":\"2pq\",\"min\":0,\"max\":0.6},\"curves\":[{\"expr\":\"2*x*(1-x)\",\"label\":\"2pq\"}],\"sliders\":[],\"marks\":[{\"x\":0.5,\"label\":\"p = q = 0.5 (max heterozygosity)\"}]}\n```\n\nDoes it make sense why the curve has to be symmetric around \\(p = 0.5\\)?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 6926,
+  "usage": {
+    "input_tokens": 602,
+    "output_tokens": 644,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:46.200Z"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "plot-noncompetitive",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "A noncompetitive inhibitor binds somewhere other than the active site. Since it doesn't compete with substrate for the active site, adding more substrate can't displace it — so the enzyme never reaches its original top speed. That means it **lowers Vmax** but **leaves Km unchanged** [7]. On a v vs. [S] curve, the whole curve gets squashed down vertically, but it still reaches half-max at the same [S].\n\nThis is the opposite pattern from a competitive inhibitor, which raises the apparent Km but leaves Vmax unchanged [6], since enough substrate can still outcompete it for the active site.\n\nHere's a visual you can play with — toggle between the two inhibitor types and see how each one reshapes the curve.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten curve with inhibitors\",\"summary\":\"Shows v vs [S] for an uninhibited enzyme, compared against competitive (raised Km) and noncompetitive (lowered Vmax) inhibition.\",\"cite\":[2,6,7],\n \"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":30},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":12},\n \"curves\":[\n   {\"expr\":\"10*x/(2+x)\",\"label\":\"No inhibitor (Vmax=10, Km=2)\"},\n   {\"expr\":\"10*x/(Km_comp+x)\",\"label\":\"Competitive inhibitor\"},\n   {\"expr\":\"Vmax_non*x/(2+x)\",\"label\":\"Noncompetitive inhibitor\"}\n ],\n \"sliders\":[\n   {\"name\":\"Km_comp\",\"label\":\"Apparent Km (competitive)\",\"min\":2,\"max\":15,\"step\":0.5,\"value\":6},\n   {\"name\":\"Vmax_non\",\"label\":\"Apparent Vmax (noncompetitive)\",\"min\":1,\"max\":10,\"step\":0.5,\"value\":5}\n ]}\n```\n\nTry sliding `Vmax_non` down — notice the curve still crosses half-max at [S] = 2 mM, same as the uninhibited curve. Then compare that to sliding `Km_comp` — the competitive curve stretches rightward but still climbs toward v = 10 at high [S]. What do you notice about where each curve ends up at very high [S]?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 7958,
+  "usage": {
+    "input_tokens": 967,
+    "output_tokens": 769,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:35.505Z"
+}

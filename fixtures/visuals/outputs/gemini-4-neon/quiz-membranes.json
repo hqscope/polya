@@ -1,0 +1,18 @@
+{
+  "id": "quiz-membranes",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Here is a quick 4-question check on membrane transport from Lecture 8, covering passive diffusion [3], Fick's law [4], active transport [5], and osmosis [6]. Try the quiz below, and let me know if any question trips you up so we can walk through it together.\n\n```polya-visual\n{\"kind\":\"quiz\",\"title\":\"Membrane Transport Check\",\"summary\":\"A 4-question quiz covering simple vs. facilitated diffusion, the sodium–potassium pump, osmosis, and Fick's law.\",\"cite\":[3,4,5,6],\"items\":[{\"type\":\"mc\",\"prompt\":\"How do small nonpolar molecules like O₂ and CO₂ cross the plasma membrane down their concentration gradient?\",\"options\":[{\"text\":\"Directly through the phospholipid bilayer by simple diffusion\",\"expr\":\"\",\"correct\":true},{\"text\":\"Through channel proteins by facilitated diffusion\",\"expr\":\"\",\"correct\":false},{\"text\":\"Via active transport using ATP\",\"expr\":\"\",\"correct\":false},{\"text\":\"By osmosis toward higher solute concentration\",\"expr\":\"\",\"correct\":false}],\"explanation\":\"Small nonpolar molecules like O₂ and CO₂ move down their concentration gradient directly through the bilayer via simple diffusion [3].\"},{\"type\":\"mc\",\"prompt\":\"For each ATP it uses, what does the sodium–potassium pump move?\",\"options\":[{\"text\":\"3 Na⁺ out of the cell and 2 K⁺ in\",\"expr\":\"\",\"correct\":true},{\"text\":\"2 Na⁺ out of the cell and 3 K⁺ in\",\"expr\":\"\",\"correct\":false},{\"text\":\"3 Na⁺ into the cell and 2 K⁺ out\",\"expr\":\"\",\"correct\":false},{\"text\":\"3 Na⁺ and 2 K⁺ both down their concentration gradients\",\"expr\":\"\",\"correct\":false}],\"explanation\":\"The sodium–potassium pump is an active transport pump that uses one ATP to move 3 Na⁺ out of the cell and 2 K⁺ in, against their gradients [5].\"},{\"type\":\"mc\",\"prompt\":\"What happens to an animal cell placed in a hypertonic solution?\",\"options\":[{\"text\":\"It shrinks as water moves out toward the higher solute concentration\",\"expr\":\"\",\"correct\":true},{\"text\":\"It swells as water moves into the cell\",\"expr\":\"\",\"correct\":false},{\"text\":\"It stays the same size because water cannot cross the membrane\",\"expr\":\"\",\"correct\":false},{\"text\":\"It pumps solute out using facilitated diffusion\",\"expr\":\"\",\"correct\":false}],\"explanation\":\"In osmosis, water diffuses toward the side with the higher solute concentration, so an animal cell shrinks in a hypertonic solution [6].\"},{\"type\":\"mc\",\"prompt\":\"According to Fick's law, which change would decrease the rate of diffusion across a membrane?\",\"options\":[{\"text\":\"Increasing membrane thickness\",\"expr\":\"\",\"correct\":true},{\"text\":\"Increasing membrane area\",\"expr\":\"\",\"correct\":false},{\"text\":\"Increasing the concentration difference\",\"expr\":\"\",\"correct\":false},{\"text\":\"Decreasing membrane thickness\",\"expr\":\"\",\"correct\":false}],\"explanation\":\"Fick's law states that the rate of diffusion is proportional to membrane area times the concentration difference, divided by membrane thickness—so a thicker membrane slows diffusion [4].\"}]}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 12608,
+  "usage": {
+    "input_tokens": 2657,
+    "output_tokens": 1797,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:10.670Z"
+}

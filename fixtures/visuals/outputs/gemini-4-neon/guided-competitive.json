@@ -1,0 +1,18 @@
+{
+  "id": "guided-competitive",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Let's use the Michaelis–Menten curve to figure this out from how the two inhibitors work.\n\nIn Lecture 9, the two inhibitor types differ in where they bind and whether extra substrate can overcome them:\n- A **competitive** inhibitor binds the active site and competes directly with the substrate [6].\n- A **noncompetitive** inhibitor binds elsewhere on the enzyme, so adding extra substrate cannot undo its effect [7].\n\nThe plot below shows the baseline Michaelis–Menten curve from your lecture example (\\( V_{\\max} = 10\\ \\mu\\text{mol/min} \\), \\( K_m = 2\\ \\text{mM} \\)) [2, 5] alongside an adjustable curve.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten Curve: Effect of Km and Vmax\",\"summary\":\"Compares a baseline Michaelis–Menten curve (Vmax = 10, Km = 2 mM) with an adjustable curve whose Km and Vmax you can vary using sliders.\",\"cite\":[2,5],\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":40},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":12},\"curves\":[{\"expr\":\"10*x/(2+x)\",\"label\":\"Baseline (Vmax=10, Km=2)\"},{\"expr\":\"Vmax*x/(Km+x)\",\"label\":\"Adjusted\"}],\"sliders\":[{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":0.5,\"max\":12,\"step\":0.5,\"value\":2},{\"name\":\"Vmax\",\"label\":\"Vmax (µmol/min)\",\"min\":2,\"max\":12,\"step\":1,\"value\":10}]}\n```\n\nTry raising \\( K_m \\) on the slider while leaving \\( V_{\\max} \\) at \\( 10 \\). As \\([S]\\) gets very large, does the adjusted curve still catch up to the baseline's maximum rate—and which inhibitor mechanism does that match?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 16808,
+  "usage": {
+    "input_tokens": 2871,
+    "output_tokens": 1703,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:46.393Z"
+}

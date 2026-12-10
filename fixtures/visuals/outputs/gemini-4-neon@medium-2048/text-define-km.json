@@ -1,0 +1,18 @@
+{
+  "id": "text-define-km",
+  "model": "gemini-4-neon",
+  "effort": "medium",
+  "maxTokens": 2048,
+  "raw": "\\(K_m\\) is the substrate concentration at which an enzyme's initial reaction rate \\(v\\) reaches exactly half of its maximum rate \\(V_{\\max}\\) [2], serving as an inverse measure of apparent substrate affinity (a lower \\(K_m\\) means higher affinity, and a higher \\(K_m\\) means lower affinity) [3].",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 5361,
+  "usage": {
+    "input_tokens": 2754,
+    "output_tokens": 402,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:41.287Z"
+}

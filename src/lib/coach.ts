@@ -12,6 +12,7 @@ import {
   type StudyPlan,
 } from "../../supabase/functions/_shared/coach-blocks.ts";
 import type { PartKey, PartResponse, PartResult } from "../../supabase/functions/_shared/study-grade.ts";
+import type { VisualSpec } from "../../supabase/functions/_shared/visuals.ts";
 import { imagesFromMeta } from "../../supabase/functions/_shared/chat-images.ts";
 import type { TutorSource } from "./sse.ts";
 import type { GradedAttempt, MockRow, StudyErrorRow, TopicRow } from "./study.ts";
@@ -22,7 +23,15 @@ export { parseCoachBlock };
 export type CoachMessage =
   | { localId: string; kind: "user"; text: string; photos?: { path: string; url?: string }[] }
   | { localId: string; kind: "event"; label: string }
-  | { localId: string; kind: "assistant"; segments: CoachSegment[]; sources: TutorSource[]; streaming?: boolean };
+  | {
+    localId: string;
+    kind: "assistant";
+    segments: CoachSegment[];
+    sources: TutorSource[];
+    streaming?: boolean;
+    /** The saved reply's id, once it has one. */
+    messageId?: string;
+  };
 
 export interface StoredMessage {
   id: string;
@@ -56,6 +65,7 @@ export function toCoachMessages(rows: readonly StoredMessage[]): CoachMessage[] 
         localId: row.id,
         kind: "assistant",
         segments,
+        messageId: row.id,
         sources: Array.isArray(row.sources) ? (row.sources as TutorSource[]) : [],
       });
       continue;
@@ -81,6 +91,23 @@ export function appendDelta(segments: readonly CoachSegment[], text: string): Co
 
 export function appendBlock(segments: readonly CoachSegment[], block: CoachBlock): CoachSegment[] {
   return [...segments, { type: "block", block }];
+}
+
+/** A visual starts: hold its place until it arrives. */
+export function appendVisualPending(segments: readonly CoachSegment[], index: number): CoachSegment[] {
+  return [...segments, { type: "visual", index, spec: null }];
+}
+
+/** A visual arrived: fill its placeholder, or add it if the placeholder was never seen. */
+export function settleVisual(segments: readonly CoachSegment[], index: number, spec: VisualSpec): CoachSegment[] {
+  const at = segments.findIndex((s) => s.type === "visual" && s.index === index);
+  if (at === -1) return [...segments, { type: "visual", index, spec }];
+  return segments.map((s, i) => (i === at ? { type: "visual", index, spec } : s));
+}
+
+/** A visual didn't check out: remove its placeholder (the text already says everything). */
+export function dropVisual(segments: readonly CoachSegment[], index: number): CoachSegment[] {
+  return segments.filter((s) => !(s.type === "visual" && s.index === index && s.spec === null));
 }
 
 /** Quick replies offered at the end of the newest turn, if it's the last thing in the thread. */

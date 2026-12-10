@@ -1,0 +1,17 @@
+{
+  "id": "quiz-hw",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Here's a quick set to test your Hardy–Weinberg understanding, based on your course notes [1][2][3][4][5].\n\n```polya-visual\n{\"kind\":\"quiz\",\"title\":\"Hardy–Weinberg Quick Check\",\"summary\":\"Five questions covering the HW equations, assumptions, and allele/genotype frequency calculations.\",\"cite\":[1,2,3,4,5],\"items\":[\n  {\"type\":\"numeric\",\"prompt\":\"If the frequency of allele A is p = 0.7, what is q (the frequency of allele a)?\",\"answer_expr\":\"0.3\",\"explanation\":\"Since p + q = 1 [1], q = 1 - 0.7 = 0.3.\"},\n  {\"type\":\"numeric\",\"prompt\":\"If p = 0.6, what is the expected frequency of heterozygotes (Aa) under Hardy–Weinberg equilibrium?\",\"answer_expr\":\"2*0.6*0.4\",\"explanation\":\"Heterozygote frequency is 2pq [2]. With p = 0.6, q = 0.4, so 2pq = 2(0.6)(0.4) = 0.48.\"},\n  {\"type\":\"numeric\",\"prompt\":\"If 25% of a population shows a recessive phenotype (aa), what is the allele frequency q?\",\"answer_expr\":\"sqrt(0.25)\",\"explanation\":\"q^2 = 0.25 [4], so q = sqrt(0.25) = 0.5.\"},\n  {\"type\":\"mc\",\"prompt\":\"At what value of p is the heterozygote frequency (2pq) maximized?\",\"options\":[\n     {\"text\":\"p = 0.1\",\"expr\":\"\",\"correct\":false},\n     {\"text\":\"p = 0.5\",\"expr\":\"\",\"correct\":true},\n     {\"text\":\"p = 0.9\",\"expr\":\"\",\"correct\":false},\n     {\"text\":\"p = 1.0\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"2pq is largest when p = q = 0.5, so half the population is heterozygous [5].\"},\n  {\"type\":\"select_all\",\"prompt\":\"Which of these are assumptions required for Hardy–Weinberg equilibrium?\",\"options\":[\n     {\"text\":\"No mutation\",\"expr\":\"\",\"correct\":true},\n     {\"text\":\"Random mating\",\"expr\":\"\",\"correct\":true},\n     {\"text\":\"Small population size\",\"expr\":\"\",\"correct\":false},\n     {\"text\":\"No natural selection\",\"expr\":\"\",\"correct\":true},\n     {\"text\":\"No gene flow\",\"expr\":\"\",\"correct\":true}],\n   \"explanation\":\"HW equilibrium assumes no mutation, random mating, a very large population (not small, to avoid drift), no selection, and no gene flow [3].\"}\n]}\n```\n\nTry these out — if any trip you up, tell me which one and we can work through the reasoning together.",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 9278,
+  "usage": {
+    "input_tokens": 595,
+    "output_tokens": 958,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:35.367Z"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "plot-exponential",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Exponential growth happens when a population has unlimited resources — no predators, food, or space limiting it. The model is simple:\n\n\\[\n\\frac{dN}{dt} = rN \\quad\\Rightarrow\\quad N(t) = N_0 e^{rt}\n\\]\n\nHere \\(r\\) is the per-capita growth rate, and it stays constant no matter how big the population gets [1]. That's the key difference from logistic growth later: nothing slows it down.\n\nA few things to notice as \\(r\\) changes:\n\n- **Bigger \\(r\\)** → the curve climbs faster and bends upward more sharply — it's not just \"steeper,\" the curve's *shape* changes because growth compounds on itself.\n- **Smaller \\(r\\)** → growth looks almost flat at first, then slowly accelerates.\n- **Doubling time** is \\(\\ln(2)/r\\) [1], so doubling \\(r\\) cuts the doubling time in half.\n- If \\(r\\) were negative, the population would shrink exponentially toward zero instead.\n\nTry sliding \\(r\\) in the plot below and watch how the curve's steepness and the doubling time move together.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Exponential Growth: N(t) = N0 e^(rt)\",\"summary\":\"Shows how the exponential growth curve steepens as the per-capita growth rate r increases, with N0 fixed at 100.\",\"cite\":[1],\n \"x\":{\"label\":\"t (hours)\",\"min\":0,\"max\":20},\n \"y\":{\"label\":\"N(t) (cells)\",\"min\":0,\"max\":5000},\n \"curves\":[{\"expr\":\"100*exp(r*x)\",\"label\":\"N(t)\"}],\n \"sliders\":[{\"name\":\"r\",\"label\":\"r (per hour)\",\"min\":0.05,\"max\":1,\"step\":0.05,\"value\":0.3}],\n \"presets\":[{\"label\":\"Slow growth\",\"values\":{\"r\":0.1}},{\"label\":\"Fast growth\",\"values\":{\"r\":0.8}}]}\n```\n\nOne thing worth sitting with: exponential growth is realistic only briefly, since real populations hit resource limits — that's where the logistic model with carrying capacity \\(K\\) comes in [2]. Want to see how that curve compares?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8793,
+  "usage": {
+    "input_tokens": 592,
+    "output_tokens": 800,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:44.299Z"
+}

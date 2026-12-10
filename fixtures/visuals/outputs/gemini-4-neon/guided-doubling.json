@@ -1,0 +1,18 @@
+{
+  "id": "guided-doubling",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Let's work through this together. For exponential growth, Lecture 13 gives the doubling time as \\(\\frac{\\ln(2)}{r}\\) [1].\n\nTry plugging \\(r = 0.5\\text{ per hour}\\) into that formula—what do you get?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 6499,
+  "usage": {
+    "input_tokens": 2684,
+    "output_tokens": 675,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:40.269Z"
+}

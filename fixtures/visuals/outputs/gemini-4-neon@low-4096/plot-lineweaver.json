@@ -1,0 +1,18 @@
+{
+  "id": "plot-lineweaver",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "The Lineweaver–Burk plot turns the curved Michaelis–Menten equation into a straight line by taking the **reciprocal** of both sides [2, 8].\n\n### 1. Why it is a straight line\nStart with the Michaelis–Menten equation [2]:\n\\[\nv = \\frac{V_{\\max}[S]}{K_m + [S]}\n\\]\n\nFlip both sides (take the reciprocal):\n\\[\n\\frac{1}{v} = \\frac{K_m + [S]}{V_{\\max}[S]}\n\\]\n\nSplit the fraction into two terms and simplify:\n\\[\n\\frac{1}{v} = \\frac{K_m}{V_{\\max}} \\cdot \\frac{1}{[S]} + \\frac{1}{V_{\\max}}\n\\]\n\nCompare this to the standard equation of a line, \\( y = mx + b \\):\n- \\( y = \\frac{1}{v} \\)\n- \\( x = \\frac{1}{[S]} \\)\n- **Slope** \\( m = \\frac{K_m}{V_{\\max}} \\) [8]\n- **y-intercept** \\( b = \\frac{1}{V_{\\max}} \\) [8]\n\n### 2. What the intercepts mean\n- **y-intercept \\( \\left(0,\\ \\frac{1}{V_{\\max}}\\right) \\):** Here \\( \\frac{1}{[S]} = 0 \\), which corresponds to infinitely high substrate concentration (\\( [S] \\to \\infty \\)). At infinite substrate, the enzyme is fully saturated and runs at \\( V_{\\max} \\), so \\( \\frac{1}{v} = \\frac{1}{V_{\\max}} \\) [2, 8].\n- **x-intercept \\( \\left(-\\frac{1}{K_m},\\ 0\\right) \\):** Setting \\( \\frac{1}{v} = 0 \\) and solving for \\( \\frac{1}{[S]} \\) gives \\( \\frac{1}{[S]} = -\\frac{1}{K_m} \\) [8]. You can't have a negative substrate concentration in reality, so this point is found by extending the line to the left of the y-axis; the closer it is to zero, the larger \\( K_m \\) is (lower apparent affinity) [3, 8].\n\nIn the interactive plot below—starting with your lecture's example of \\( V_{\\max} = 10\\text{ }\\mu\\text{mol/min} \\) and \\( K_m = 2\\text{ mM} \\) [5]—try moving the sliders or clicking the inhibitor presets to see how changing \\( K_m \\) and \\( V_{\\max} \\) shifts the intercepts [6, 7, 8].\n\n```polya-visual\n{\n  \"kind\": \"function_plot\",\n  \"title\": \"Lineweaver–Burk Plot (1/v vs. 1/[S])\",\n  \"summary\": \"A straight line plotting 1/v against 1/[S] with slope Km/Vmax, y-intercept 1/Vmax, and x-intercept -1/Km, initialized to the lecture example Vmax = 10 and Km = 2, with presets for competitive and noncompetitive inhibition.\",\n  \"cite\": [5, 6, 7, 8],\n  \"x\": {\"label\": \"1/[S] (1/mM)\", \"min\": -1.2, \"max\": 1.5},\n  \"y\": {\"label\": \"1/v (min/µmol)\", \"min\": 0, \"max\": null},\n  \"curves\": [\n    {\"expr\": \"(Km/Vmax)*x + 1/Vmax\", \"label\": \"1/v\"}\n  ],\n  \"sliders\": [\n    {\"name\": \"Km\", \"label\": \"Km (mM)\", \"min\": 1, \"max\": 5, \"step\": 0.5, \"value\": 2},\n    {\"name\": \"Vmax\", \"label\": \"Vmax (µmol/min)\", \"min\": 2, \"max\": 20, \"step\": 1, \"value\": 10}\n  ],\n  \"presets\": [\n    {\"label\": \"Uninhibited (example)\", \"values\": {\"Km\": 2, \"Vmax\": 10}},\n    {\"label\": \"Competitive inhibitor\", \"values\": {\"Km\": 4, \"Vmax\": 10}},\n    {\"label\": \"Noncompetitive inhibitor\", \"values\": {\"Km\": 2, \"Vmax\": 5}}\n  ],\n  \"marks\": [\n    {\"x\": 0, \"label\": \"y-int = 1/Vmax\"}\n  ]\n}\n```\n\nWant to test this by figuring out how you'd tell a competitive inhibitor from a noncompetitive inhibitor just by glancing at two lines on a Lineweaver–Burk plot?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 17341,
+  "usage": {
+    "input_tokens": 2846,
+    "output_tokens": 2154,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:05:37.134Z"
+}

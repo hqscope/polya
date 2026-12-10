@@ -1,0 +1,18 @@
+{
+  "id": "text-hello",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Hi! What are you working on in Bio 1A today? If you're prepping for the Thursday quiz on glycolysis and the electron transport chain [2], or working through anything else, let me know where you'd like to start.",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 3808,
+  "usage": {
+    "input_tokens": 2428,
+    "output_tokens": 147,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:14.839Z"
+}

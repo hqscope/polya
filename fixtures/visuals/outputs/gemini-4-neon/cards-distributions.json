@@ -1,0 +1,18 @@
+{
+  "id": "cards-distributions",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Here is a quick overview of the probability distributions and key concepts from Lecture 11, followed by a set of flashcards below to practice them:\n\n- **Binomial distribution:** Counts successes in \\(n\\) independent trials with success probability \\(p\\), where \\(P(X = k) = C(n, k) p^k (1 - p)^{n - k}\\), mean \\(np\\), and variance \\(np(1 - p)\\) [1]. For example, the number of affected offspring among 4 children of two carrier parents follows \\(\\text{Binomial}(4, 0.25)\\) [2].\n- **Poisson distribution:** Counts independent events occurring in a fixed interval at an average rate \\(\\lambda\\), with \\(P(X = k) = e^{-\\lambda} \\lambda^k / k!\\) and both mean and variance equal to \\(\\lambda\\) (e.g., mutation counts per genome or photon counts per pixel) [3].\n- **Normal distribution:** The bell curve with mean \\(\\mu\\) and standard deviation \\(\\sigma\\), where about 68% of values fall within \\(1\\sigma\\), 95% within \\(2\\sigma\\), and 99.7% within \\(3\\sigma\\) of \\(\\mu\\) [4]. A **z-score**, \\(z = (x - \\mu) / \\sigma\\), tells you how many standard deviations a value lies from the mean [5].\n- **Exponential distribution:** Models the waiting time until the next event in a Poisson process with rate \\(\\lambda\\). It is memoryless, has mean \\(1/\\lambda\\), and \\(P(T > t) = e^{-\\lambda t}\\) [6].\n- **Central Limit Theorem (CLT):** For large \\(n\\), the mean of \\(n\\) independent draws from almost any distribution is approximately normal with standard error \\(\\sigma / \\sqrt{n}\\) [7].\n\n```polya-visual\n{\"kind\":\"flashcards\",\"title\":\"Lecture 11: Probability Models in Biology\",\"summary\":\"Six flashcards reviewing the binomial, Poisson, normal, and exponential distributions, along with z-scores and the central limit theorem.\",\"cite\":[1,2,3,4,5,6,7],\"cards\":[{\"front\":\"Binomial distribution\",\"back\":\"Counts successes in n independent trials, each with success probability p. P(X = k) = C(n, k) p^k (1 − p)^(n − k). Mean: np; Variance: np(1 − p). Example: affected offspring among 4 children of two carrier parents [1, 2].\"},{\"front\":\"Poisson distribution\",\"back\":\"Counts independent events in a fixed interval at an average rate λ. P(X = k) = e^(−λ) λ^k / k!. Mean and variance are both λ. Examples: mutation counts per genome, photon counts per pixel [3].\"},{\"front\":\"Normal distribution\",\"back\":\"The bell curve with mean μ and standard deviation σ. About 68% of values fall within 1σ of μ, 95% within 2σ, and 99.7% within 3σ [4].\"},{\"front\":\"z-score\",\"back\":\"z = (x − μ) / σ. Standardizes a value by showing how many standard deviations x lies from the mean [5].\"},{\"front\":\"Exponential distribution\",\"back\":\"Models the waiting time until the next event of a Poisson process with rate λ. Mean: 1/λ; P(T > t) = e^(−λt). It is memoryless [6].\"},{\"front\":\"Central Limit Theorem (CLT)\",\"back\":\"The mean of n independent draws from almost any distribution is approximately normal for large n, with standard error σ / √n [7].\"}]}\n```\n\nLet me know if you'd like to add more cards (for example, practice problems for choosing which distribution fits a scenario).",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 9933,
+  "usage": {
+    "input_tokens": 2815,
+    "output_tokens": 1471,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:19.945Z"
+}

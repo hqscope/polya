@@ -1,0 +1,17 @@
+{
+  "id": "dist-normal-rule",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "The 68-95-99.7 rule (also called the empirical rule) describes how data are spread around the mean in a normal distribution [4]:\n\n- About **68%** of values fall within 1 standard deviation (σ) of the mean (μ)\n- About **95%** fall within 2σ\n- About **99.7%** fall within 3σ\n\nThis is why z-scores are so useful [5]: a z-score tells you how many σ's away from μ a value is, and the empirical rule converts that distance into a rough probability. For example, \\(z = 1\\) means you're at the edge of that 68% chunk.\n\nTry sliding μ and σ below, and toggle the highlighted range to see how the shaded area under the curve corresponds to each percentage.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"The Empirical Rule (68-95-99.7)\",\"summary\":\"A normal curve with adjustable mean and standard deviation; the shaded region shows the probability within a chosen range, illustrating how 68%, 95%, and 99.7% of values fall within 1, 2, and 3 standard deviations of the mean.\",\"cite\":[4,5],\"family\":\"normal\",\"params\":[{\"name\":\"mu\",\"min\":-5,\"max\":5,\"step\":0.5,\"value\":0},{\"name\":\"sigma\",\"min\":0.5,\"max\":3,\"step\":0.5,\"value\":1}],\"view\":\"density\",\"highlight\":{\"from\":-1,\"to\":1}}\n```\n\nOnce you've played with it, try changing the highlighted range to −2σ to 2σ (should shade ~95%) or −3σ to 3σ (~99.7%). Want to try a quick quiz on using z-scores with this rule?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 7056,
+  "usage": {
+    "input_tokens": 834,
+    "output_tokens": 581,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:55.088Z"
+}

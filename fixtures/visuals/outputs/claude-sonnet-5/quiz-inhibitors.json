@@ -1,0 +1,17 @@
+{
+  "id": "quiz-inhibitors",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "This is a great thing to check—let's nail it down.\n\n- **Competitive inhibitor**: raises apparent \\(K_m\\), leaves \\(V_{max}\\) unchanged. It competes with substrate for the active site, but if you pile on enough substrate, it outcompetes the inhibitor and you can still reach \\(V_{max}\\) — it just takes a higher \\([S]\\) to get there [6].\n- **Noncompetitive inhibitor**: leaves \\(K_m\\) unchanged, lowers \\(V_{max}\\). It binds somewhere other than the active site, so adding more substrate can't displace it — the enzyme's apparent affinity for substrate doesn't change, but the maximum rate the system can achieve drops [7].\n\nA quick way to remember: competitive = \"compete harder with substrate\" → affects \\(K_m\\). Noncompetitive = \"sidelines the enzyme\" → affects \\(V_{max}\\).\n\nWant to try a quick self-check quiz on this?\n\n```polya-visual\n{\"kind\":\"quiz\",\"title\":\"Enzyme Inhibitors: Km and Vmax\",\"summary\":\"Check your understanding of how competitive and noncompetitive inhibitors affect Km and Vmax.\",\"cite\":[6,7],\"items\":[\n  {\"type\":\"mc\",\"prompt\":\"A competitive inhibitor is added to an enzyme reaction. What happens to Km and Vmax?\",\"options\":[\n    {\"text\":\"Km increases, Vmax unchanged\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"Km unchanged, Vmax decreases\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"Both Km and Vmax decrease\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"Km decreases, Vmax unchanged\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"A competitive inhibitor competes with substrate for the active site. Enough substrate can still outcompete it, so Vmax is reachable — it just takes more substrate, raising the apparent Km [6].\"},\n  {\"type\":\"mc\",\"prompt\":\"A noncompetitive inhibitor is added. What happens to Km and Vmax?\",\"options\":[\n    {\"text\":\"Km increases, Vmax unchanged\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"Km unchanged, Vmax decreases\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"Km decreases, Vmax increases\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"Both Km and Vmax increase\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"A noncompetitive inhibitor binds away from the active site, so extra substrate can't remove it. The enzyme's apparent affinity for substrate (Km) is unaffected, but the maximum rate (Vmax) is lowered [7].\"},\n  {\"type\":\"mc\",\"prompt\":\"Why does a competitive inhibitor NOT change Vmax?\",\"options\":[\n    {\"text\":\"Because it binds a different site than substrate\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"Because enough substrate can outcompete the inhibitor for the active site\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"Because it permanently inactivates the enzyme\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"Since the inhibitor and substrate compete for the same active site, raising [S] enough can still saturate the enzyme and reach Vmax [6].\"}\n]}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 10493,
+  "usage": {
+    "input_tokens": 962,
+    "output_tokens": 1129,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:45.860Z"
+}

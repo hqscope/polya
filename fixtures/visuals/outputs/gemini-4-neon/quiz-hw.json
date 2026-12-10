@@ -1,0 +1,18 @@
+{
+  "id": "quiz-hw",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Here are four quick practice questions based on Lecture 15's Hardy–Weinberg material: allele and genotype frequencies (\\(p + q = 1\\) and \\(p^2 + 2pq + q^2 = 1\\)) [1, 2], calculating carrier frequency [4], maximum heterozygosity [5], and the five equilibrium assumptions [3].\n\nTry the quiz below to check your understanding, and let me know if you'd like to walk through any of them!\n\n```polya-visual\n{\"kind\":\"quiz\",\"title\":\"Hardy–Weinberg Quick Check\",\"summary\":\"Four quick questions covering allele frequencies, carrier frequency, maximum heterozygosity, and Hardy–Weinberg assumptions.\",\"cite\":[1,2,3,4,5],\"items\":[{\"type\":\"numeric\",\"prompt\":\"In a population at Hardy–Weinberg equilibrium, 9% of individuals show the recessive phenotype (aa). What is the frequency of the recessive allele a (q)?\",\"answer_expr\":\"0.3\",\"explanation\":\"The recessive phenotype aa has frequency q² = 0.09 [2], so q = √0.09 = 0.3 [4].\"},{\"type\":\"numeric\",\"prompt\":\"In that same population (where q = 0.3), what is the frequency of heterozygote carriers (Aa)?\",\"answer_expr\":\"2*0.7*0.3\",\"explanation\":\"Since p + q = 1 [1], p = 1 − 0.3 = 0.7. The carrier frequency is 2pq = 2 × 0.7 × 0.3 = 0.42 [2, 4].\"},{\"type\":\"mc\",\"prompt\":\"At what allele frequencies is the heterozygote frequency (2pq) largest?\",\"options\":[{\"text\":\"p = 0.5, q = 0.5\",\"expr\":\"\",\"correct\":true},{\"text\":\"p = 0.75, q = 0.25\",\"expr\":\"\",\"correct\":false},{\"text\":\"p = 1.0, q = 0.0\",\"expr\":\"\",\"correct\":false},{\"text\":\"p = 0.25, q = 0.75\",\"expr\":\"\",\"correct\":false}],\"explanation\":\"Heterozygote frequency 2pq is maximized when p = q = 0.5, where half the population is heterozygous [5].\"},{\"type\":\"select_all\",\"prompt\":\"Which of the following are assumptions required for Hardy–Weinberg equilibrium?\",\"options\":[{\"text\":\"Random mating\",\"expr\":\"\",\"correct\":true},{\"text\":\"No natural selection\",\"expr\":\"\",\"correct\":true},{\"text\":\"Small population size\",\"expr\":\"\",\"correct\":false},{\"text\":\"No gene flow\",\"expr\":\"\",\"correct\":true},{\"text\":\"High mutation rate\",\"expr\":\"\",\"correct\":false}],\"explanation\":\"Hardy–Weinberg equilibrium assumes no mutation, random mating, no natural selection, a very large population (no genetic drift), and no gene flow [3].\"}]}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11152,
+  "usage": {
+    "input_tokens": 2630,
+    "output_tokens": 1592,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:01.739Z"
+}

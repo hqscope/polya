@@ -17,7 +17,7 @@ export const MAX_CHOOSE_ARG = 10000;
 // Values within this distance of a whole number count as that whole number.
 const INT_TOL = 1e-9;
 
-export type CanonicalFn = "C" | "perm" | "exp" | "ln" | "sqrt" | "abs" | "Phi";
+export type CanonicalFn = "C" | "perm" | "exp" | "ln" | "sqrt" | "abs" | "Phi" | "sin" | "cos" | "tan";
 export type BinOp = "+" | "-" | "*" | "/" | "^";
 
 export type Expr =
@@ -214,6 +214,9 @@ const FUNCTIONS = new Map<string, FnSpec>([
   ["sqrt", { canonical: "sqrt", arity: 1, example: "sqrt(2)" }],
   ["abs", { canonical: "abs", arity: 1, example: "abs(-3)" }],
   ["Phi", { canonical: "Phi", arity: 1, example: "Phi(1.96)" }],
+  ["sin", { canonical: "sin", arity: 1, example: "sin(pi/2)" }],
+  ["cos", { canonical: "cos", arity: 1, example: "cos(0)" }],
+  ["tan", { canonical: "tan", arity: 1, example: "tan(pi/4)" }],
   ["sum", { canonical: "sum", arity: 4, example: "sum(k, 0, 3, k^2)" }],
 ]);
 
@@ -225,6 +228,9 @@ const CALL_ARITY: Record<CanonicalFn, number> = {
   sqrt: 1,
   abs: 1,
   Phi: 1,
+  sin: 1,
+  cos: 1,
+  tan: 1,
 };
 
 const SUM_VARS = new Set(["i", "j", "k", "m", "n", "x", "y"]);
@@ -237,11 +243,11 @@ function plural(count: number, word: string): string {
   return count === 1 ? `${count} ${word}` : `${count} ${word}s`;
 }
 
-function parseTokens(tokens: Token[]): Expr {
+function parseTokens(tokens: Token[], variables: readonly string[]): Expr {
   let pos = 0;
   let depth = 0;
   let nodes = 0;
-  const scope: string[] = [];
+  const scope: string[] = [...variables];
 
   const peek = (): Token => tokens[pos] ?? END;
   const next = (): Token => tokens[pos++] ?? END;
@@ -422,13 +428,22 @@ function parseTokens(tokens: Token[]): Expr {
   return expr;
 }
 
-export function parseExpr(input: string): ParseResult {
+/** True for names an expression reserves: functions, pi and e. A free variable can't use one. */
+export function isReservedName(name: string): boolean {
+  return name === "pi" || name === "e" || FUNCTIONS.has(name);
+}
+
+/**
+ * Parses an expression. `variables` are free names it may use (a plot's x and
+ * its sliders); with none, any unknown name is an error, as before.
+ */
+export function parseExpr(input: string, variables: readonly string[] = []): ParseResult {
   try {
     if (typeof input !== "string") return { ok: false, error: MSG.empty };
     if (input.length > MAX_EXPR_CHARS) return { ok: false, error: MSG.tooLong };
     const tokens = tokenize(input);
     if (tokens.length === 1) return { ok: false, error: MSG.empty };
-    return { ok: true, expr: parseTokens(tokens) };
+    return { ok: true, expr: parseTokens(tokens, variables) };
   } catch (error) {
     return { ok: false, error: messageOf(error) };
   }
@@ -554,6 +569,12 @@ function evalCall(name: CanonicalFn, args: number[], ctx: EvalContext): number {
       return Math.abs(a);
     case "Phi":
       return standardNormalCdf(a);
+    case "sin":
+      return Math.sin(a);
+    case "cos":
+      return Math.cos(a);
+    case "tan":
+      return Math.tan(a);
   }
 }
 
@@ -621,9 +642,10 @@ function evalInner(expr: Expr, ctx: EvalContext): number {
   }
 }
 
-export function evaluateExpr(expr: Expr): EvalResult {
+/** Evaluates a parsed expression; `values` gives each free variable's value. */
+export function evaluateExpr(expr: Expr, values: Readonly<Record<string, number>> = {}): EvalResult {
   try {
-    const value = evalNode(expr, { steps: 0, env: new Map() });
+    const value = evalNode(expr, { steps: 0, env: new Map(Object.entries(values)) });
     return { ok: true, value: value === 0 ? 0 : value }; // fold -0 into 0
   } catch (error) {
     return { ok: false, error: messageOf(error) };
@@ -707,6 +729,10 @@ function callLatex(expr: Extract<Expr, { type: "call" }>): string {
       return `\\left|${a}\\right|`;
     case "Phi":
       return `\\Phi\\left(${a}\\right)`;
+    case "sin":
+    case "cos":
+    case "tan":
+      return `\\${expr.name}\\left(${a}\\right)`;
   }
 }
 

@@ -1,0 +1,17 @@
+{
+  "id": "diagram-bilayer",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Here's a labeled diagram of the phospholipid bilayer based on your lecture notes [1][2]:\n\n```polya-visual\n{\"kind\":\"labeled_diagram\",\"title\":\"The Plasma Membrane (Phospholipid Bilayer)\",\"summary\":\"Two layers of phospholipids with hydrophilic heads facing water on both sides and hydrophobic tails facing each other in the middle, plus embedded integral and peripheral proteins, cholesterol, and a glycoprotein.\",\"cite\":[1,2],\n\"width\":520,\"height\":310,\n\"shapes\":[\n {\"type\":\"circle\",\"cx\":40,\"cy\":60,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":100,\"cy\":60,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":160,\"cy\":60,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":220,\"cy\":60,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":340,\"cy\":60,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":400,\"cy\":60,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":460,\"cy\":60,\"r\":10,\"color\":\"blue\",\"fill\":true},\n\n {\"type\":\"line\",\"x1\":36,\"y1\":70,\"x2\":36,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":44,\"y1\":70,\"x2\":44,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":96,\"y1\":70,\"x2\":96,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":104,\"y1\":70,\"x2\":104,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":156,\"y1\":70,\"x2\":156,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":164,\"y1\":70,\"x2\":164,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":216,\"y1\":70,\"x2\":216,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":224,\"y1\":70,\"x2\":224,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":336,\"y1\":70,\"x2\":336,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":344,\"y1\":70,\"x2\":344,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":396,\"y1\":70,\"x2\":396,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":404,\"y1\":70,\"x2\":404,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":456,\"y1\":70,\"x2\":456,\"y2\":130,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":464,\"y1\":70,\"x2\":464,\"y2\":130,\"color\":\"muted\"},\n\n {\"type\":\"circle\",\"cx\":40,\"cy\":240,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":100,\"cy\":240,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":160,\"cy\":240,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":220,\"cy\":240,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":340,\"cy\":240,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":400,\"cy\":240,\"r\":10,\"color\":\"blue\",\"fill\":true},\n {\"type\":\"circle\",\"cx\":460,\"cy\":240,\"r\":10,\"color\":\"blue\",\"fill\":true},\n\n {\"type\":\"line\",\"x1\":36,\"y1\":230,\"x2\":36,\"y2\":170,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":44,\"y1\":230,\"x2\":44,\"y2\":170,\"color\":\"muted\"},\n {\"type\":\"line\",\"x1\":96,\"y1\":230,\"x2\":96,\"y2\":170,\"color\":\"mu",
+  "stopReason": "max_tokens",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 45408,
+  "usage": {
+    "input_tokens": 728,
+    "output_tokens": 4096,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:52.730Z"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "guided-pump",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "The sodium–potassium pump moves **3 \\(\\text{Na}^+\\) ions** out of the cell for every one ATP it uses [5].\n\nTo make sure the full cycle sticks: do you remember how many \\(\\text{K}^+\\) ions it moves *into* the cell at the same time, and why this process requires ATP?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 5643,
+  "usage": {
+    "input_tokens": 2688,
+    "output_tokens": 496,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:38.589Z"
+}

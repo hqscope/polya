@@ -1,0 +1,17 @@
+{
+  "id": "diagram-tonicity",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Here's a diagram showing how an animal cell responds in each type of solution, based on your course material [6].\n\n```polya-visual\n{\"kind\":\"labeled_diagram\",\"title\":\"Animal Cell in Different Solutions\",\"summary\":\"Three cells are shown side by side: swollen in hypotonic solution, normal in isotonic solution, and shrunken in hypertonic solution, illustrating osmosis moving water toward higher solute concentration.\",\"cite\":[6],\n\"width\":540,\"height\":260,\n\"shapes\":[\n  {\"type\":\"circle\",\"cx\":90,\"cy\":140,\"r\":70,\"color\":\"blue\",\"fill\":true},\n  {\"type\":\"circle\",\"cx\":90,\"cy\":140,\"r\":55,\"color\":\"blue\",\"fill\":false},\n\n  {\"type\":\"circle\",\"cx\":270,\"cy\":140,\"r\":55,\"color\":\"green\",\"fill\":true},\n  {\"type\":\"circle\",\"cx\":270,\"cy\":140,\"r\":45,\"color\":\"green\",\"fill\":false},\n\n  {\"type\":\"circle\",\"cx\":450,\"cy\":140,\"r\":38,\"color\":\"red\",\"fill\":true},\n  {\"type\":\"circle\",\"cx\":450,\"cy\":140,\"r\":30,\"color\":\"red\",\"fill\":false},\n\n  {\"type\":\"line\",\"x1\":40,\"y1\":90,\"x2\":20,\"y2\":70,\"color\":\"ink\",\"arrow\":true},\n  {\"type\":\"line\",\"x1\":140,\"y1\":90,\"x2\":160,\"y2\":70,\"color\":\"ink\",\"arrow\":true},\n\n  {\"type\":\"line\",\"x1\":450,\"y1\":100,\"x2\":450,\"y2\":70,\"color\":\"ink\",\"arrow\":true},\n  {\"type\":\"line\",\"x1\":430,\"y1\":112,\"x2\":410,\"y2\":90,\"color\":\"ink\",\"arrow\":true},\n  {\"type\":\"line\",\"x1\":470,\"y1\":112,\"x2\":490,\"y2\":90,\"color\":\"ink\",\"arrow\":true}\n],\n\"labels\":[\n  {\"x\":90,\"y\":230,\"text\":\"Hypotonic: cell swells\"},\n  {\"x\":270,\"y\":215,\"text\":\"Isotonic: cell normal\"},\n  {\"x\":450,\"y\":200,\"text\":\"Hypertonic: cell shrinks\"},\n  {\"x\":90,\"y\":40,\"text\":\"Water enters\"},\n  {\"x\":450,\"y\":40,\"text\":\"Water leaves\"}\n]}\n```\n\nThe key idea from your notes: water diffuses toward the side with **higher solute concentration** [6].\n\n- **Hypotonic** solution (lower solute outside than inside the cell): water rushes *in*, so the cell swells [6].\n- **Isotonic** solution (equal solute concentration inside and out): water moves in and out at equal rates, so the cell stays the same size [6].\n- **Hypertonic** solution (higher solute outside than inside): water rushes *out*, so the cell shrinks [6].\n\nWant me to also cover what happens to a *plant* cell in these same three conditions? The cell wall changes the story a bit.",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8491,
+  "usage": {
+    "input_tokens": 734,
+    "output_tokens": 975,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:32.568Z"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "diagram-tonicity",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Osmosis is the diffusion of water across a selectively permeable membrane toward the side with the higher solute concentration [6]. Because water follows the higher solute concentration, an animal cell changes shape depending on the surrounding solution:\n\n- **Hypotonic solution** (lower solute concentration outside than inside): water moves into the cell, causing it to **swell** [6].\n- **Isotonic solution** (equal solute concentration inside and outside): water moves in and out at the same rate, so there is no net water movement and the cell keeps its **normal** shape.\n- **Hypertonic solution** (higher solute concentration outside than inside): water moves out of the cell, causing it to **shrink** [6].\n\nThe diagram below shows how the direction of net water movement relates to cell size in each case.\n\n```polya-visual\n{\"kind\":\"labeled_diagram\",\"title\":\"Animal Cell in Hypotonic, Isotonic, and Hypertonic Solutions\",\"summary\":\"Three animal cells side by side showing osmosis: a swollen cell with arrows pointing in for a hypotonic solution, a normal-sized cell with balanced arrows in and out for an isotonic solution, and a shrunken cell with arrows pointing out for a hypertonic solution.\",\"cite\":[6],\"width\":560,\"height\":215,\"shapes\":[{\"type\":\"circle\",\"cx\":95,\"cy\":105,\"r\":40,\"color\":\"blue\",\"fill\":false},{\"type\":\"line\",\"x1\":22,\"y1\":105,\"x2\":49,\"y2\":105,\"color\":\"blue\",\"arrow\":true},{\"type\":\"line\",\"x1\":168,\"y1\":105,\"x2\":141,\"y2\":105,\"color\":\"blue\",\"arrow\":true},{\"type\":\"circle\",\"cx\":280,\"cy\":105,\"r\":30,\"color\":\"green\",\"fill\":false},{\"type\":\"line\",\"x1\":215,\"y1\":105,\"x2\":244,\"y2\":105,\"color\":\"green\",\"arrow\":true},{\"type\":\"line\",\"x1\":316,\"y1\":105,\"x2\":345,\"y2\":105,\"color\":\"green\",\"arrow\":true},{\"type\":\"circle\",\"cx\":465,\"cy\":105,\"r\":20,\"color\":\"red\",\"fill\":false},{\"type\":\"line\",\"x1\":439,\"y1\":105,\"x2\":410,\"y2\":105,\"color\":\"red\",\"arrow\":true},{\"type\":\"line\",\"x1\":491,\"y1\":105,\"x2\":520,\"y2\":105,\"color\":\"red\",\"arrow\":true}],\"labels\":[{\"x\":95,\"y\":30,\"text\":\"Hypotonic\"},{\"x\":95,\"y\":168,\"text\":\"Swells\"},{\"x\":95,\"y\":192,\"text\":\"Net water in\"},{\"x\":280,\"y\":30,\"text\":\"Isotonic\"},{\"x\":280,\"y\":168,\"text\":\"Normal\"},{\"x\":280,\"y\":192,\"text\":\"No net flow\"},{\"x\":465,\"y\":30,\"text\":\"Hypertonic\"},{\"x\":465,\"y\":168,\"text\":\"Shrinks\"},{\"x\":465,\"y\":192,\"text\":\"Net water out\"}]}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 19760,
+  "usage": {
+    "input_tokens": 2657,
+    "output_tokens": 2177,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:00.193Z"
+}

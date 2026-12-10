@@ -1,0 +1,18 @@
+{
+  "id": "quiz-mm",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 2048,
+  "raw": "Here is a quick four-question quiz covering Michaelis–Menten kinetics from Lecture 9—including \\( K_m \\) and affinity [2, 3], calculating initial rate \\( v \\) [2], competitive inhibition [6], and the Lineweaver–Burk plot [8].\n\nTry the quiz below, and let me know if you want to walk through any of the questions afterward.\n\n```polya-visual\n{\n  \"kind\": \"quiz\",\n  \"title\": \"Michaelis–Menten Kinetics Check\",\n  \"summary\": \"A four-question quiz testing Km and affinity, calculating initial rate v, competitive inhibition, and the Lineweaver–Burk plot.\",\n  \"cite\": [2, 3, 6, 8],\n  \"items\": [\n    {\n      \"type\": \"mc\",\n      \"prompt\": \"What does a low Km indicate about an enzyme?\",\n      \"options\": [\n        {\"text\": \"High apparent affinity for its substrate\", \"expr\": \"\", \"correct\": true},\n        {\"text\": \"Low apparent affinity for its substrate\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"A low maximum reaction rate (Vmax)\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"The enzyme is bound by a competitive inhibitor\", \"expr\": \"\", \"correct\": false}\n      ],\n      \"explanation\": \"A low Km means the enzyme reaches half of Vmax at a low substrate concentration, which indicates a high apparent affinity for the substrate [2, 3].\"\n    },\n    {\n      \"type\": \"numeric\",\n      \"prompt\": \"An enzyme has Vmax = 12 µmol/min and Km = 4 mM. What is the initial rate v (in µmol/min) when [S] = 4 mM?\",\n      \"answer_expr\": \"12*4/(4+4)\",\n      \"explanation\": \"Using v = Vmax[S] / (Km + [S]), we get v = (12 × 4) / (4 + 4) = 6 µmol/min. Whenever [S] = Km, v is exactly half of Vmax [2].\"\n    },\n    {\n      \"type\": \"mc\",\n      \"prompt\": \"How does a competitive inhibitor affect apparent Km and Vmax?\",\n      \"options\": [\n        {\"text\": \"Raises apparent Km and leaves Vmax unchanged\", \"expr\": \"\", \"correct\": true},\n        {\"text\": \"Lowers Vmax and leaves Km unchanged\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"Raises both apparent Km and Vmax\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"Lowers both apparent Km and Vmax\", \"expr\": \"\", \"correct\": false}\n      ],\n      \"explanation\": \"A competitive inhibitor binds the active site and competes with substrate, raising apparent Km, while enough substrate can still outcompete it to reach the same Vmax [6].\"\n    },\n    {\n      \"type\": \"mc\",\n      \"prompt\": \"On a Lineweaver–Burk plot (1/v vs. 1/[S]), what is the y-intercept?\",\n      \"options\": [\n        {\"text\": \"1 / Vmax\", \"expr\": \"\", \"correct\": true},\n        {\"text\": \"Km / Vmax\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"-1 / Km\", \"expr\": \"\", \"correct\": false},\n        {\"text\": \"Vmax / 2\", \"expr\": \"\", \"correct\": false}\n      ],\n      \"explanation\": \"The Lineweaver–Burk plot is a straight line with slope Km/Vmax, y-intercept 1/Vmax, and x-intercept −1/Km [8].\"\n    }\n  ]\n}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 13758,
+  "usage": {
+    "input_tokens": 2756,
+    "output_tokens": 1649,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:46.010Z"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "dist-poisson",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "A Poisson random variable models the number of independent events in a fixed interval—such as mutation counts per genome—at an average rate \\(\\lambda\\) [3]. Its probability mass function is\n\n\\[P(X = k) = \\frac{e^{-\\lambda}\\lambda^k}{k!}\\]\n\nand both its mean and its variance equal \\(\\lambda\\) [3]. Because \\(\\lambda\\) controls both the center and the spread, changing it noticeably reshapes the distribution:\n\n- **Small \\(\\lambda\\) (e.g., \\(0.5\\) to \\(2\\)):** The distribution is strongly right-skewed. Most genomes have \\(0\\) or \\(1\\) mutations, with a tail stretching to the right.\n- **Moderate \\(\\lambda\\) (e.g., \\(4\\) to \\(8\\)):** The peak shifts right to sit near \\(\\lambda\\), and the distribution widens because the variance increases with \\(\\lambda\\) [3].\n- **Large \\(\\lambda\\) (e.g., \\(12\\) or more):** The distribution becomes much more symmetric and bell-shaped, centered at \\(\\lambda\\).\n\nYou can drag the \\(\\lambda\\) slider in the interactive plot below to watch the shape shift from skewed to symmetric as the average mutation rate increases.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Poisson distribution for mutation counts\",\"summary\":\"Interactive probability mass function of a Poisson distribution with a slider for the average rate lambda from 0.5 to 20, showing how the distribution shifts right, widens, and becomes more symmetric as lambda increases.\",\"cite\":[3],\"family\":\"poisson\",\"params\":[{\"name\":\"lambda\",\"min\":0.5,\"max\":20,\"step\":0.5,\"value\":2}],\"view\":\"density\"}\n```\n\nIf you'd like, try setting \\(\\lambda = 1\\) and then \\(\\lambda = 10\\)—notice how \\(P(X = 0)\\) drops off as the average mutation rate goes up. What kind of biological scenario are you thinking about?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 10395,
+  "usage": {
+    "input_tokens": 2815,
+    "output_tokens": 1196,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:05.289Z"
+}

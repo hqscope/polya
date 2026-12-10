@@ -1,0 +1,17 @@
+{
+  "id": "dist-binom-offspring",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Each child independently has probability \\( p = 1/4 \\) of showing the recessive phenotype (since both parents are carriers, Aa × Aa), and there are \\( n = 4 \\) independent trials (the four kids). That's exactly the setup for a **binomial distribution**: \\( X \\sim \\text{Binomial}(4, 0.25) \\) [1][2].\n\nSo:\n\\[\nP(X = k) = \\binom{4}{k} (0.25)^k (0.75)^{4-k}\n\\]\nfor \\( k = 0, 1, 2, 3, 4 \\) affected children.\n\nFrom the binomial formulas, the mean is \\( np = 4(0.25) = 1 \\) affected child on average, and the variance is \\( np(1-p) = 4(0.25)(0.75) = 0.75 \\) [1].\n\nThe course example even computes one point for you: \\( P(X=0) = 0.75^4 \\approx 0.316 \\), i.e., about a 31.6% chance none of the four kids are affected [2].\n\nHere's an explorer so you can see the whole shape and try other values of \\( n \\) or \\( p \\) — e.g., what happens if only one parent is a carrier, or if you had 6 kids instead of 4.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Binomial model: affected children of two carriers\",\"summary\":\"Shows P(X=k) for X ~ Binomial(n, p), preset to n=4, p=0.25 as in the carrier-parents example.\",\"cite\":[1,2],\"family\":\"binomial\",\"params\":[{\"name\":\"n\",\"min\":1,\"max\":10,\"step\":1,\"value\":4},{\"name\":\"p\",\"min\":0,\"max\":1,\"step\":0.05,\"value\":0.25}],\"view\":\"density\",\"highlight\":{\"from\":0,\"to\":0}}\n```\n\nTry sliding \\( n \\) and \\( p \\) and watch how the mean (the peak) and the spread change. What do you notice happens to \\( P(X=0) \\) as you increase \\( n \\) while keeping \\( p = 0.25 \\)?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8075,
+  "usage": {
+    "input_tokens": 846,
+    "output_tokens": 771,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:52.380Z"
+}

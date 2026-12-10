@@ -1,0 +1,17 @@
+{
+  "id": "plot-km-affinity",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Great question for building intuition. Km shifts the curve left or right along the [S] axis — it doesn't change how high the curve goes (that's Vmax's job), just how quickly it gets there.\n\n- **Low Km**: the curve rises steeply and reaches half-saturation at a small [S]. This means the enzyme has **high apparent affinity** — it doesn't need much substrate around to work efficiently [3].\n- **High Km**: the curve rises more gradually and needs a much larger [S] to reach half of Vmax — **low apparent affinity** [3].\n\nIn both cases, at low [S] (well below Km) the rate increases almost linearly, and at high [S] (well above Km) the curve flattens toward Vmax [4]. The only thing that changes between a low-Km and high-Km enzyme is *where* that bend happens, not the plateau height.\n\nHere's an interactive version — try sliding Km up and down and watch how the curve's \"knee\" moves, while Vmax stays fixed:\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten curve: effect of Km\",\"summary\":\"Shows v vs [S] for the Michaelis-Menten equation; moving the Km slider shifts where the curve bends toward Vmax, without changing the plateau height.\",\"cite\":[2,3,4],\n\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":20},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":12},\n\"curves\":[{\"expr\":\"Vmax*x/(Km+x)\",\"label\":\"v\"}],\n\"sliders\":[{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":0.5,\"max\":10,\"step\":0.5,\"value\":2},\n           {\"name\":\"Vmax\",\"label\":\"Vmax (µmol/min)\",\"min\":1,\"max\":10,\"step\":1,\"value\":10}],\n\"presets\":[{\"label\":\"Low Km (high affinity)\",\"values\":{\"Km\":1}},{\"label\":\"High Km (low affinity)\",\"values\":{\"Km\":8}}],\n\"marks\":[{\"x\":2,\"label\":\"[S] = Km\"}]}\n```\n\nTry the two presets and notice: does the curve's maximum height change, or just how fast it gets there?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8789,
+  "usage": {
+    "input_tokens": 964,
+    "output_tokens": 766,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:36.336Z"
+}

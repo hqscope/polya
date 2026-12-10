@@ -1,0 +1,17 @@
+{
+  "id": "plot-lineweaver",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "The straight line comes straight out of algebra on the Michaelis–Menten equation [2]. Watch what happens when you take the reciprocal of both sides.\n\n**Deriving the linear form**\n\nStart with\n\\[\nv = \\frac{V_{max}[S]}{K_m + [S]}\n\\]\n\nFlip both sides:\n\\[\n\\frac{1}{v} = \\frac{K_m + [S]}{V_{max}[S]}\n\\]\n\nSplit the fraction into two pieces:\n\\[\n\\frac{1}{v} = \\frac{K_m}{V_{max}} \\cdot \\frac{1}{[S]} + \\frac{1}{V_{max}}\n\\]\n\nNow compare this to the equation of a line, \\(y = mx + b\\), with \\(y = 1/v\\) and \\(x = 1/[S]\\):\n\n- slope \\(m = K_m/V_{max}\\)\n- y-intercept \\(b = 1/V_{max}\\)\n\nThat's exactly what [8] states: the Lineweaver–Burk plot graphs \\(1/v\\) vs \\(1/[S]\\), giving a line with slope \\(K_m/V_{max}\\) and y-intercept \\(1/V_{max}\\) [8]. The whole trick of the \"double reciprocal\" transform is that it turns the hyperbola of Michaelis–Menten kinetics into something linear — easier to fit by eye or with simple regression, which is why biochemists used it before nonlinear curve-fitting software was common.\n\n**What the intercepts mean**\n\n- **y-intercept \\( = 1/V_{max}\\):** where the line crosses the y-axis, i.e., where \\(1/[S] = 0\\). That corresponds to \\([S] \\to \\infty\\) — infinite substrate, enzyme fully saturated — which is exactly how \\(V_{max}\\) is defined [2]. Reading the y-intercept off the graph and taking its reciprocal gives you \\(V_{max}\\) directly.\n\n- **x-intercept \\(= -1/K_m\\):** set \\(1/v = 0\\) in the line equation and solve for \\(x = 1/[S]\\):\n\\[\n0 = \\frac{K_m}{V_{max}}x + \\frac{1}{V_{max}} \\implies x = -\\frac{1}{K_m}\n\\]\nIt's negative — not a real substrate concentration — but its magnitude still encodes \\(K_m\\), the affinity measure from [3]: a small \\(K_m\\) (high affinity) pushes this x-intercept close to zero, while a large \\(K_m\\) (low affinity) pushes it further negative.\n\nThis is also the plot biochemists use to diagnose inhibitors: a competitive inhibitor increases the slope and shifts the x-intercept toward zero (bigger apparent \\(K_m\\), same \\(V_{max}\\), same y-intercept) [6], while a noncompetitive inhibitor increases the y-intercept (smaller \\(V_{max}\\)) but leaves the x-intercept unchanged (same \\(K_m\\)) [7].\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Lineweaver–Burk plot: 1/v vs 1/[S]\",\"summary\":\"The double-reciprocal transform turns the Michaelis–Menten hyperbola into a straight line with slope Km/Vmax and y-intercept 1/Vmax.\",\"cite\":[2,8],\"x\":{\"label\":\"1/[S]\",\"min\":0,\"max\":2},\"y\":{\"label\":\"1/v\",\"min\":0,\"max\":5},\"curves\":[{\"expr\":\"Km/Vmax*x + 1/Vmax\",\"label\":\"1/v\"}],\"sliders\":[{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":0.5,\"max\":10,\"step\":0.5,\"value\":2},{\"name\":\"Vmax\",\"label\":\"Vmax (µmol/min)\",\"min\":1,\"max\":20,\"step\":1,\"value\":10}],\"marks\":[{\"x\":0,\"label\":\"y-intercept = 1/Vmax\"}]}\n```\n\nTry dragging \\(K_m\\) and \\(V_{max}\\) in the visual and watch how the slope and y-intercept respond — does that match what the formulas predict?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 20485,
+  "usage": {
+    "input_tokens": 971,
+    "output_tokens": 2025,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:48.032Z"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "dist-z",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "A z-score measures how many standard deviations (\\( \\sigma \\)) a value \\( x \\) lies from the mean (\\( \\mu \\)) [5]:\n\n\\[ z = \\frac{x - \\mu}{\\sigma} \\]\n\nSo a **z-score of 2** means the value sits **2 standard deviations above the mean** (\\( x = \\mu + 2\\sigma \\)).\n\nTo picture where that lands on the bell curve:\n- About **95%** of all values in a normal distribution fall within 2 standard deviations of the mean—between \\( z = -2 \\) and \\( z = 2 \\) [4].\n- Because the normal curve is symmetric, the remaining ~5% is split evenly between the two tails: about **2.5%** lies below \\( z = -2 \\) and about **2.5%** lies above \\( z = 2 \\).\n- That puts \\( z = 2 \\) far out on the right side of the curve, higher than roughly **97.5%** of all values.\n\nIn the interactive plot below, the curve starts as a standard normal (\\( \\mu = 0, \\sigma = 1 \\)), where the horizontal axis is the z-score itself. The shaded region shows that middle 95% from \\( -2 \\) to \\( 2 \\), so \\( z = 2 \\) is right at the upper edge of the shading.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Normal distribution: within 2 standard deviations\",\"summary\":\"A normal bell curve starting at mean 0 and standard deviation 1, with the middle 95% of values shaded between -2 and 2 so you can see where z = 2 sits near the right tail.\",\"cite\":[4,5],\"family\":\"normal\",\"params\":[{\"name\":\"mu\",\"min\":-5,\"max\":5,\"step\":0.5,\"value\":0},{\"name\":\"sigma\",\"min\":0.5,\"max\":3,\"step\":0.5,\"value\":1}],\"view\":\"density\",\"highlight\":{\"from\":-2,\"to\":2}}\n```\n\nIf you want to try a quick check: if a set of measurements has \\( \\mu = 50 \\) and \\( \\sigma = 5 \\), what value \\( x \\) would have a z-score of 2?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 10632,
+  "usage": {
+    "input_tokens": 2818,
+    "output_tokens": 1232,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:17.284Z"
+}

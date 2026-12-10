@@ -1,6 +1,7 @@
 // Tutor prompt construction: the Polya charter + help ladder (cached), the
 // per-course policy mode (cached), per-turn state, and the untrusted-evidence
 // block. Plus a cheap heuristic intent classifier.
+import { visualsGuide } from "./visual-prompt.ts";
 import type { RetrievedUnit } from "./retrieval-types.ts";
 
 // ---------------------------------------------------------------------------
@@ -415,23 +416,39 @@ export interface SystemBlock {
   cache_control: { type: "ephemeral" };
 }
 
+/** A system block with no breakpoint of its own; the next block's breakpoint caches it. */
+export interface PlainSystemBlock {
+  type: "text";
+  text: string;
+  cache_control?: undefined;
+}
+
+export interface SystemBlockOptions {
+  /** Interactive visuals are on (POLYA_VISUALS); allowHtml adds the sandboxed HTML kind. */
+  visuals?: { allowHtml: boolean } | null;
+}
+
 // The two cached blocks. This is a function so the cache contract is testable:
 // everything here must stay byte-stable for a given course and policy, or the
 // prompt cache misses on every turn. Never add a third block for per-turn
 // content, and never interpolate anything per-turn into CHARTER beyond
 // {{COURSE}}. The live lecture window belongs in the user turn, which sits after
 // the whole system array and therefore cannot disturb its cached prefix.
+// The visuals guide, when on, is the same for every course and turn; it sits
+// between the two so the policy block's breakpoint caches it too.
 export function buildSystemBlocks(
   courseName: string,
   mode: PolicyMode,
   studyNote: string | null,
-): SystemBlock[] {
+  options: SystemBlockOptions = {},
+): Array<SystemBlock | PlainSystemBlock> {
   return [
     {
       type: "text",
       text: CHARTER.replace("{{COURSE}}", courseName),
       cache_control: { type: "ephemeral" },
     },
+    ...(options.visuals ? [{ type: "text" as const, text: visualsGuide(options.visuals) }] : []),
     { type: "text", text: policyBlock(mode, studyNote), cache_control: { type: "ephemeral" } },
   ];
 }

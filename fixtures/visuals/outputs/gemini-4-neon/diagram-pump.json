@@ -1,0 +1,18 @@
+{
+  "id": "diagram-pump",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "The sodium–potassium pump is an integral protein that spans the plasma membrane and carries out active transport, moving ions against their concentration gradients using energy [1, 2, 5]. For every **1 ATP** it uses, it pumps **3 \\(\\text{Na}^+\\) out** of the cell and **2 \\(\\text{K}^+\\) into** the cell [5].\n\nThe diagram below shows the direction of each ion across the phospholipid bilayer:\n\n```polya-visual\n{\"kind\":\"labeled_diagram\",\"title\":\"Sodium–Potassium Pump (Active Transport)\",\"summary\":\"An integral protein spanning the plasma membrane uses 1 ATP on the inside of the cell to pump 3 Na+ out of the cell and 2 K+ into the cell.\",\"cite\":[1,2,5],\"width\":480,\"height\":260,\"shapes\":[{\"type\":\"rect\",\"x\":20,\"y\":100,\"w\":440,\"h\":60,\"color\":\"amber\",\"fill\":true},{\"type\":\"rect\",\"x\":190,\"y\":85,\"w\":100,\"h\":90,\"color\":\"blue\",\"fill\":true},{\"type\":\"line\",\"x1\":215,\"y1\":205,\"x2\":215,\"y2\":55,\"color\":\"red\",\"arrow\":true},{\"type\":\"line\",\"x1\":265,\"y1\":55,\"x2\":265,\"y2\":205,\"color\":\"green\",\"arrow\":true},{\"type\":\"line\",\"x1\":135,\"y1\":195,\"x2\":185,\"y2\":165,\"color\":\"purple\",\"arrow\":true}],\"labels\":[{\"x\":90,\"y\":30,\"text\":\"Outside cell\"},{\"x\":90,\"y\":235,\"text\":\"Inside cell\"},{\"x\":380,\"y\":130,\"text\":\"Plasma membrane\"},{\"x\":345,\"y\":85,\"text\":\"Na+/K+ pump\"},{\"x\":215,\"y\":40,\"text\":\"3 Na+ out\"},{\"x\":265,\"y\":222,\"text\":\"2 K+ in\"},{\"x\":105,\"y\":205,\"text\":\"1 ATP\"}]}\n```\n\nBecause it exports 3 positive charges for every 2 positive charges it imports, the pump also helps maintain a net negative charge inside the cell relative to the outside. Let me know if you want to connect this to how it compares with facilitated diffusion or osmosis!",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 13096,
+  "usage": {
+    "input_tokens": 2662,
+    "output_tokens": 1791,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:40.611Z"
+}

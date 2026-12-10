@@ -1,0 +1,18 @@
+{
+  "id": "cards-membranes",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Here are the key membrane transport terms from Lecture 8, along with interactive flashcards below so you can quiz yourself:\n\n- **Simple diffusion:** Movement of small nonpolar molecules (like \\(\\text{O}_2\\) and \\(\\text{CO}_2\\)) down their concentration gradient directly through the phospholipid bilayer [3].\n- **Facilitated diffusion:** Movement of ions and polar molecules down their concentration gradient through channel or carrier proteins [3].\n- **Fick's law:** The rate of diffusion is proportional to membrane area times the concentration difference, divided by membrane thickness [4].\n- **Active transport:** Movement of solutes against their concentration gradient, which requires energy [5].\n- **Sodium–potassium pump:** An active transport pump that uses one ATP to move \\(3\\,\\text{Na}^+\\) out of the cell and \\(2\\,\\text{K}^+\\) into the cell [5].\n- **Osmosis:** Diffusion of water across a selectively permeable membrane toward the side with the higher solute concentration [6].\n- **Hypotonic solution:** A solution with lower solute concentration outside the cell; causes an animal cell to swell [6].\n- **Hypertonic solution:** A solution with higher solute concentration outside the cell; causes an animal cell to shrink [6].\n\n```polya-visual\n{\"kind\":\"flashcards\",\"title\":\"Membrane Transport Vocabulary\",\"summary\":\"Eight flashcards covering passive transport, active transport, Fick's law, and osmosis from Lecture 8.\",\"cite\":[3,4,5,6],\"cards\":[{\"front\":\"Simple diffusion\",\"back\":\"Movement of small nonpolar molecules (such as O2 and CO2) down their concentration gradient directly through the bilayer [3].\"},{\"front\":\"Facilitated diffusion\",\"back\":\"Movement of ions and polar molecules down their concentration gradient through channel or carrier proteins [3].\"},{\"front\":\"Fick's law\",\"back\":\"The rate of diffusion is proportional to (membrane area × concentration difference) / membrane thickness [4].\"},{\"front\":\"Active transport\",\"back\":\"Movement of solutes against their concentration gradient; requires energy [5].\"},{\"front\":\"Sodium–potassium pump\",\"back\":\"Uses 1 ATP to pump 3 Na+ out of the cell and 2 K+ into the cell [5].\"},{\"front\":\"Osmosis\",\"back\":\"Diffusion of water across a selectively permeable membrane toward the side with the higher solute concentration [6].\"},{\"front\":\"Hypotonic solution (effect on animal cell)\",\"back\":\"Water enters the cell and the animal cell swells [6].\"},{\"front\":\"Hypertonic solution (effect on animal cell)\",\"back\":\"Water leaves the cell and the animal cell shrinks [6].\"}]}\n```\n\nLet me know if you'd also like flashcards for membrane structure (like phospholipids, cholesterol, and membrane proteins) [1, 2]!",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 6472,
+  "usage": {
+    "input_tokens": 2652,
+    "output_tokens": 837,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:10.011Z"
+}

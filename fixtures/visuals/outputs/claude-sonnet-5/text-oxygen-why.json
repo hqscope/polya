@@ -1,0 +1,17 @@
+{
+  "id": "text-oxygen-why",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Good question — this phrase is flagged as a key exam idea in your lecture [2], so let's unpack it.\n\n**\"Terminal\" just means \"last in line.\"** In the electron transport chain (ETC), electrons get passed from one protein complex to the next, like a bucket brigade. Each handoff releases a bit of energy, which is used to pump protons and eventually make ATP. Oxygen sits at the very end of that chain — it's the last thing that accepts the electrons [2].\n\nWhen oxygen grabs those electrons (along with protons), it gets reduced to form water. That's the final step that keeps the whole chain moving.\n\n**Why it matters if oxygen isn't there:** if there's no terminal acceptor waiting at the end, electrons have nowhere to go. The chain backs up, electron flow stops, and ATP production stalls [3]. This is the mechanistic reason oxygen is so essential — it's not directly involved in making ATP itself, but without it clearing electrons off the end of the chain, the whole system grinds to a halt.\n\nYour lecture also mentions this connects later to exercise physiology — why your muscles need a steady oxygen supply during exertion [4]. Does the \"bucket brigade\" picture make sense, or do you want to connect this to where ATP synthase actually fits in?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 5448,
+  "usage": {
+    "input_tokens": 431,
+    "output_tokens": 421,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:59.501Z"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "text-mean-binom",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "The mean of a binomial random variable is \\( np \\), where \\( n \\) is the number of independent trials and \\( p \\) is the probability of success on each trial [1].\n\nFor example, in the carrier-parents example from Lecture 11—where there are \\( n = 4 \\) offspring and each has a \\( p = 0.25 \\) chance of having the autosomal recessive phenotype [2]—the expected (mean) number of affected offspring is \\( 4 \\times 0.25 = 1 \\).",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 3729,
+  "usage": {
+    "input_tokens": 2810,
+    "output_tokens": 288,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:22.107Z"
+}

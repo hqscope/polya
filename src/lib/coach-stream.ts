@@ -1,6 +1,7 @@
-import { openFunctionStream, readEvents, type FunctionStreamCopy, type TutorSource } from "@/lib/sse";
+import { isVisualSpec, openFunctionStream, readEvents, type FunctionStreamCopy, type TutorSource } from "@/lib/sse";
 import { AI_BUSY_CODE } from "@/lib/ai-busy";
 import { parseCoachBlock, type CoachBlock } from "@/lib/coach";
+import type { VisualSpec } from "../../supabase/functions/_shared/visuals.ts";
 
 export const AI_BUSY_POLYA_COACH =
   "Polya can't coach right now. Things are busier than usual, so try again in a little while. Your plan, progress and questions are all saved.";
@@ -32,6 +33,10 @@ export interface CoachStreamHandlers {
   onStatus: (state: CoachStatus) => void;
   onDelta: (text: string) => void;
   onBlock: (block: CoachBlock) => void;
+  /** A visual has started; its checked spec (or an error) follows. */
+  onVisualPending?: (index: number) => void;
+  onVisual?: (index: number, spec: VisualSpec) => void;
+  onVisualError?: (index: number) => void;
   onDone: (payload: { message_id: string | null }) => void;
   onError: (message: string, code?: string) => void;
 }
@@ -65,6 +70,15 @@ export async function streamCoach(request: CoachRequest, handlers: CoachStreamHa
         if (block) handlers.onBlock(block);
         break;
       }
+      case "visual_pending":
+        if (typeof payload.index === "number") handlers.onVisualPending?.(payload.index);
+        break;
+      case "visual":
+        if (typeof payload.index === "number" && isVisualSpec(payload.spec)) handlers.onVisual?.(payload.index, payload.spec);
+        break;
+      case "visual_error":
+        if (typeof payload.index === "number") handlers.onVisualError?.(payload.index);
+        break;
       case "done":
         handlers.onDone({ message_id: typeof payload.message_id === "string" ? payload.message_id : null });
         break;

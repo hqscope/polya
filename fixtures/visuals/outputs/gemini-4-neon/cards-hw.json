@@ -1,0 +1,18 @@
+{
+  "id": "cards-hw",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "For a population to stay in Hardy–Weinberg equilibrium, Lecture 15 lists five assumptions [3]:\n\n1. **No mutation**\n2. **Random mating**\n3. **No natural selection**\n4. **A very large population (no genetic drift)**\n5. **No gene flow**\n\nUse the flashcards below to review each assumption and what it means.\n\n```polya-visual\n{\"kind\":\"flashcards\",\"title\":\"Hardy–Weinberg Equilibrium Assumptions\",\"summary\":\"Five flashcards covering the five assumptions required for a population to remain in Hardy–Weinberg equilibrium.\",\"cite\":[3],\"cards\":[{\"front\":\"No mutation\",\"back\":\"No new alleles are created and existing alleles do not change into other alleles.\"},{\"front\":\"Random mating\",\"back\":\"Individuals mate by chance rather than choosing partners based on genotype or phenotype.\"},{\"front\":\"No natural selection\",\"back\":\"All genotypes have equal survival and reproductive success.\"},{\"front\":\"Very large population (no genetic drift)\",\"back\":\"The population is large enough that random chance does not shift allele frequencies from generation to generation.\"},{\"front\":\"No gene flow\",\"back\":\"No alleles enter or leave the population through migration.\"}]}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 6399,
+  "usage": {
+    "input_tokens": 2628,
+    "output_tokens": 657,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:17.070Z"
+}

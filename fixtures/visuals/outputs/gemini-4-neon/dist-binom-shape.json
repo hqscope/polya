@@ -1,0 +1,18 @@
+{
+  "id": "dist-binom-shape",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "A binomial distribution models the number of successes in \\(n\\) independent trials, each with success probability \\(p\\), with mean \\(np\\) and variance \\(np(1-p)\\) [1]. Changing \\(n\\) and \\(p\\) shifts its center, spread, and symmetry:\n\n### How \\(p\\) changes the shape\n* **Center:** Because the mean is \\(np\\) [1], increasing \\(p\\) shifts the peak to the right and decreasing \\(p\\) shifts it to the left.\n* **Skewness:** At \\(p = 0.5\\), the distribution is perfectly symmetric. When \\(p < 0.5\\) (such as \\(p = 0.25\\) for an autosomal recessive phenotype [2]), it is **right-skewed** (the tail stretches to the right). When \\(p > 0.5\\), it is **left-skewed**.\n* **Spread:** The variance \\(np(1-p)\\) [1] is largest at \\(p = 0.5\\) and shrinks toward \\(0\\) as \\(p\\) approaches \\(0\\) or \\(1\\), making the distribution tall and narrow near the extremes.\n\n### How \\(n\\) changes the shape\n* **Center and spread:** Increasing \\(n\\) increases both the mean \\(np\\) and the variance \\(np(1-p)\\) [1], so the distribution shifts to the right and spreads out.\n* **Bell shape:** As \\(n\\) gets larger, the distribution becomes smoother and more symmetric—looking increasingly like a normal bell curve even when \\(p\\) is away from \\(0.5\\), which reflects the central limit theorem [7].\n\nYou can test these effects directly in the explorer below—try setting \\(p = 0.25\\) and dragging \\(n\\) up from \\(4\\) to \\(40\\) to watch the right skew gradually smooth into a bell shape.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Binomial distribution shape\",\"summary\":\"Interactive binomial distribution with sliders for the number of trials n and success probability p, starting at n = 10 and p = 0.25 so you can see right skew and how it becomes more symmetric as n increases or p approaches 0.5.\",\"cite\":[1,2,7],\"family\":\"binomial\",\"params\":[{\"name\":\"n\",\"min\":1,\"max\":40,\"step\":1,\"value\":10},{\"name\":\"p\",\"min\":0,\"max\":1,\"step\":0.05,\"value\":0.25}],\"view\":\"density\"}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11987,
+  "usage": {
+    "input_tokens": 2815,
+    "output_tokens": 1367,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:06.651Z"
+}

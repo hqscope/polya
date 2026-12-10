@@ -1,0 +1,18 @@
+{
+  "id": "plot-mm",
+  "model": "gemini-4-neon",
+  "effort": "medium",
+  "maxTokens": 2048,
+  "raw": "The relationship between initial reaction rate \\(v\\) and substrate concentration \\([S]\\) is given by the Michaelis–Menten equation [2]:\n\n\\[\nv = \\frac{V_{\\max}[S]}{K_m + [S]}\n\\]\n\nAs you add more substrate, the curve passes through three characteristic regions:\n\n- **Low \\([S]\\) (\\([S] \\ll K_m\\)):** Plenty of free enzyme is available, so the rate rises almost linearly as you add substrate [4].\n- **At \\([S] = K_m\\):** The reaction reaches exactly half of its maximum rate, \\(v = \\frac{1}{2}V_{\\max}\\) [2].\n- **High \\([S]\\) (\\([S] \\gg K_m\\)):** Almost every enzyme molecule is already bound to substrate (saturated), so the curve levels off near \\(V_{\\max}\\) and adding more substrate barely increases the rate [2, 4].\n\n### How \\(V_{\\max}\\) and \\(K_m\\) shape the curve\n\n- **\\(V_{\\max}\\)** sets the ceiling of the curve—the maximum rate approached at saturation [2]. Raising \\(V_{\\max}\\) scales the whole curve upward; lowering it (as a noncompetitive inhibitor does [",
+  "stopReason": "max_tokens",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 16286,
+  "usage": {
+    "input_tokens": 2773,
+    "output_tokens": 2048,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:35.924Z"
+}

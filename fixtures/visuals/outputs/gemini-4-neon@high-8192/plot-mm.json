@@ -1,0 +1,18 @@
+{
+  "id": "plot-mm",
+  "model": "gemini-4-neon",
+  "effort": "high",
+  "maxTokens": 8192,
+  "raw": "As you add more substrate \\([S]\\), the initial reaction rate \\(v\\) follows the Michaelis–Menten equation [2]:\n\n\\[\nv = \\frac{V_{\\max}[S]}{K_m + [S]}\n\\]\n\nThis produces a hyperbolic curve with two distinct regions [4]:\n\n- **Low \\([S]\\) (much smaller than \\(K_m\\)):** The rate climbs almost linearly with \\([S]\\), because plenty of unbound enzyme is available to take on extra substrate [4].\n- **High \\([S]\\) (much larger than \\(K_m\\)):** The curve flattens out and approaches \\(V_{\\max}\\) [2, 4]. Almost every enzyme molecule is saturated with substrate, so adding more barely speeds up the reaction [2, 4].\n\n### How \\(V_{\\max}\\) and \\(K_m\\) shape the curve\n\n- **\\(V_{\\max}\\)** sets the ceiling of the curve—the maximum rate reached when all enzyme is saturated [2]. Raising or lowering \\(V_{\\max}\\) scales the height of the curve up or down. For example, a noncompetitive inhibitor lowers \\(V_{\\max}\\) without changing \\(K_m\\), dropping that ceiling [7].\n- **\\(K_m\\)** controls how steeply the curve rises toward \\(V_{\\max}\\). It is the exact substrate concentration where \\(v = \\frac{1}{2} V_{\\max}\\) [2]. A **low \\(K_m\\)** reflects high apparent affinity, so the curve shoots up quickly and hits half-maximal speed at low \\([S]\\); a **high \\(K_m\\)** reflects lower apparent affinity, stretching the rise out to higher \\([S]\\) [3]. A competitive inhibitor has this effect—raising the apparent \\(K_m\\) while leaving \\(V_{\\max}\\) unchanged [6].\n\nIn the lecture's worked example (\\(V_{\\max} = 10\\text{ }\\mu\\text{mol/min}\\) and \\(K_m = 2\\text{ mM}\\)), the rate reaches half its maximum (\\(5\\text{ }\\mu\\text{mol/min}\\)) at \\([S] = 2\\text{ mM}\\), and increasing substrate ninefold to \\([S] = 18\\text{ mM}\\) only brings it up to \\(9\\text{ }\\mu\\text{mol/min}\\) [5].\n\nTry moving the sliders or clicking the presets in the plot below—it starts at that lecture example and shows \\(V_{\\max}\\) as a reference line so you can watch how changing \\(K_m\\) and \\(V_{\\max}\\) reshapes the curve.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten kinetics: v vs. [S]\",\"summary\":\"Interactive plot of reaction rate v = Vmax[S] / (Km + [S]) against substrate concentration [S] from 0 to 20 mM, initialized to the lecture example (Vmax = 10 µmol/min, Km = 2 mM) with sliders and presets to vary Km and Vmax.\",\"cite\":[2,3,4,5,6,7],\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":20},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":20},\"curves\":[{\"expr\":\"Vmax*x/(Km+x)\",\"label\":\"v\"},{\"expr\":\"Vmax\",\"label\":\"Vmax\"}],\"sliders\":[{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":0.5,\"max\":12,\"step\":0.5,\"value\":2},{\"name\":\"Vmax\",\"label\":\"Vmax (µmol/min)\",\"min\":2,\"max\":20,\"step\":1,\"value\":10}],\"presets\":[{\"label\":\"Lecture example\",\"values\":{\"Km\":2,\"Vmax\":10}},{\"label\":\"High Km (low affinity / competitive)\",\"values\":{\"Km\":8,\"Vmax\":10}},{\"label\":\"Low Vmax (noncompetitive)\",\"values\":{\"Km\":2,\"Vmax\":5}}],\"marks\":[{\"x\":2,\"label\":\"[S] = 2 mM\"},{\"x\":18,\"label\":\"[S] = 18 mM\"}]}\n```\n\nIf you click the **High Km** preset in the plot, what happens to the rate at \\([S] = 2\\text{ mM}\\) compared to what happens out at very high \\([S]\\)?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 25885,
+  "usage": {
+    "input_tokens": 2773,
+    "output_tokens": 3670,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:45.525Z"
+}

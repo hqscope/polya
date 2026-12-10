@@ -15,12 +15,13 @@ import {
 import { blockSummary, eventContent, parseCoachBlock, parseEventMeta, parseSegments, type CoachBlock } from "../supabase/functions/_shared/coach-blocks.ts";
 import { COACH_TOOLS } from "../supabase/functions/_shared/coach-tools.ts";
 
-test("exactly two cached system blocks, byte-stable for a course and mode", () => {
+test("two system blocks, byte-stable for a course and mode, cached by one breakpoint on the last", () => {
   const a = buildCoachSystemBlocks("STAT 134", "guided", null);
   const b = buildCoachSystemBlocks("STAT 134", "guided", null);
   assert.equal(a.length, 2);
   assert.deepEqual(a, b);
-  assert.ok(a.every((block) => block.cache_control.type === "ephemeral"));
+  assert.equal(a[0]!.cache_control, undefined);
+  assert.deepEqual(a[1]!.cache_control, { type: "ephemeral" });
   assert.match(a[0]!.text, /exam coach for the course "STAT 134"/);
   assert.equal(COACH_CHARTER.includes("{{COURSE}}"), true);
   assert.equal(a[0]!.text.includes("{{"), false);

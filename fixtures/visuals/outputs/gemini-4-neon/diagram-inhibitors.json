@@ -1,0 +1,18 @@
+{
+  "id": "diagram-inhibitors",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Where an inhibitor binds determines how it affects enzyme activity:\n\n- **Competitive inhibitor:** Binds directly to the **active site**, where the substrate normally binds [1, 6]. Because it competes with the substrate for that same spot, it raises the apparent \\(K_m\\) (lower apparent affinity), while \\(V_{\\max}\\) stays unchanged since enough substrate can still outcompete it [6].\n- **Noncompetitive inhibitor:** Binds **elsewhere on the enzyme**—away from the active site [7]. Because extra substrate cannot displace it, it lowers \\(V_{\\max}\\) while leaving \\(K_m\\) unchanged [7].\n\nThe diagram below compares the two binding sites side by side.\n\n```polya-visual\n{\n  \"kind\": \"labeled_diagram\",\n  \"title\": \"Competitive vs. Noncompetitive Inhibitor Binding\",\n  \"summary\": \"Side-by-side sketch of an enzyme. On the left, a competitive inhibitor sits inside the active site, blocking the substrate. On the right, a noncompetitive inhibitor binds to a separate site on the side of the enzyme while the substrate still fits in the active site.\",\n  \"cite\": [1, 6, 7],\n  \"width\": 540,\n  \"height\": 230,\n  \"shapes\": [\n    {\"type\": \"path\", \"d\": \"M 60 95 L 110 95 L 110 125 L 150 125 L 150 95 L 200 95 L 200 190 L 60 190 Z\", \"color\": \"blue\", \"fill\": false},\n    {\"type\": \"rect\", \"x\": 115, \"y\": 95, \"w\": 30, \"h\": 25, \"color\": \"red\", \"fill\": true},\n    {\"type\": \"line\", \"x1\": 130, \"y1\": 66, \"x2\": 130, \"y2\": 91, \"color\": \"red\", \"arrow\": true},\n    {\"type\": \"path\", \"d\": \"M 300 95 L 350 95 L 350 125 L 390 125 L 390 95 L 440 95 L 440 190 L 300 190 Z\", \"color\": \"blue\", \"fill\": false},\n    {\"type\": \"rect\", \"x\": 355, \"y\": 95, \"w\": 30, \"h\": 25, \"color\": \"green\", \"fill\": true},\n    {\"type\": \"line\", \"x1\": 370, \"y1\": 66, \"x2\": 370, \"y2\": 91, \"color\": \"green\", \"arrow\": true},\n    {\"type\": \"circle\", \"cx\": 453, \"cy\": 150, \"r\": 13, \"color\": \"amber\", \"fill\": true},\n    {\"type\": \"line\", \"x1\": 476, \"y1\": 127, \"x2\": 463, \"y2\": 139, \"color\": \"amber\", \"arrow\": true}\n  ],\n  \"labels\": [\n    {\"x\": 130, \"y\": 22, \"text\": \"Competitive inhibition\"},\n    {\"x\": 130, \"y\": 55, \"text\": \"Inhibitor (blocks S)\"},\n    {\"x\": 130, \"y\": 142, \"text\": \"Active site\"},\n    {\"x\": 130, \"y\": 172, \"text\": \"Enzyme\"},\n    {\"x\": 130, \"y\": 212, \"text\": \"↑ apparent Km, Vmax unchanged\"},\n    {\"x\": 370, \"y\": 22, \"text\": \"Noncompetitive inhibition\"},\n    {\"x\": 370, \"y\": 55, \"text\": \"Substrate (S)\"},\n    {\"x\": 370, \"y\": 142, \"text\": \"Active site\"},\n    {\"x\": 370, \"y\": 172, \"text\": \"Enzyme\"},\n    {\"x\": 485, \"y\": 105, \"text\": \"Inhibitor\"},\n    {\"x\": 485, \"y\": 120, \"text\": \"(other site)\"},\n    {\"x\": 370, \"y\": 212, \"text\": \"↓ Vmax, Km unchanged\"}\n  ]\n}\n```\n\nWould you like to see how these two types of inhibition change a Michaelis–Menten curve or a Lineweaver–Burk plot next?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 26357,
+  "usage": {
+    "input_tokens": 2839,
+    "output_tokens": 3329,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:59.839Z"
+}

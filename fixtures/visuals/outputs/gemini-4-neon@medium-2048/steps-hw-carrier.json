@@ -1,0 +1,18 @@
+{
+  "id": "steps-hw-carrier",
+  "model": "gemini-4-neon",
+  "effort": "medium",
+  "maxTokens": 2048,
+  "raw": "Assuming the population is at Hardy–Weinberg equilibrium, the genotype frequencies are \\(p^2\\) for \\(AA\\), \\(2pq\\) for \\(Aa\\) (carriers), and \\(q^2\\) for \\(aa\\), where \\(p\\) and \\(q\\) are the frequencies of alleles \\(A\\) and \\(a\\) and \\(p + q = 1\\) [1, 2].\n\nHere is the step-by-step calculation [4]:\n\n1. **Match the recessive phenotype to \\(q^2\\).**\n   Only \\(aa\\) individuals show the recessive phenotype, so their frequency is \\(q^2\\) [2]. Converting 16% to a decimal gives:\n   \\[q^2 = 0.16\\] [4]\n\n2. **Solve for the recessive allele frequency \\(q\\).**\n   Take the square root of both sides:\n   \\[q = \\sqrt{0.16} = 0.4\\] [4]\n\n3. **Solve for the dominant allele frequency \\(p\\).**\n   Because \\(p + q = 1\\) [1]:\n   \\[p = 1 - q = 1 - 0.4 = 0.6\\] [4]\n\n4. **Calculate the carrier frequency \\(2pq\\).**\n   Carriers are heterozygotes (\\(Aa\\)), which have frequency \\(2pq\\) [2]:\n   \\[2pq = 2 \\times 0.6 \\times 0.4 = 0.48\\] [4]\n\nSo **48%** of the population are carriers [4]. You can also step through each part of the calculation in the walkthrough below.\n\n```polya-visual\n{\"kind\":\"step_reveal\",\"title\":\"Finding the carrier frequency (16% recessive phenotype)\",\"summary\":\"A four-step walkthrough from the recessive phenotype frequency q² = 0.16 to the carrier frequency 2pq = 0.48.\",\"cite\":[1,2,4],\"steps\":[{\"title\":\"1. Identify q²\",\"body\":\"Individuals with the recessive phenotype have genotype aa, whose frequency is q² [2]. So q² = 0.16 [4].\"},{\"title\":\"2. Solve for q\",\"body\":\"Take the square root to get the recessive allele frequency: q = √0.16 = 0.4 [4].\"},{\"title\":\"3. Solve for p\",\"body\":\"Use p + q = 1 [1] to find the dominant allele frequency: p = 1 − 0.4 = 0.6 [4].\"},{\"title\":\"4. Compute 2pq\",\"body\":\"Carriers are heterozygotes (Aa) with frequency 2pq [2]: 2 × 0.6 × 0.4 = 0.48 [4].\"}],\"final\":\"Carrier frequency = 2pq = 0.48 (48% of the population) [4].\"}\n```\n\nWant to try a similar problem with a different recessive phenotype percentage to test yourself?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 14100,
+  "usage": {
+    "input_tokens": 2559,
+    "output_tokens": 1664,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:33.751Z"
+}

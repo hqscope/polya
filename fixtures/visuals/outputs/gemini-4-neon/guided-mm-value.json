@@ -1,0 +1,18 @@
+{
+  "id": "guided-mm-value",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Let's work through this together so you can find \\(v\\) yourself and see how it looks on the curve.\n\nFrom Lecture 9, the Michaelis–Menten equation relates the initial reaction rate \\(v\\) to substrate concentration \\([S]\\):\n\n\\[\nv = \\frac{V_{\\max}[S]}{K_m + [S]}\n\\]\n\nThere is also a handy conceptual shortcut here: \\(K_m\\) is defined as the substrate concentration at which \\(v\\) is exactly half of \\(V_{\\max}\\) [2]. Take a look at how your \\([S]\\) (\\(2\\text{ mM}\\)) compares to your \\(K_m\\) (\\(2\\text{ mM}\\)).\n\nIn the plot below, you can see the general shape of a Michaelis–Menten curve—it rises quickly at low \\([S]\\) and levels off toward \\(V_{\\max}\\) at high \\([S]\\) [2, 4]. Try adjusting the sliders to see how changing \\(V_{\\max}\\) and \\(K_m\\) reshapes the curve.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten Kinetics\",\"summary\":\"A plot of initial reaction rate v versus substrate concentration [S], showing how the rate rises at low [S] and levels off near Vmax, with sliders for Vmax and Km.\",\"cite\":[2,4],\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":20},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":20},\"curves\":[{\"expr\":\"Vmax*x/(Km+x)\",\"label\":\"v\"}],\"sliders\":[{\"name\":\"Vmax\",\"label\":\"Vmax (µmol/min)\",\"min\":2,\"max\":20,\"step\":1,\"value\":12},{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":0.5,\"max\":10,\"step\":0.5,\"value\":4}]}\n```\n\nUsing either the equation or the definition of \\(K_m\\), what do you get for \\(v\\) when \\(V_{\\max} = 10\\text{ }\\mu\\text{mol/min}\\), \\(K_m = 2\\text{ mM}\\), and \\([S] = 2\\text{ mM}\\)?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 13415,
+  "usage": {
+    "input_tokens": 2892,
+    "output_tokens": 1692,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:09:34.405Z"
+}

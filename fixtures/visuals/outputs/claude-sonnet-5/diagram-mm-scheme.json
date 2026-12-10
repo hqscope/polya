@@ -1,0 +1,17 @@
+{
+  "id": "diagram-mm-scheme",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Here's the enzyme reaction scheme from your course materials [1]: substrate S binds enzyme E to form the ES complex (a reversible step, shown by the double arrow), which then turns over irreversibly to release product P and free the enzyme again.\n\n```polya-visual\n{\"kind\":\"labeled_diagram\",\"title\":\"Enzyme Reaction Scheme: E + S ⇌ ES → E + P\",\"summary\":\"Enzyme E binds substrate S to form complex ES (reversibly), which then breaks down into product P and free enzyme E.\",\"cite\":[1],\"width\":560,\"height\":220,\n\"shapes\":[\n  {\"type\":\"circle\",\"cx\":60,\"cy\":110,\"r\":28,\"color\":\"blue\",\"fill\":true},\n  {\"type\":\"rect\",\"x\":130,\"y\":92,\"w\":36,\"h\":36,\"color\":\"amber\",\"fill\":true},\n  {\"type\":\"line\",\"x1\":175,\"y1\":100,\"x2\":260,\"y2\":100,\"color\":\"ink\",\"arrow\":true},\n  {\"type\":\"line\",\"x1\":260,\"y1\":120,\"x2\":175,\"y2\":120,\"color\":\"ink\",\"arrow\":true},\n  {\"type\":\"circle\",\"cx\":320,\"cy\":110,\"r\":28,\"color\":\"blue\",\"fill\":true},\n  {\"type\":\"rect\",\"x\":300,\"y\":95,\"w\":30,\"h\":30,\"color\":\"amber\",\"fill\":true},\n  {\"type\":\"line\",\"x1\":380,\"y1\":110,\"x2\":460,\"y2\":110,\"color\":\"ink\",\"arrow\":true},\n  {\"type\":\"circle\",\"cx\":500,\"cy\":110,\"r\":28,\"color\":\"blue\",\"fill\":true},\n  {\"type\":\"rect\",\"x\":470,\"y\":150,\"w\":36,\"h\":26,\"color\":\"green\",\"fill\":true}\n],\n\"labels\":[\n  {\"x\":60,\"y\":110,\"text\":\"E\"},\n  {\"x\":148,\"y\":110,\"text\":\"S\"},\n  {\"x\":217,\"y\":85,\"text\":\"binds\"},\n  {\"x\":217,\"y\":135,\"text\":\"releases\"},\n  {\"x\":315,\"y\":110,\"text\":\"ES\"},\n  {\"x\":420,\"y\":90,\"text\":\"turns over\"},\n  {\"x\":500,\"y\":110,\"text\":\"E\"},\n  {\"x\":488,\"y\":163,\"text\":\"P\"}\n]}\n```\n\nA few things to notice [1][2]:\n\n- The **first step is reversible** (⇌): E and S can come together to form ES, or ES can fall back apart into E + S without any reaction happening.\n- The **second step is one-way** (→): once ES commits to turning over, it releases product P and regenerates free enzyme E, ready to bind another S.\n- This whole scheme is what the Michaelis–Menten equation, \\( v = V_{max}[S]/(K_m + [S]) \\), is modeling [2].\n\nWant to go deeper on what determines whether the reaction sits mostly as E+S or mostly as ES, or how this scheme connects to \\(K_m\\) and \\(V_{max}\\)?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11161,
+  "usage": {
+    "input_tokens": 970,
+    "output_tokens": 1095,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:26.087Z"
+}

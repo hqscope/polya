@@ -1,0 +1,18 @@
+{
+  "id": "plot-fick",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "According to Fick's law, the rate of diffusion is **inversely proportional** to membrane thickness [4]:\n\n\\[\n\\text{Rate} \\propto \\frac{A \\cdot \\Delta C}{d}\n\\]\n\nwhere \\(A\\) is the membrane area, \\(\\Delta C\\) is the concentration difference across the membrane, and \\(d\\) is the membrane thickness [4].\n\nBecause thickness is in the denominator:\n- **Thinner membranes** allow much faster diffusion.\n- **Thicker membranes** slow diffusion down—doubling the thickness cuts the diffusion rate in half (if \\(A\\) and \\(\\Delta C\\) stay constant).\n\nYou can explore this inverse relationship in the plot below. Try adjusting the sliders for membrane area (\\(A\\)) and concentration difference (\\(\\Delta C\\)) to see how they shift the curve up or down while keeping the same \\(1/d\\) shape.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Fick's Law: Diffusion Rate vs. Membrane Thickness\",\"summary\":\"A curve showing diffusion rate decreasing inversely with membrane thickness (Rate proportional to A * dC / d), with sliders to adjust membrane area and concentration difference.\",\"cite\":[4],\"x\":{\"label\":\"Membrane thickness (d)\",\"min\":0.5,\"max\":10},\"y\":{\"label\":\"Diffusion rate (proportional)\",\"min\":0,\"max\":null},\"curves\":[{\"expr\":\"A*dC/x\",\"label\":\"Rate\"}],\"sliders\":[{\"name\":\"A\",\"label\":\"Membrane area (A)\",\"min\":1,\"max\":10,\"step\":1,\"value\":4},{\"name\":\"dC\",\"label\":\"Concentration difference (ΔC)\",\"min\":1,\"max\":10,\"step\":1,\"value\":5}],\"presets\":[{\"label\":\"High area & gradient\",\"values\":{\"A\":8,\"dC\":8}},{\"label\":\"Low area & gradient\",\"values\":{\"A\":2,\"dC\":2}}],\"marks\":[{\"x\":2,\"label\":\"d = 2\"},{\"x\":4,\"label\":\"d = 4 (half the rate)\"}]}\n```\n\nDoes this make sense, or would you like to try a quick practice question using Fick's law?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 9032,
+  "usage": {
+    "input_tokens": 2664,
+    "output_tokens": 1060,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:07:54.662Z"
+}

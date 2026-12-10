@@ -1,0 +1,18 @@
+{
+  "id": "diagram-bilayer",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 2048,
+  "raw": "The plasma membrane is a **phospholipid bilayer** made of two layers of phospholipids arranged tail-to-tail [1]:\n\n- **Hydrophilic phosphate heads** face outward toward the water on both sides of the membrane (outside the cell and inside the cytoplasm) [1].\n- **Hydrophobic fatty-acid tails** (two per phospholipid) face inward, forming the water-fearing interior of the membrane [1].\n- **Integral proteins** span all the way across the bilayer, while **peripheral proteins** sit on its surface [2].\n- **Cholesterol** sits tucked among the fatty-acid tails to buffer membrane fluidity [2].\n- **Glycoproteins** carry carbohydrate chains on the outside face of the membrane [2].\n\nHere is a labeled diagram of the bilayer and these components:\n\n```polya-visual\n{\n  \"kind\": \"labeled_diagram\",\n  \"title\": \"Structure of the Phospholipid Bilayer\",\n  \"summary\": \"A cross-section of the plasma membrane showing two rows of hydrophilic phosphate heads facing water on either side with hydrophobic fatty-acid tails facing inward, along with an integral protein spanning the bilayer, a peripheral protein on the inner surface, cholesterol among the tails, and a glycoprotein with a carbohydrate chain on the outside face.\",\n  \"cite\": [1, 2],\n  \"width\": 540,\n  \"height\": 290,\n  \"shapes\": [\n    {\"type\": \"circle\", \"x\": 60, \"y\": 100, \"r\": 10, \"color\": \"blue\", \"fill\": true},\n    {\"type\": \"line\", \"x1\": 56, \"y1\": 110, \"x2\": 56, \"y2\": 144, \"color\": \"muted\"},\n    {\"type\": \"line\", \"x1\": 64, \"y1\": 110, \"x2\": 64, \"y2\": 144, \"color\": \"muted\"},",
+  "stopReason": "max_tokens",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 19465,
+  "usage": {
+    "input_tokens": 2576,
+    "output_tokens": 2048,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:48.059Z"
+}

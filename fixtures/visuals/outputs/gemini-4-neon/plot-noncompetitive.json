@@ -1,0 +1,18 @@
+{
+  "id": "plot-noncompetitive",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "A **noncompetitive inhibitor** binds to a site on the enzyme other than the active site, so adding more substrate cannot outcompete or undo it [7].\n\nOn the Michaelis–Menten rate curve \\(v = \\frac{V_{\\max}[S]}{K_m + [S]}\\) [2], this has two effects [7]:\n- **\\(V_{\\max}\\) decreases:** the entire curve is squashed downward and levels off at a lower maximum rate.\n- **\\(K_m\\) stays unchanged:** the enzyme still reaches half of its *new* \\(V_{\\max}\\) at the exact same substrate concentration \\([S] = K_m\\) [2, 7].\n\nIn the plot below, the uninhibited curve uses the worked example from lecture (\\(V_{\\max} = 10\\text{ }\\mu\\text{mol/min}\\), \\(K_m = 2\\text{ mM}\\)) [5]. Try dragging the **\\(V_{\\max}\\)** slider down (or clicking the presets) while leaving **\\(K_m\\)** fixed at \\(2\\text{ mM}\\) to see how the inhibited curve flattens out without shifting its half-maximum point.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Effect of a Noncompetitive Inhibitor\",\"summary\":\"Compares the uninhibited Michaelis-Menten rate curve (Vmax = 10 µmol/min, Km = 2 mM) against an inhibited curve where lowering Vmax squashes the curve downward while Km remains at 2 mM.\",\"cite\":[2,5,7],\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":20},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":12},\"curves\":[{\"expr\":\"10*x/(2+x)\",\"label\":\"No inhibitor\"},{\"expr\":\"Vmax*x/(Km+x)\",\"label\":\"With inhibitor\"}],\"sliders\":[{\"name\":\"Vmax\",\"label\":\"Vmax (µmol/min)\",\"min\":1,\"max\":10,\"step\":0.5,\"value\":5},{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":0.5,\"max\":10,\"step\":0.5,\"value\":2}],\"presets\":[{\"label\":\"No inhibitor\",\"values\":{\"Vmax\":10,\"Km\":2}},{\"label\":\"Moderate noncompetitive\",\"values\":{\"Vmax\":5,\"Km\":2}},{\"label\":\"Strong noncompetitive\",\"values\":{\"Vmax\":2,\"Km\":2}}],\"marks\":[{\"x\":2,\"label\":\"[S] = Km\"}]}\n```\n\nNotice that even at very high \\([S]\\), the inhibited curve never catches up to the uninhibited one—unlike a competitive inhibitor, where enough substrate can still reach the original \\(V_{\\max}\\) [6, 7]. Would you like to compare this with how it looks on a Lineweaver–Burk plot [8]?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 13297,
+  "usage": {
+    "input_tokens": 2843,
+    "output_tokens": 1524,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:07:40.845Z"
+}

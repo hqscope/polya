@@ -1,0 +1,17 @@
+{
+  "id": "dist-z",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "A z-score of 2 means a value sitting exactly 2 standard deviations above the mean: \\(z = (x-\\mu)/\\sigma = 2 \\Rightarrow x = \\mu + 2\\sigma\\) [5].\n\nHere's how to picture it on the bell curve:\n\n- The mean \\(\\mu\\) is the center, the peak of the curve.\n- One σ to either side marks where the curve starts curving away from its steepest point — about 68% of all values live between \\(z=-1\\) and \\(z=+1\\) [4].\n- Two σ out (where \\(z=2\\) sits) is further into the tail. Since about 95% of values fall within \\(\\pm 2\\sigma\\) of the mean [4], a value at exactly \\(z=2\\) is right at that edge — only about 2.5% of the distribution lies beyond it (half of the remaining 5%, since the curve is symmetric).\n\nSo \\(z=2\\) is \"unusual but not extreme\": past almost all of the data, but not deep in the tail the way \\(z=3\\) would be (where only ~0.15% lies beyond, from the 99.7% rule [4]).\n\nHere's an interactive version — slide \\(z\\) and watch how far out it lands and how much area is beyond it.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Where does z = 2 sit?\",\"summary\":\"A standard normal curve (mu=0, sigma=1) with the region at or beyond z=2 shaded, showing how much of the distribution lies past that point.\",\"cite\":[4,5],\"family\":\"normal\",\"params\":[{\"name\":\"mu\",\"min\":-2,\"max\":2,\"step\":0.5,\"value\":0},{\"name\":\"sigma\",\"min\":0.5,\"max\":2,\"step\":0.5,\"value\":1}],\"view\":\"density\",\"highlight\":{\"from\":2,\"to\":4}}\n```\n\nWant to try converting an actual value (like a measurement from an example) into a z-score to see where it falls?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8243,
+  "usage": {
+    "input_tokens": 835,
+    "output_tokens": 684,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:02.340Z"
+}

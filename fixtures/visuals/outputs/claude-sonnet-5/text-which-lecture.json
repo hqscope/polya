@@ -1,0 +1,17 @@
+{
+  "id": "text-which-lecture",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Population growth is covered in **Lecture 13 - Population Growth** [1][2][3][4][5]. It covers:\n\n- Exponential growth model (unlimited resources) [1]\n- Logistic growth model (with carrying capacity K) [2][3]\n- A worked bacterial culture example [4]\n- r-selected vs. K-selected species [5]\n\nWant me to walk through any of these pieces, or is there a specific question from this lecture you're working on?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 1739,
+  "usage": {
+    "input_tokens": 583,
+    "output_tokens": 149,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:55.622Z"
+}

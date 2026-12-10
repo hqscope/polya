@@ -1,0 +1,18 @@
+{
+  "id": "dist-normal-rule",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "For a normal distribution with mean \\(\\mu\\) and standard deviation \\(\\sigma\\), the **68–95–99.7 rule** describes how much of the data falls within 1, 2, or 3 standard deviations of the center [4]:\n\n* **~68%** of values lie within \\(\\mu \\pm 1\\sigma\\) [4]\n* **~95%** of values lie within \\(\\mu \\pm 2\\sigma\\) [4]\n* **~99.7%** of values lie within \\(\\mu \\pm 3\\sigma\\) [4]\n\nBecause a z-score \\(z = \\frac{x - \\mu}{\\sigma}\\) measures how many standard deviations a value is from the mean [5], these three bands always correspond to \\(z\\)-scores between \\(-1\\) and \\(1\\), \\(-2\\) and \\(2\\), and \\(-3\\) and \\(3\\)—no matter what \\(\\mu\\) and \\(\\sigma\\) are.\n\nIn the plot below, the standard normal curve (\\(\\mu = 0, \\sigma = 1\\)) is shown with the central **68%** region (\\(-1\\) to \\(1\\)) shaded. You can adjust \\(\\mu\\) to shift the center or \\(\\sigma\\) to widen and flatten the bell curve.\n\n```polya-visual\n{\n  \"kind\": \"distribution_explorer\",\n  \"title\": \"Normal Distribution and the 68-95-99.7 Rule\",\n  \"summary\": \"A normal density curve with adjustable mean (mu) and standard deviation (sigma), initially set to mu = 0 and sigma = 1 with the central 68% region from -1 to 1 highlighted.\",\n  \"cite\": [4],\n  \"family\": \"normal\",\n  \"params\": [\n    {\"name\": \"mu\", \"min\": -5, \"max\": 5, \"step\": 0.5, \"value\": 0},\n    {\"name\": \"sigma\", \"min\": 0.5, \"max\": 3, \"step\": 0.5, \"value\": 1}\n  ],\n  \"view\": \"density\",\n  \"highlight\": {\"from\": -1, \"to\": 1}\n}\n```\n\nWould you like to try a quick example applying this rule to a biological measurement?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 10861,
+  "usage": {
+    "input_tokens": 2821,
+    "output_tokens": 1407,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:06.718Z"
+}

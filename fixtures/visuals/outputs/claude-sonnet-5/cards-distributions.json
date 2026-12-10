@@ -1,0 +1,17 @@
+{
+  "id": "cards-distributions",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Here are flashcards covering the probability models from Lecture 11 — good for drilling definitions, formulas, and the key parameters (mean/variance) of each.\n\n```polya-visual\n{\"kind\":\"flashcards\",\"title\":\"Lecture 11: Probability Models in Biology\",\"summary\":\"Flip through the binomial, Poisson, normal, and exponential distributions, plus z-scores and the central limit theorem.\",\"cite\":[1,2,3,4,5,6,7],\"cards\":[\n{\"front\":\"Binomial distribution — when does it apply, and what's the formula for P(X = k)?\",\"back\":\"Counts successes in n independent trials, each with success probability p. P(X = k) = C(n, k) p^k (1 − p)^(n − k). Mean = np, Variance = np(1 − p) [1].\"},\n{\"front\":\"Binomial example: 4 offspring of two carrier parents (p = 1/4 affected). What's P(no offspring affected)?\",\"back\":\"X ~ Binomial(4, 0.25). P(X = 0) = 0.75^4 ≈ 0.316 [2].\"},\n{\"front\":\"Poisson distribution — when does it apply, and what's the formula?\",\"back\":\"Counts events in a fixed interval, occurring independently at average rate λ. P(X = k) = e^(−λ) λ^k / k!. Mean = Variance = λ. Used for mutation counts per genome, photon counts per pixel [3].\"},\n{\"front\":\"Normal distribution — what's the empirical (68-95-99.7) rule?\",\"back\":\"For a bell curve with mean μ and SD σ: about 68% of values fall within 1σ of μ, 95% within 2σ, and 99.7% within 3σ [4].\"},\n{\"front\":\"What is a z-score, and what does it tell you?\",\"back\":\"z = (x − μ) / σ. It tells you how many standard deviations x is from the mean [5].\"},\n{\"front\":\"Exponential distribution — what does it model, and what's P(T > t)?\",\"back\":\"Models the waiting time until the next event of a Poisson process with rate λ. Mean = 1/λ, and P(T > t) = e^(−λt). It is memoryless [6].\"},\n{\"front\":\"Central Limit Theorem — what does it say?\",\"back\":\"The mean of n independent draws from almost any distribution is approximately normal for large n, with standard error σ/√n [7].\"}\n]}\n```\n\nWant me to quiz you on these once you've flipped through, or focus on one distribution that's giving you trouble?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8166,
+  "usage": {
+    "input_tokens": 833,
+    "output_tokens": 829,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:53.502Z"
+}

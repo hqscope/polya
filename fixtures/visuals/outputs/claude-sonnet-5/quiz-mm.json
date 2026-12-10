@@ -1,0 +1,17 @@
+{
+  "id": "quiz-mm",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Here's a quick quiz covering the core Michaelis–Menten concepts [1][2][3][6][7][8].\n\n```polya-visual\n{\"kind\":\"quiz\",\"title\":\"Michaelis–Menten Kinetics Check\",\"summary\":\"Quick quiz on Vmax, Km, and enzyme inhibition from Lecture 9.\",\"cite\":[2,3,5,6,7,8],\"items\":[\n  {\"type\":\"mc\",\"prompt\":\"What does Km represent?\",\"options\":[\n    {\"text\":\"The substrate concentration at which v = Vmax/2\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"The maximum possible reaction rate\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"The concentration of enzyme needed for saturation\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"The rate constant for product release\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"Km is defined as the [S] at which v is exactly half of Vmax [2].\"},\n  {\"type\":\"mc\",\"prompt\":\"An enzyme has a very low Km. What does this tell you?\",\"options\":[\n    {\"text\":\"It has low apparent affinity for substrate\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"It has high apparent affinity for substrate\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"Its Vmax must also be low\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"It is being competitively inhibited\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"A low Km means half-maximal rate is reached at low [S], indicating high apparent affinity [3].\"},\n  {\"type\":\"numeric\",\"prompt\":\"Using v = Vmax[S]/(Km+[S]) with Vmax = 10 µmol/min and Km = 2 mM, what is v at [S] = 2 mM?\",\"answer_expr\":\"10*2/(2+2)\",\"explanation\":\"This matches the worked example: v = 10×2/(2+2) = 5 µmol/min [5].\"},\n  {\"type\":\"mc\",\"prompt\":\"How does a competitive inhibitor affect Vmax and Km?\",\"options\":[\n    {\"text\":\"Raises Km, Vmax unchanged\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"Lowers Vmax, Km unchanged\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"Both Km and Vmax decrease\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"Both Km and Vmax increase\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"Competitive inhibitors compete at the active site; enough substrate can still outcompete them, so Vmax is unchanged but apparent Km rises [6].\"},\n  {\"type\":\"mc\",\"prompt\":\"On a Lineweaver–Burk plot (1/v vs 1/[S]), what is the y-intercept?\",\"options\":[\n    {\"text\":\"1/Vmax\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"Km/Vmax\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"−1/Km\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"Vmax\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"The line has slope Km/Vmax, y-intercept 1/Vmax, and x-intercept −1/Km [8].\"}\n]}\n```\n\nGive it a shot — let me know if any of these trip you up and we can dig into the concept behind it.",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 9460,
+  "usage": {
+    "input_tokens": 958,
+    "output_tokens": 1114,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:34.711Z"
+}

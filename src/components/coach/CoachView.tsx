@@ -26,6 +26,9 @@ import { POLYA_CHAT_RETRY, POLYA_CHAT_STOP } from "@/lib/chat-failure";
 import {
   appendBlock,
   appendDelta,
+  appendVisualPending,
+  dropVisual,
+  settleVisual,
   applyCoachBlock,
   latestPlanKey,
   latestReplies,
@@ -278,7 +281,15 @@ export default function CoachView(props: Props) {
               update((m) => ({ ...m, segments: appendBlock(m.segments, block) }));
               setRail((current) => applyCoachBlock(current, block));
             },
-            onDone: () => {
+            onVisualPending: (index) => {
+              received = true;
+              setStatus(null);
+              update((m) => ({ ...m, segments: appendVisualPending(m.segments, index) }));
+            },
+            onVisual: (index, spec) => update((m) => ({ ...m, segments: settleVisual(m.segments, index, spec) })),
+            onVisualError: (index) => update((m) => ({ ...m, segments: dropVisual(m.segments, index) })),
+            onDone: ({ message_id }) => {
+              if (message_id) update((m) => ({ ...m, messageId: message_id }));
               if (!settled) finish();
             },
             onError: (message, code) => {
@@ -524,6 +535,7 @@ export default function CoachView(props: Props) {
     () => ({
       courseId,
       examId: exam.id,
+      conversationId,
       today,
       cards,
       topicTitle,
@@ -537,7 +549,7 @@ export default function CoachView(props: Props) {
       onTogglePlan,
       onMockBuilt,
     }),
-    [courseId, exam.id, today, cards, topicTitle, rail.mocks, planKey, onCite, onGraded, openSource, openDetails, onTogglePlan, onMockBuilt],
+    [courseId, exam.id, conversationId, today, cards, topicTitle, rail.mocks, planKey, onCite, onGraded, openSource, openDetails, onTogglePlan, onMockBuilt],
   );
 
   const details = (

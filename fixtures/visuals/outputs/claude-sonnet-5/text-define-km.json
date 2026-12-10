@@ -1,0 +1,17 @@
+{
+  "id": "text-define-km",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Km is the substrate concentration at which the enzyme's reaction rate is exactly half of Vmax, so a low Km means high apparent affinity for the substrate and a high Km means low apparent affinity [2][3].",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 1149,
+  "usage": {
+    "input_tokens": 949,
+    "output_tokens": 72,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:53.881Z"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "guided-z",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "About 95% of values fall within 2 standard deviations of the mean, under a normal distribution [4]. So if a value is exactly 2 SD above the mean, it sits right at the upper edge of that 95% window — roughly 2.5% of values lie above it (since the remaining 5% splits evenly between the two tails for a symmetric bell curve).\n\nThis connects to the z-score idea [5]: a value 2 SD above the mean has \\( z = 2 \\), and that 95% figure is the empirical rule for \\( z \\) between \\(-2\\) and \\(2\\).\n\nWant to try a related question, like what fraction lies *beyond* 2 SD on one side, or how this applies to a specific dataset?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 3982,
+  "usage": {
+    "input_tokens": 849,
+    "output_tokens": 288,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3108
+  },
+  "at": "2026-12-07T00:09:09.625Z"
+}

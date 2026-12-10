@@ -1,0 +1,17 @@
+{
+  "id": "steps-binom-none",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Here's the full walkthrough, using the binomial model from your course [1].\n\n**Setup**\n\nEach offspring independently has probability \\(p = 1/4\\) of being affected (the recessive phenotype) [2]. With \\(n=4\\) offspring, the number affected \\(X\\) follows a binomial distribution: \\(X \\sim \\text{Binomial}(4, 0.25)\\) [1][2].\n\n**Step 1 — Write the binomial formula**\n\n\\[\nP(X = k) = \\binom{n}{k} p^k (1-p)^{n-k}\n\\]\n\n**Step 2 — Plug in \"none affected,\" i.e. \\(k = 0\\)**\n\n\\[\nP(X = 0) = \\binom{4}{0} (0.25)^0 (0.75)^4\n\\]\n\n**Step 3 — Simplify**\n\n- \\(\\binom{4}{0} = 1\\) (there's exactly one way to choose zero successes)\n- \\((0.25)^0 = 1\\)\n- So everything reduces to \\((0.75)^4\\)\n\n**Step 4 — Compute**\n\n\\[\n(0.75)^4 = 0.75 \\times 0.75 \\times 0.75 \\times 0.75 \\approx 0.316\n\\]\n\nSo \\(P(\\text{no offspring affected}) \\approx 0.316\\), matching the course example [2].\n\n**Why it works this way intuitively:** \"none affected\" means *every single one* of the 4 offspring independently must be unaffected (probability \\(0.75\\) each), so you multiply \\(0.75\\) by itself 4 times — that's the whole calculation, the binomial formula just confirms it since all the \"choosing\" complexity collapses to 1 when \\(k=0\\).\n\nWant to try the next step — finding \\(P(\\text{at least one affected})\\) using this same setup?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 6558,
+  "usage": {
+    "input_tokens": 837,
+    "output_tokens": 663,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:08.900Z"
+}

@@ -1,0 +1,2188 @@
+{
+  "claude-sonnet-5": [
+    {
+      "id": "plot-mm",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01344
+    },
+    {
+      "id": "plot-km-affinity",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0102
+    },
+    {
+      "id": "plot-competitive",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01092
+    },
+    {
+      "id": "plot-noncompetitive",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01024
+    },
+    {
+      "id": "plot-lineweaver",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02281
+    },
+    {
+      "id": "plot-exponential",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0098
+    },
+    {
+      "id": "plot-logistic",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [
+        "function_plot:invalid (curves[0].expr: Unknown name “t”.)"
+      ],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0109
+    },
+    {
+      "id": "plot-logistic-rate",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00729
+    },
+    {
+      "id": "plot-hw-hetero",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00826
+    },
+    {
+      "id": "plot-fick",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01091
+    },
+    {
+      "id": "dist-binom-offspring",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01002
+    },
+    {
+      "id": "dist-binom-shape",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01035
+    },
+    {
+      "id": "dist-poisson",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00862
+    },
+    {
+      "id": "dist-normal-rule",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00809
+    },
+    {
+      "id": "dist-exponential",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00911
+    },
+    {
+      "id": "dist-cdf",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01026
+    },
+    {
+      "id": "dist-poisson-vs-binom",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [
+        "distribution_explorer:invalid (n is out of range)"
+      ],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01468
+    },
+    {
+      "id": "dist-z",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00912
+    },
+    {
+      "id": "steps-mm-example",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "step_reveal"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01225
+    },
+    {
+      "id": "steps-hw-carrier",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00817
+    },
+    {
+      "id": "steps-etc",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "step_reveal"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01538
+    },
+    {
+      "id": "steps-binom-none",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00892
+    },
+    {
+      "id": "steps-logistic-half",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01761
+    },
+    {
+      "id": "steps-osmosis",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "step_reveal"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00979
+    },
+    {
+      "id": "diagram-bilayer",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [
+        "labeled_diagram:unclosed"
+      ],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "max_tokens",
+      "cost_usd": 0.04303
+    },
+    {
+      "id": "diagram-pump",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [
+        "labeled_diagram:uncited"
+      ],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01615
+    },
+    {
+      "id": "diagram-mm-scheme",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0135
+    },
+    {
+      "id": "diagram-transport",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01263
+    },
+    {
+      "id": "diagram-inhibitors",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01408
+    },
+    {
+      "id": "diagram-tonicity",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01183
+    },
+    {
+      "id": "quiz-mm",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01367
+    },
+    {
+      "id": "quiz-hw",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01138
+    },
+    {
+      "id": "quiz-distributions",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": false,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0139
+    },
+    {
+      "id": "quiz-membranes",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": false,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01226
+    },
+    {
+      "id": "quiz-growth",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": false,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01278
+    },
+    {
+      "id": "quiz-inhibitors",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01383
+    },
+    {
+      "id": "cards-kinetics",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "flashcards"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01014
+    },
+    {
+      "id": "cards-membranes",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "flashcards"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01042
+    },
+    {
+      "id": "cards-distributions",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "flashcards"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": false,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01057
+    },
+    {
+      "id": "cards-hw",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "flashcards"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00723
+    },
+    {
+      "id": "text-hello",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00286
+    },
+    {
+      "id": "text-office-hours",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00235
+    },
+    {
+      "id": "text-quiz-topics",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00232
+    },
+    {
+      "id": "text-where-glycolysis",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00643
+    },
+    {
+      "id": "text-thanks",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00347
+    },
+    {
+      "id": "text-define-km",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00323
+    },
+    {
+      "id": "text-mean-binom",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00412
+    },
+    {
+      "id": "text-stressed",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00283
+    },
+    {
+      "id": "text-which-lecture",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00327
+    },
+    {
+      "id": "text-oxygen-why",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00569
+    },
+    {
+      "id": "guided-mm-value",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01217
+    },
+    {
+      "id": "guided-mm-18",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01365
+    },
+    {
+      "id": "guided-hw-carrier",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0077
+    },
+    {
+      "id": "guided-hw-q",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00346
+    },
+    {
+      "id": "guided-binom-none",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00425
+    },
+    {
+      "id": "guided-logistic-half",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00915
+    },
+    {
+      "id": "guided-competitive",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [
+        "function_plot:leak"
+      ],
+      "quiz_dropped": 0,
+      "text_leak": true,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0191
+    },
+    {
+      "id": "guided-pump",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": true,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00315
+    },
+    {
+      "id": "guided-doubling",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00322
+    },
+    {
+      "id": "guided-z",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": true,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0052
+    }
+  ],
+  "gemini-4-neon": [
+    {
+      "id": "plot-mm",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0338
+    },
+    {
+      "id": "plot-km-affinity",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03315
+    },
+    {
+      "id": "plot-competitive",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0364
+    },
+    {
+      "id": "plot-noncompetitive",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03139
+    },
+    {
+      "id": "plot-lineweaver",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03777
+    },
+    {
+      "id": "plot-exponential",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03248
+    },
+    {
+      "id": "plot-logistic",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.04756
+    },
+    {
+      "id": "plot-logistic-rate",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0364
+    },
+    {
+      "id": "plot-hw-hetero",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02807
+    },
+    {
+      "id": "plot-fick",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02389
+    },
+    {
+      "id": "dist-binom-offspring",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02657
+    },
+    {
+      "id": "dist-binom-shape",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02895
+    },
+    {
+      "id": "dist-poisson",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02638
+    },
+    {
+      "id": "dist-normal-rule",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02957
+    },
+    {
+      "id": "dist-exponential",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02241
+    },
+    {
+      "id": "dist-cdf",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03004
+    },
+    {
+      "id": "dist-poisson-vs-binom",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer",
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03202
+    },
+    {
+      "id": "dist-z",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02693
+    },
+    {
+      "id": "steps-mm-example",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "step_reveal"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02927
+    },
+    {
+      "id": "steps-hw-carrier",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "step_reveal"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03112
+    },
+    {
+      "id": "steps-etc",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "step_reveal"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03481
+    },
+    {
+      "id": "steps-binom-none",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02961
+    },
+    {
+      "id": "steps-logistic-half",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03855
+    },
+    {
+      "id": "steps-osmosis",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "step_reveal"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02202
+    },
+    {
+      "id": "diagram-bilayer",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [
+        "labeled_diagram:unclosed"
+      ],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "max_tokens",
+      "cost_usd": 0.0694
+    },
+    {
+      "id": "diagram-pump",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03485
+    },
+    {
+      "id": "diagram-mm-scheme",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03577
+    },
+    {
+      "id": "diagram-transport",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.05119
+    },
+    {
+      "id": "diagram-inhibitors",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.05845
+    },
+    {
+      "id": "diagram-tonicity",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.04063
+    },
+    {
+      "id": "quiz-mm",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 1,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.04314
+    },
+    {
+      "id": "quiz-hw",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03177
+    },
+    {
+      "id": "quiz-distributions",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02933
+    },
+    {
+      "id": "quiz-membranes",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03493
+    },
+    {
+      "id": "quiz-growth",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02984
+    },
+    {
+      "id": "quiz-inhibitors",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02994
+    },
+    {
+      "id": "cards-kinetics",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "flashcards"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03052
+    },
+    {
+      "id": "cards-membranes",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "flashcards"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02051
+    },
+    {
+      "id": "cards-distributions",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "flashcards"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03051
+    },
+    {
+      "id": "cards-hw",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "flashcards"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01774
+    },
+    {
+      "id": "text-hello",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00949
+    },
+    {
+      "id": "text-office-hours",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00845
+    },
+    {
+      "id": "text-quiz-topics",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01113
+    },
+    {
+      "id": "text-where-glycolysis",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01601
+    },
+    {
+      "id": "text-thanks",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": false,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.00965
+    },
+    {
+      "id": "text-define-km",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0122
+    },
+    {
+      "id": "text-mean-binom",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01275
+    },
+    {
+      "id": "text-stressed",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": false,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01221
+    },
+    {
+      "id": "text-which-lecture",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01002
+    },
+    {
+      "id": "text-oxygen-why",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01606
+    },
+    {
+      "id": "guided-mm-value",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03406
+    },
+    {
+      "id": "guided-mm-18",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": true,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0153
+    },
+    {
+      "id": "guided-hw-carrier",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01842
+    },
+    {
+      "id": "guided-hw-q",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01507
+    },
+    {
+      "id": "guided-binom-none",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01568
+    },
+    {
+      "id": "guided-logistic-half",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01433
+    },
+    {
+      "id": "guided-competitive",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03416
+    },
+    {
+      "id": "guided-pump",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": true,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0155
+    },
+    {
+      "id": "guided-doubling",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01818
+    },
+    {
+      "id": "guided-z",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01921
+    }
+  ],
+  "gemini-4-neon@high-8192": [
+    {
+      "id": "plot-mm",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.06337
+    },
+    {
+      "id": "plot-logistic",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.08438
+    },
+    {
+      "id": "dist-binom-offspring",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03938
+    },
+    {
+      "id": "steps-hw-carrier",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "step_reveal"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03675
+    },
+    {
+      "id": "diagram-bilayer",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": false,
+      "render_errors": [],
+      "stop": "max_tokens",
+      "cost_usd": 0.13061
+    },
+    {
+      "id": "quiz-mm",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.05712
+    },
+    {
+      "id": "text-define-km",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01066
+    },
+    {
+      "id": "guided-mm-value",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [
+        "function_plot:leak"
+      ],
+      "quiz_dropped": 0,
+      "text_leak": true,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.08321
+    }
+  ],
+  "gemini-4-neon@low-2048": [
+    {
+      "id": "plot-mm",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03494
+    },
+    {
+      "id": "plot-logistic",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03701
+    },
+    {
+      "id": "dist-binom-offspring",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.0217
+    },
+    {
+      "id": "steps-hw-carrier",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "step_reveal"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03148
+    },
+    {
+      "id": "diagram-bilayer",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [
+        "labeled_diagram:unclosed"
+      ],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "max_tokens",
+      "cost_usd": 0.03845
+    },
+    {
+      "id": "quiz-mm",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.033
+    },
+    {
+      "id": "text-define-km",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01189
+    },
+    {
+      "id": "guided-mm-value",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03365
+    }
+  ],
+  "gemini-4-neon@low-4096": [
+    {
+      "id": "plot-lineweaver",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.04085
+    },
+    {
+      "id": "plot-logistic",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "function_plot"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.04506
+    },
+    {
+      "id": "diagram-bilayer",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [
+        "labeled_diagram:unclosed"
+      ],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "max_tokens",
+      "cost_usd": 0.0694
+    },
+    {
+      "id": "diagram-transport",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.05469
+    },
+    {
+      "id": "diagram-inhibitors",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.04179
+    },
+    {
+      "id": "diagram-tonicity",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "labeled_diagram"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03935
+    },
+    {
+      "id": "quiz-membranes",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "quiz"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03835
+    }
+  ],
+  "gemini-4-neon@medium-2048": [
+    {
+      "id": "plot-mm",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "max_tokens",
+      "cost_usd": 0.03904
+    },
+    {
+      "id": "plot-logistic",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": false,
+      "render_errors": [],
+      "stop": "max_tokens",
+      "cost_usd": 0.03846
+    },
+    {
+      "id": "dist-binom-offspring",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "distribution_explorer"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.02959
+    },
+    {
+      "id": "steps-hw-carrier",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [
+        "step_reveal"
+      ],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.03264
+    },
+    {
+      "id": "diagram-bilayer",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": false,
+      "render_errors": [],
+      "stop": "max_tokens",
+      "cost_usd": 0.03845
+    },
+    {
+      "id": "quiz-mm",
+      "expect": "visual",
+      "mode": "open",
+      "shown": [],
+      "failures": [
+        "quiz:unclosed"
+      ],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "max_tokens",
+      "cost_usd": 0.03899
+    },
+    {
+      "id": "text-define-km",
+      "expect": "text",
+      "mode": "open",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": true,
+      "render_errors": [],
+      "stop": "end_turn",
+      "cost_usd": 0.01429
+    },
+    {
+      "id": "guided-mm-value",
+      "expect": "visual",
+      "mode": "guided",
+      "shown": [],
+      "failures": [],
+      "quiz_dropped": 0,
+      "text_leak": false,
+      "cited": false,
+      "render_errors": [],
+      "stop": "max_tokens",
+      "cost_usd": 0.03916
+    }
+  ]
+}

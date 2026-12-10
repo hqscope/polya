@@ -1,0 +1,18 @@
+{
+  "id": "plot-hw-hetero",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "Because \\(p + q = 1\\) [1], you can rewrite the heterozygote frequency \\(2pq\\) [2] purely in terms of \\(p\\):\n\n\\[2pq = 2p(1 - p)\\]\n\nAs \\(p\\) moves from \\(0\\) to \\(1\\), this forms a symmetric, downward-opening parabola:\n\n- **At \\(p = 0\\):** Only the \\(a\\) allele is present, so there are no heterozygotes (\\(2pq = 0\\)).\n- **From \\(p = 0\\) to \\(0.5\\):** As the \\(A\\) allele becomes more common, heterozygotes increase rapidly.\n- **At \\(p = 0.5\\):** The heterozygote frequency reaches its maximum of \\(0.5\\) (half the population is \\(Aa\\)), when \\(p = q = 0.5\\) [5].\n- **From \\(p = 0.5\\) to \\(1\\):** As \\(A\\) becomes dominant in frequency and \\(a\\) becomes rare, \\(2pq\\) falls symmetrically back to \\(0\\) at \\(p = 1\\).\n\nYou can see how \\(2pq\\) peaks at \\(p = 0.5\\)—and how it compares to the two homozygote frequencies \\(p^2\\) and \\(q^2\\)—in the plot below.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Hardy–Weinberg Genotype Frequencies\",\"summary\":\"Plot of heterozygote frequency 2pq = 2p(1 - p) along with homozygote frequencies p² and q² as p goes from 0 to 1, showing 2pq peaking at 0.5 when p = 0.5.\",\"cite\":[1,2,5],\"x\":{\"label\":\"Allele frequency p\",\"min\":0,\"max\":1},\"y\":{\"label\":\"Genotype frequency\",\"min\":0,\"max\":1},\"curves\":[{\"expr\":\"2*x*(1-x)\",\"label\":\"2pq (Aa)\"},{\"expr\":\"x^2\",\"label\":\"p² (AA)\"},{\"expr\":\"(1-x)^2\",\"label\":\"q² (aa)\"}],\"sliders\":[],\"presets\":[],\"marks\":[{\"x\":0.5,\"label\":\"Max 2pq = 0.5\"}]}\n```\n\nOne handy consequence for genetics problems: when a recessive allele is rare (small \\(q\\), so \\(p\\) is close to \\(1\\)), \\(2pq\\) is much larger than \\(q^2\\), meaning most copies of a rare recessive allele are carried by heterozygotes rather than expressed in \\(aa\\) individuals. Would you like to try an example with a rare allele?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11400,
+  "usage": {
+    "input_tokens": 2638,
+    "output_tokens": 1344,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:07:54.892Z"
+}

@@ -45,6 +45,51 @@
       "path": "pages/quiz-6-answer-key.html",
       "content_type": "text/html",
       "ext": "html"
+    },
+    {
+      "title": "Lecture 8 - Membranes and Transport",
+      "origin": "canvas_page",
+      "source_kind": "html",
+      "content_role": "material",
+      "path": "pages/lecture-8-membranes.html",
+      "content_type": "text/html",
+      "ext": "html"
+    },
+    {
+      "title": "Lecture 9 - Enzyme Kinetics",
+      "origin": "canvas_page",
+      "source_kind": "html",
+      "content_role": "material",
+      "path": "pages/lecture-9-enzyme-kinetics.html",
+      "content_type": "text/html",
+      "ext": "html"
+    },
+    {
+      "title": "Lecture 11 - Probability Models in Biology",
+      "origin": "canvas_page",
+      "source_kind": "html",
+      "content_role": "material",
+      "path": "pages/lecture-11-probability-models.html",
+      "content_type": "text/html",
+      "ext": "html"
+    },
+    {
+      "title": "Lecture 13 - Population Growth",
+      "origin": "canvas_page",
+      "source_kind": "html",
+      "content_role": "material",
+      "path": "pages/lecture-13-population-growth.html",
+      "content_type": "text/html",
+      "ext": "html"
+    },
+    {
+      "title": "Lecture 15 - Hardy–Weinberg Equilibrium",
+      "origin": "canvas_page",
+      "source_kind": "html",
+      "content_role": "material",
+      "path": "pages/lecture-15-hardy-weinberg.html",
+      "content_type": "text/html",
+      "ext": "html"
     }
   ]
 }

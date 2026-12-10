@@ -1,0 +1,17 @@
+{
+  "id": "plot-fick",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "According to Fick's law, diffusion rate is inversely proportional to membrane thickness — as thickness increases, rate decreases, and the relationship is a hyperbola (rate ∝ 1/thickness), not a straight line [4].\n\nThe full relationship is:\n\n\\[\n\\text{rate} \\propto \\frac{A \\cdot \\Delta C}{L}\n\\]\n\nwhere \\(A\\) is membrane area, \\(\\Delta C\\) is the concentration difference across the membrane, and \\(L\\) is thickness [4]. So thickness sits in the denominator: double the thickness, and (all else equal) the diffusion rate is cut in half.\n\nHere's a plot you can play with — try sliding thickness \\(L\\) up and down and watch what happens to the rate, and also try changing area or \\(\\Delta C\\) to see how those affect it differently (they're in the numerator, so they scale the rate linearly, not inversely).\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Fick's Law: Diffusion Rate vs. Membrane Thickness\",\"summary\":\"Shows diffusion rate as a function of membrane thickness L, holding area and concentration difference fixed; rate falls off as 1/L.\",\"cite\":[4],\n \"x\":{\"label\":\"Thickness L (nm)\",\"min\":1,\"max\":20},\"y\":{\"label\":\"Diffusion rate\",\"min\":0,\"max\":null},\n \"curves\":[{\"expr\":\"k*A*dC/x\",\"label\":\"rate\"}],\n \"sliders\":[{\"name\":\"k\",\"label\":\"proportionality constant k\",\"min\":0.5,\"max\":5,\"step\":0.5,\"value\":1},\n            {\"name\":\"A\",\"label\":\"membrane area A\",\"min\":1,\"max\":10,\"step\":1,\"value\":5},\n            {\"name\":\"dC\",\"label\":\"concentration difference ΔC\",\"min\":0.5,\"max\":10,\"step\":0.5,\"value\":5}],\n \"marks\":[{\"x\":5,\"label\":\"typical bilayer thickness\"}]}\n```\n\nA couple of things worth noticing in the plot: the curve drops steeply at first and then flattens out — most of the \"cost\" of a thicker membrane happens at small thicknesses. Does that inverse relationship make sense with why a thin bilayer (rather than a thick one) is useful for things like O2 and CO2 crossing by simple diffusion [3]?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8885,
+  "usage": {
+    "input_tokens": 738,
+    "output_tokens": 882,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:51.868Z"
+}

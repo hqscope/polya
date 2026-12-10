@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import { streamTutor, type MasteryVerdict, type TutorSource } from "@/lib/sse";
 import { track } from "@/lib/track";
-import MessageBubble, { type ChatMessage } from "@/components/chat/MessageBubble";
+import MessageBubble, { type ChatMessage, type ChatVisual } from "@/components/chat/MessageBubble";
 import {
   AddPhotoButton,
   pastedPhotos,
@@ -67,6 +67,7 @@ export default function ChatView({
 }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [streaming, setStreaming] = useState("");
+  const [streamingVisuals, setStreamingVisuals] = useState<ChatVisual[]>([]);
   // Sources for the answer currently streaming in (they arrive first).
   const [pendingSources, setPendingSources] = useState<TutorSource[]>([]);
   const [conversationId, setConversationId] = useState<string | undefined>(initialConversationId);
@@ -175,10 +176,12 @@ export default function ChatView({
       setMessages((prev) => [...prev, sent]);
       setInput("");
       setStreaming("");
+      setStreamingVisuals([]);
       setBusy(true);
       setPendingSources([]);
       setRailIndex(null);
       let assembled = "";
+      let visuals: ChatVisual[] = [];
       let received: TutorSource[] = [];
       let verdict: MasteryVerdict | null = null;
       let settled = false;
@@ -188,10 +191,17 @@ export default function ChatView({
       // the preset turns ("I'm stuck", "Check yourself") just get Try Again.
       const typed = !attempt && mastery?.phase !== "start";
 
+      // The finished (or stopped) answer, with the visuals that arrived whole.
+      const answer = (id?: string): ChatMessage => {
+        const shown = visuals.filter((v) => v.spec !== null);
+        return { role: "assistant", content: assembled, sources: received, id, visuals: shown.length > 0 ? shown : undefined };
+      };
+
       const finish = () => {
         settled = true;
         abortRef.current = null;
         setStreaming("");
+        setStreamingVisuals([]);
         setPendingSources([]);
         setBusy(false);
       };
@@ -242,6 +252,18 @@ export default function ChatView({
               assembled += delta;
               setStreaming(assembled);
             },
+            onVisualPending: ({ index, offset }) => {
+              visuals = [...visuals, { index, offset, spec: null }];
+              setStreamingVisuals(visuals);
+            },
+            onVisual: ({ index, offset, spec }) => {
+              visuals = [...visuals.filter((v) => v.index !== index), { index, offset, spec }];
+              setStreamingVisuals(visuals);
+            },
+            onVisualError: (index) => {
+              visuals = visuals.filter((v) => v.index !== index);
+              setStreamingVisuals(visuals);
+            },
             onMastery: (payload) => {
               verdict = payload.verdict;
             },
@@ -251,7 +273,7 @@ export default function ChatView({
                 if (verdict) {
                   setVerdicts((v) => ({ ...v, [prev.length]: verdict! }));
                 }
-                return [...prev, { role: "assistant", content: assembled, sources: received }];
+                return [...prev, answer(payload.message_id ?? undefined)];
               });
               if (mastery?.phase === "start" && payload.mastery_check_id) {
                 setMasteryCheckId(payload.mastery_check_id);
@@ -274,11 +296,8 @@ export default function ChatView({
         if (controller.signal.aborted) {
           // Stopped: keep what's arrived so far. Stopped before any text, the
           // turn is undone and a typed question goes back into the box.
-          if (assembled.trim()) {
-            setMessages((prev) => [
-              ...prev,
-              { role: "assistant", content: assembled, sources: received },
-            ]);
+          if (assembled.trim() || visuals.some((v) => v.spec !== null)) {
+            setMessages((prev) => [...prev, answer()]);
           } else {
             giveBack();
           }
@@ -304,6 +323,7 @@ export default function ChatView({
     }
     setMessages([]);
     setStreaming("");
+    setStreamingVisuals([]);
     setPendingSources([]);
     setConversationId(undefined);
     setActiveCitation(null);
@@ -427,6 +447,7 @@ export default function ChatView({
                   ) : null}
                   <MessageBubble
                     message={message}
+                    conversationId={conversationId ?? null}
                     messageIndex={i}
                     onCiteClick={openCitation}
                     activeCitation={activeCitation?.messageIndex === i ? activeCitation.n : null}
@@ -434,16 +455,16 @@ export default function ChatView({
                 </div>
               ))}
 
-              {busy && !streaming ? (
+              {busy && !streaming && streamingVisuals.length === 0 ? (
                 <div className="flex items-center gap-[9px] text-[12.5px] text-ink3">
                   <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent" />
                   Reading your course materials…
                 </div>
               ) : null}
 
-              {streaming ? (
+              {streaming || streamingVisuals.length > 0 ? (
                 <MessageBubble
-                  message={{ role: "assistant", content: streaming }}
+                  message={{ role: "assistant", content: streaming, visuals: streamingVisuals }}
                   messageIndex={messages.length}
                   onCiteClick={openCitation}
                   activeCitation={

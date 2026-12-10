@@ -1,0 +1,17 @@
+{
+  "id": "dist-poisson",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "A Poisson distribution with rate λ gives the probability of observing exactly *k* events (mutations) in a fixed interval: \\( P(X=k) = \\dfrac{e^{-\\lambda}\\lambda^k}{k!} \\) [3]. Its mean *and* variance both equal λ [3] — that's a distinctive feature: spread grows automatically with the average rate.\n\nShape-wise:\n- **Small λ** (e.g. λ = 1): distribution is strongly skewed right, with most mass at k = 0, 1, 2. You see a tall bar at 0 that tapers off fast.\n- **Moderate λ** (e.g. λ = 5): the peak shifts rightward to around k ≈ λ, still a bit skewed.\n- **Large λ** (e.g. λ = 20+): the shape becomes nearly symmetric and bell-like, approaching a normal distribution (this is the CLT at work in the background) [7].\n\nSo as λ increases, the whole distribution shifts right and spreads out (since variance = λ), while becoming less skewed.\n\nHere's an explorer so you can see this directly — try sliding λ from 1 up to 20 and watch both the peak location and the spread change.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Poisson distribution of mutation counts\",\"summary\":\"Shows how the shape of a Poisson distribution shifts right and becomes more symmetric as λ (mean mutation rate) increases.\",\"cite\":[3],\"family\":\"poisson\",\"params\":[{\"name\":\"lambda\",\"min\":1,\"max\":25,\"step\":1,\"value\":3}],\"view\":\"density\",\"highlight\":{\"from\":0,\"to\":0}}\n```\n\nWhat do you notice happens to the gap between the peak and zero as λ grows — and does that match the \"mean = variance = λ\" rule [3]?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 7322,
+  "usage": {
+    "input_tokens": 835,
+    "output_tokens": 634,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:53.523Z"
+}

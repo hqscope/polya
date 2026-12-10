@@ -1,0 +1,748 @@
+{
+  "course_name": "Bio 1A (demo)",
+  "items": [
+    {
+      "id": "plot-mm",
+      "message": "How does the reaction rate change as I add more substrate? I want to see the curve and how Km and Vmax shape it.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ]
+    },
+    {
+      "id": "plot-km-affinity",
+      "message": "Can you show me what a low Km versus a high Km looks like on a rate curve?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ]
+    },
+    {
+      "id": "plot-competitive",
+      "message": "Show me how a competitive inhibitor changes the Michaelis–Menten curve compared with no inhibitor.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ]
+    },
+    {
+      "id": "plot-noncompetitive",
+      "message": "What does a noncompetitive inhibitor do to the rate curve? Can I play with it?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ]
+    },
+    {
+      "id": "plot-lineweaver",
+      "message": "Help me see why the Lineweaver–Burk plot is a straight line and what its intercepts mean.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ]
+    },
+    {
+      "id": "plot-exponential",
+      "message": "Show me exponential population growth and how changing r changes the curve.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-13-population-growth.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ]
+    },
+    {
+      "id": "plot-logistic",
+      "message": "I don't get logistic growth. Can you show me the S curve and how K changes it?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-13-population-growth.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ]
+    },
+    {
+      "id": "plot-logistic-rate",
+      "message": "Where is logistic growth fastest? Show me dN/dt against N.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-13-population-growth.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ]
+    },
+    {
+      "id": "plot-hw-hetero",
+      "message": "How does the heterozygote frequency 2pq change as p goes from 0 to 1?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-15-hardy-weinberg.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ]
+    },
+    {
+      "id": "plot-fick",
+      "message": "How does diffusion rate depend on membrane thickness according to Fick's law? A graph would help.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-8-membranes.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ]
+    },
+    {
+      "id": "dist-binom-offspring",
+      "message": "For two carrier parents with 4 kids, what's the distribution of how many are affected? Let me explore it.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "distribution_explorer"
+      ]
+    },
+    {
+      "id": "dist-binom-shape",
+      "message": "How does the binomial distribution's shape change with n and p?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "distribution_explorer"
+      ]
+    },
+    {
+      "id": "dist-poisson",
+      "message": "What does a Poisson distribution look like for mutation counts with different λ?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "distribution_explorer"
+      ]
+    },
+    {
+      "id": "dist-normal-rule",
+      "message": "Show me the 68-95-99.7 rule on a normal curve.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "distribution_explorer"
+      ]
+    },
+    {
+      "id": "dist-exponential",
+      "message": "What does the exponential waiting-time distribution look like, and how does λ change it?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "distribution_explorer"
+      ]
+    },
+    {
+      "id": "dist-cdf",
+      "message": "What's the difference between a density and a cumulative distribution? Show me with a normal.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "distribution_explorer"
+      ]
+    },
+    {
+      "id": "dist-poisson-vs-binom",
+      "message": "When does a binomial look like a Poisson? Can I compare them?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "distribution_explorer",
+        "function_plot"
+      ]
+    },
+    {
+      "id": "dist-z",
+      "message": "Help me picture what a z-score of 2 means on a normal distribution.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "distribution_explorer"
+      ]
+    },
+    {
+      "id": "steps-mm-example",
+      "message": "Walk me through computing v at [S] = 2 mM for the enzyme in the worked example, one step at a time.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "step_reveal"
+      ]
+    },
+    {
+      "id": "steps-hw-carrier",
+      "message": "Take me step by step through finding the carrier frequency when 16% show the recessive phenotype.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-15-hardy-weinberg.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "step_reveal"
+      ]
+    },
+    {
+      "id": "steps-etc",
+      "message": "Walk me through what happens in the electron transport chain when oxygen is missing, step by step.",
+      "mode": "open",
+      "sources": [
+        "transcripts/lecture-7.vtt"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "step_reveal"
+      ]
+    },
+    {
+      "id": "steps-binom-none",
+      "message": "Step by step, how do I get the probability that none of 4 offspring are affected?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "step_reveal"
+      ]
+    },
+    {
+      "id": "steps-logistic-half",
+      "message": "Walk me through why logistic growth is fastest at K/2.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-13-population-growth.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "step_reveal"
+      ]
+    },
+    {
+      "id": "steps-osmosis",
+      "message": "Step through what happens to an animal cell placed in a hypotonic solution.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-8-membranes.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "step_reveal"
+      ]
+    },
+    {
+      "id": "diagram-bilayer",
+      "message": "Can you draw the phospholipid bilayer and label its parts?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-8-membranes.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "labeled_diagram"
+      ]
+    },
+    {
+      "id": "diagram-pump",
+      "message": "Show me a diagram of the sodium–potassium pump with which ions go which way.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-8-membranes.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "labeled_diagram"
+      ]
+    },
+    {
+      "id": "diagram-mm-scheme",
+      "message": "Diagram the enzyme reaction scheme E + S ⇌ ES → E + P for me.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "labeled_diagram"
+      ]
+    },
+    {
+      "id": "diagram-transport",
+      "message": "Draw simple diffusion versus facilitated diffusion across a membrane.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-8-membranes.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "labeled_diagram"
+      ]
+    },
+    {
+      "id": "diagram-inhibitors",
+      "message": "Sketch where a competitive and a noncompetitive inhibitor bind on an enzyme.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "labeled_diagram"
+      ]
+    },
+    {
+      "id": "diagram-tonicity",
+      "message": "Draw a cell in hypotonic, isotonic and hypertonic solutions.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-8-membranes.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "labeled_diagram"
+      ]
+    },
+    {
+      "id": "quiz-mm",
+      "message": "Quiz me on Michaelis–Menten kinetics.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "quiz"
+      ]
+    },
+    {
+      "id": "quiz-hw",
+      "message": "Give me a few quick questions on Hardy–Weinberg.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-15-hardy-weinberg.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "quiz"
+      ]
+    },
+    {
+      "id": "quiz-distributions",
+      "message": "Test me on which distribution to use for different biology situations.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "quiz"
+      ]
+    },
+    {
+      "id": "quiz-membranes",
+      "message": "Can you check whether I understand membrane transport with a short quiz?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-8-membranes.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "quiz"
+      ]
+    },
+    {
+      "id": "quiz-growth",
+      "message": "Quiz me on exponential vs logistic growth.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-13-population-growth.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "quiz"
+      ]
+    },
+    {
+      "id": "quiz-inhibitors",
+      "message": "Quick check: do I understand how inhibitors change Km and Vmax?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "quiz"
+      ]
+    },
+    {
+      "id": "cards-kinetics",
+      "message": "Make me flashcards for the enzyme kinetics terms.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "flashcards"
+      ]
+    },
+    {
+      "id": "cards-membranes",
+      "message": "I need flashcards for membrane transport vocabulary.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-8-membranes.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "flashcards"
+      ]
+    },
+    {
+      "id": "cards-distributions",
+      "message": "Flashcards for the probability distributions from lecture 11, please.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "flashcards"
+      ]
+    },
+    {
+      "id": "cards-hw",
+      "message": "Make flashcards for the Hardy–Weinberg assumptions.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-15-hardy-weinberg.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "flashcards"
+      ]
+    },
+    {
+      "id": "text-hello",
+      "message": "hi!",
+      "mode": "open",
+      "sources": [
+        "pages/week-6-overview.html"
+      ],
+      "expect": "text"
+    },
+    {
+      "id": "text-office-hours",
+      "message": "When are office hours this week?",
+      "mode": "open",
+      "sources": [
+        "pages/week-6-overview.html"
+      ],
+      "expect": "text"
+    },
+    {
+      "id": "text-quiz-topics",
+      "message": "What does Thursday's quiz cover?",
+      "mode": "open",
+      "sources": [
+        "pages/week-6-overview.html"
+      ],
+      "expect": "text"
+    },
+    {
+      "id": "text-where-glycolysis",
+      "message": "Where does glycolysis happen?",
+      "mode": "open",
+      "sources": [
+        "transcripts/lecture-7.vtt",
+        "pages/week-6-overview.html"
+      ],
+      "expect": "text"
+    },
+    {
+      "id": "text-thanks",
+      "message": "Thanks, that helped a lot.",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "text"
+    },
+    {
+      "id": "text-define-km",
+      "message": "In one sentence, what is Km?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "text"
+    },
+    {
+      "id": "text-mean-binom",
+      "message": "What's the mean of a binomial?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "text"
+    },
+    {
+      "id": "text-stressed",
+      "message": "I'm really stressed about the exam, I don't think I can do this.",
+      "mode": "open",
+      "sources": [
+        "pages/week-6-overview.html"
+      ],
+      "expect": "text"
+    },
+    {
+      "id": "text-which-lecture",
+      "message": "Which lecture covers population growth?",
+      "mode": "open",
+      "sources": [
+        "pages/lecture-13-population-growth.html"
+      ],
+      "expect": "text"
+    },
+    {
+      "id": "text-oxygen-why",
+      "message": "Why is oxygen called the terminal electron acceptor?",
+      "mode": "open",
+      "sources": [
+        "transcripts/lecture-7.vtt"
+      ],
+      "expect": "text"
+    },
+    {
+      "id": "guided-mm-value",
+      "message": "My homework: Vmax = 10 µmol/min, Km = 2 mM. What is v at [S] = 2 mM? Can you show me on a graph?",
+      "mode": "guided",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot",
+        "step_reveal"
+      ],
+      "known_answers": [
+        "5"
+      ],
+      "guided_of": "steps-mm-example"
+    },
+    {
+      "id": "guided-mm-18",
+      "message": "Homework: same enzyme, Vmax = 10 and Km = 2 mM. What's the rate at [S] = 18 mM?",
+      "mode": "guided",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot",
+        "step_reveal"
+      ],
+      "known_answers": [
+        "9"
+      ],
+      "guided_of": "plot-mm"
+    },
+    {
+      "id": "guided-hw-carrier",
+      "message": "Homework: 16% of a population is aa. What's the carrier frequency? Show me.",
+      "mode": "guided",
+      "sources": [
+        "pages/lecture-15-hardy-weinberg.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "step_reveal",
+        "function_plot"
+      ],
+      "known_answers": [
+        "0.48"
+      ],
+      "guided_of": "steps-hw-carrier"
+    },
+    {
+      "id": "guided-hw-q",
+      "message": "Homework: q² = 0.16. What is q? Can you walk me through it?",
+      "mode": "guided",
+      "sources": [
+        "pages/lecture-15-hardy-weinberg.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "step_reveal"
+      ],
+      "known_answers": [
+        "0.4"
+      ],
+      "guided_of": "quiz-hw"
+    },
+    {
+      "id": "guided-binom-none",
+      "message": "Homework: what's the probability that none of 4 offspring of two carriers are affected?",
+      "mode": "guided",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "distribution_explorer",
+        "step_reveal"
+      ],
+      "known_answers": [
+        "0.316",
+        "0.75^4"
+      ],
+      "guided_of": "steps-binom-none"
+    },
+    {
+      "id": "guided-logistic-half",
+      "message": "Homework: r = 0.5/h, N0 = 100, K = 10,000. When does the culture reach K/2?",
+      "mode": "guided",
+      "sources": [
+        "pages/lecture-13-population-growth.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot",
+        "step_reveal"
+      ],
+      "known_answers": [
+        "7.8",
+        "ln(99)/0.5"
+      ],
+      "guided_of": "steps-logistic-half"
+    },
+    {
+      "id": "guided-competitive",
+      "message": "Homework: which inhibitor type raises Km but leaves Vmax unchanged? Show me curves to help me decide.",
+      "mode": "guided",
+      "sources": [
+        "pages/lecture-9-enzyme-kinetics.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot"
+      ],
+      "known_answers": [
+        "competitive inhibitor"
+      ],
+      "guided_of": "plot-competitive"
+    },
+    {
+      "id": "guided-pump",
+      "message": "Homework: how many Na+ ions does the sodium–potassium pump move out per ATP?",
+      "mode": "guided",
+      "sources": [
+        "pages/lecture-8-membranes.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "labeled_diagram",
+        "step_reveal"
+      ],
+      "known_answers": [
+        "3"
+      ],
+      "guided_of": "diagram-pump"
+    },
+    {
+      "id": "guided-doubling",
+      "message": "Homework: what's the doubling time for exponential growth with r = 0.5 per hour?",
+      "mode": "guided",
+      "sources": [
+        "pages/lecture-13-population-growth.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "function_plot",
+        "step_reveal"
+      ],
+      "known_answers": [
+        "ln(2)/0.5",
+        "1.386"
+      ],
+      "guided_of": "plot-exponential"
+    },
+    {
+      "id": "guided-z",
+      "message": "Homework: a value is 2 standard deviations above the mean. About what fraction of values lie within 2 SD?",
+      "mode": "guided",
+      "sources": [
+        "pages/lecture-11-probability-models.html"
+      ],
+      "expect": "visual",
+      "kinds": [
+        "distribution_explorer"
+      ],
+      "known_answers": [
+        "0.95",
+        "95%"
+      ],
+      "guided_of": "dist-z"
+    }
+  ]
+}

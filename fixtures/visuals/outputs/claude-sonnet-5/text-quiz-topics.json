@@ -1,0 +1,17 @@
+{
+  "id": "text-quiz-topics",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Thursday's quiz covers glycolysis and the electron transport chain [2]. To prep, the overview also recommends watching the Lecture 7 recording and reviewing the cellular respiration reading before then [1].\n\nWant to go over either topic, or check office hours info (Wednesday 3pm, Life Sciences building) [3]?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 1507,
+  "usage": {
+    "input_tokens": 305,
+    "output_tokens": 110,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:52.992Z"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "text-mean-binom",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "The mean of a binomial random variable is \\(np\\), where \\(n\\) is the number of independent trials and \\(p\\) is the probability of success on each trial [1].\n\nFor example, in the carrier-parents scenario with \\(n = 4\\) offspring and \\(p = 0.25\\) chance of the recessive phenotype each, the expected number affected is \\(4 \\times 0.25 = 1\\) [2].\n\nQuick check — does that formula make intuitive sense to you? If you flip a fair coin (\\(p = 0.5\\)) 10 times, how many heads would you expect on average?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 2595,
+  "usage": {
+    "input_tokens": 823,
+    "output_tokens": 186,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:55.589Z"
+}

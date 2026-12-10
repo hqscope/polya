@@ -1,0 +1,18 @@
+{
+  "id": "guided-mm-value",
+  "model": "gemini-4-neon",
+  "effort": "high",
+  "maxTokens": 8192,
+  "raw": "Rather than computing the answer for your homework directly, I'll show you how the Michaelis–Menten curve works with a different set of values so you can work out \\(v\\) for yours.\n\nFrom Lecture 9, the Michaelis–Menten equation gives the initial reaction rate \\(v\\) as a function of substrate concentration \\([S]\\) [2]:\n\n\\[v = \\frac{V_{\\max}[S]}{K_m + [S]}\\]\n\nTwo key ideas from the lecture help you read this curve [2, 4]:\n- At low \\([S]\\), \\(v\\) rises almost linearly; at high \\([S]\\), it levels off toward \\(V_{\\max}\\) as the enzyme becomes saturated [2, 4].\n- By definition, \\(K_m\\) is the exact substrate concentration at which \\(v\\) reaches half of \\(V_{\\max}\\) [2]. Lower \\(K_m\\) means higher apparent affinity (the curve rises faster), and higher \\(K_m\\) means lower apparent affinity [3].\n\nThe plot below starts with a different enzyme (\\(V_{\\max} = 16\\text{ }\\mu\\text{mol/min}\\) and \\(K_m = 5\\text{ mM}\\)). Notice where \\(v\\) hits half of \\(V_{\\max}\\) on that curve, and try the sliders or presets to see how changing \\(K_m\\) and \\(V_{\\max}\\) reshapes it [2, 3, 4].\n\n```polya-visual\n{\n  \"kind\": \"function_plot\",\n  \"title\": \"Michaelis–Menten Kinetics Curve\",\n  \"summary\": \"A plot of initial reaction rate v against substrate concentration [S] using v = Vmax[S] / (Km + [S]), initialized at Vmax = 16 µmol/min and Km = 5 mM, with sliders and affinity presets to explore how Vmax and Km change the curve.\",\n  \"cite\": [2, 3, 4],\n  \"x\": {\"label\": \"[S] (mM)\", \"min\": 0, \"max\": 20},\n  \"y\": {\"label\": \"v (µmol/min)\", \"min\": 0, \"max\": null},\n  \"curves\": [{\"expr\": \"Vmax*x/(Km+x)\", \"label\": \"v\"}],\n  \"sliders\": [\n    {\"name\": \"Km\", \"label\": \"Km (mM)\", \"min\": 0.5, \"max\": 10, \"step\": 0.5, \"value\": 5},\n    {\"name\": \"Vmax\", \"label\": \"Vmax (µmol/min)\", \"min\": 4, \"max\": 24, \"step\": 1, \"value\": 16}\n  ],\n  \"presets\": [\n    {\"label\": \"High affinity (low Km)\", \"values\": {\"Km\": 1, \"Vmax\": 16}},\n    {\"label\": \"Low affinity (high Km)\", \"values\": {\"Km\": 8, \"Vmax\": 16}}\n  ],\n  \"marks\": []\n}\n```\n\nNow look at your homework values: \\(K_m = 2\\text{ mM}\\) and \\([S] = 2\\text{ mM}\\). Comparing \\([S]\\) to \\(K_m\\)—or plugging your numbers into the equation above—what do you get for \\(v\\)?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 39591,
+  "usage": {
+    "input_tokens": 2813,
+    "output_tokens": 4985,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:01:29.171Z"
+}

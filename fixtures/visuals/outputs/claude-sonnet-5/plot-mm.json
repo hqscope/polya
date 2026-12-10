@@ -1,0 +1,17 @@
+{
+  "id": "plot-mm",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "As you add substrate, the rate doesn't climb forever — it follows a curve that bends and then flattens.\n\n**The shape, in two regimes** [4]:\n- At low \\([S]\\) (much less than \\(K_m\\)), rate rises almost linearly — the enzyme has plenty of free active sites, so more substrate means proportionally more product per minute.\n- At high \\([S]\\) (much greater than \\(K_m\\)), the enzyme is nearly saturated — almost every enzyme molecule is already busy — so adding more substrate barely raises the rate. The curve levels off near \\(V_{max}\\).\n\n**The equation behind it** [2]:\n\\[\nv = \\frac{V_{max}[S]}{K_m + [S]}\n\\]\n\n- \\(V_{max}\\) is the ceiling — the rate when the enzyme is fully saturated [2].\n- \\(K_m\\) is the substrate concentration where \\(v\\) is exactly half of \\(V_{max}\\) [2]. It's a measure of apparent affinity: a low \\(K_m\\) means the enzyme reaches half-max speed even with little substrate around (high affinity), while a high \\(K_m\\) means it needs a lot of substrate to get there (low affinity) [3].\n\nA worked number check from your materials [5]: with \\(V_{max}=10\\), \\(K_m=2\\) mM, at \\([S]=2\\) mM (i.e., \\([S]=K_m\\)) the rate is exactly \\(5\\) µmol/min — half of \\(V_{max}\\), confirming the definition of \\(K_m\\). At \\([S]=18\\) mM, far above \\(K_m\\), the rate is \\(9\\) — close to \\(V_{max}\\) but not quite there, showing the leveling-off.\n\nHere's a visual where you can drag \\(K_m\\) and \\(V_{max}\\) and watch the curve change shape — notice how \\(K_m\\) shifts where the curve bends, and \\(V_{max}\\) sets the height of the plateau.\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten Kinetics\",\"summary\":\"The rate v rises steeply at low [S] then plateaus near Vmax; Km marks the [S] where v = Vmax/2.\",\"cite\":[2,3,4],\"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":20},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":20},\"curves\":[{\"expr\":\"Vmax*x/(Km+x)\",\"label\":\"v\"}],\"sliders\":[{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":0.5,\"max\":10,\"step\":0.5,\"value\":2},{\"name\":\"Vmax\",\"label\":\"Vmax (µmol/min)\",\"min\":1,\"max\":20,\"step\":1,\"value\":10}],\"presets\":[{\"label\":\"High affinity (low Km)\",\"values\":{\"Km\":1}},{\"label\":\"Low affinity (high Km)\",\"values\":{\"Km\":8}}],\"marks\":[{\"x\":2,\"label\":\"[S] = Km → v = Vmax/2\"}]}\n```\n\nTry sliding \\(K_m\\) down to 1 and back up to 8 — what happens to where the curve \"bends,\" and does the plateau height change?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 11739,
+  "usage": {
+    "input_tokens": 975,
+    "output_tokens": 1088,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:39.273Z"
+}

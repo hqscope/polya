@@ -1,0 +1,18 @@
+{
+  "id": "dist-exponential",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "The exponential distribution models the waiting time \\(T \\ge 0\\) until the next event in a Poisson process [6].\n\n**What it looks like:**\n- Its probability density starts at its highest point at \\(t = 0\\) (with height \\(\\lambda\\)) and decays smoothly toward zero as \\(t\\) increases, creating a strongly right-skewed curve.\n- The probability of waiting longer than time \\(t\\) is \\(P(T > t) = e^{-\\lambda t}\\), and the average waiting time is \\(1/\\lambda\\) [6].\n\n**How \\(\\lambda\\) changes it:**\n- **Larger \\(\\lambda\\) (faster rate):** Events happen more frequently, so the mean waiting time \\(1/\\lambda\\) gets **shorter** [6]. The curve starts higher at \\(t = 0\\) and drops off steeply, packing most of the probability close to \\(0\\).\n- **Smaller \\(\\lambda\\) (slower rate):** Events are rarer, so the mean waiting time \\(1/\\lambda\\) gets **longer** [6]. The curve starts lower at \\(t = 0\\) and flattens out into a long, slowly decaying tail.\n\nYou can drag the \\(\\lambda\\) slider in the explorer below to see how increasing or decreasing the rate reshapes the curve and changes the probability of short waiting times.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Exponential waiting-time distribution\",\"summary\":\"Shows the probability density of the exponential distribution as the rate parameter lambda varies from 0.2 to 3.\",\"cite\":[6],\"family\":\"exponential\",\"params\":[{\"name\":\"lambda\",\"min\":0.2,\"max\":3,\"step\":0.1,\"value\":1}],\"view\":\"density\",\"highlight\":{\"from\":0,\"to\":1}}\n```",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8003,
+  "usage": {
+    "input_tokens": 2819,
+    "output_tokens": 930,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:08:09.299Z"
+}

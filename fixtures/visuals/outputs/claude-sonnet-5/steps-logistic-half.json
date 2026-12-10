@@ -1,0 +1,17 @@
+{
+  "id": "steps-logistic-half",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Great question — this is one of those results that's cleaner to see than to just state.\n\n**The growth equation itself**\n\nLogistic growth is $\\frac{dN}{dt} = rN\\left(1-\\frac{N}{K}\\right)$ [2]. Notice this is a *rate*, not the population size itself — it tells you how fast \\(N\\) is changing at any given moment, depending on what \\(N\\) currently is.\n\n**Why it's a product of two competing factors**\n\nLook at the two pieces being multiplied:\n\n- \\(rN\\) — this grows as \\(N\\) grows. More individuals means more total reproduction happening.\n- \\(\\left(1-\\frac{N}{K}\\right)\\) — this *shrinks* as \\(N\\) grows. It's the fraction of carrying capacity still \"unused.\" Near \\(N=0\\) it's close to 1 (plenty of room); near \\(N=K\\) it's close to 0 (no room left) [2].\n\nSo you have one factor pushing growth rate up as \\(N\\) increases, and another pulling it down. Early on, the population is small, so even though resources are abundant, there just aren't enough individuals reproducing to make \\(dN/dt\\) large. Late on, there are plenty of individuals, but resources are nearly used up, so growth stalls. Somewhere in between, you get the best of both — enough individuals *and* enough room — and that's the peak.\n\n**Finding exactly where the peak is**\n\nAlgebraically, \\(\\frac{dN}{dt} = rN - \\frac{r}{K}N^2\\) is a downward-opening parabola in \\(N\\). A parabola \\(aN^2+bN\\) peaks at \\(N = -b/2a\\). Here \\(a=-r/K\\), \\(b=r\\), giving\n\n\\[\nN = \\frac{-r}{2(-r/K)} = \\frac{K}{2}.\n\\]\n\nThat matches the course's statement that growth is fastest at \\(N=K/2\\) and stops entirely at \\(N=K\\) [2]. It's also consistent with the worked example: a culture with \\(K=10{,}000\\) hits its fastest growth phase right around \\(N=5{,}000 = K/2\\) [4].\n\nHere's a plot of the growth rate \\(dN/dt\\) as a function of \\(N\\) itself — you can drag \\(K\\) and \\(r\\) and watch the peak always sit at \\(N=K/2\\).\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Growth rate vs. population size\",\"summary\":\"Shows dN/dt = rN(1-N/K) as a function of N; the peak always occurs at N = K/2.\",\"cite\":[2],\n\"x\":{\"label\":\"N (population size)\",\"min\":0,\"max\":100},\"y\":{\"label\":\"dN/dt\",\"min\":0,\"max\":null},\n\"curves\":[{\"expr\":\"r*x*(1-x/K)\",\"label\":\"dN/dt\"}],\n\"sliders\":[{\"name\":\"r\",\"label\":\"r (growth rate)\",\"min\":0.1,\"max\":2,\"step\":0.1,\"value\":0.5},\n           {\"name\":\"K\",\"label\":\"K (carrying capacity)\",\"min\":20,\"max\":100,\"step\":5,\"value\":80}],\n\"marks\":[{\"x\":40,\"label\":\"N = K/2\"}]}\n```\n\nDoes the two-factor trade-off (more reproducers vs. less room) make intuitive sense, or do you want to see the calculus step (taking the derivative of the rate with respect to \\(N\\)) written out in more detail?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 16105,
+  "usage": {
+    "input_tokens": 592,
+    "output_tokens": 1581,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:20.688Z"
+}

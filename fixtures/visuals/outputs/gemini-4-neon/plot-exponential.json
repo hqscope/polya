@@ -1,0 +1,18 @@
+{
+  "id": "plot-exponential",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "With unlimited resources, a population grows exponentially according to [1]:\n\n\\[\n\\frac{dN}{dt} = rN \\qquad \\text{which solves to} \\qquad N(t) = N_0 e^{rt}\n\\]\n\nHere, \\(N_0\\) is the starting population size and \\(r\\) is the constant per-capita growth rate [1].\n\n### How changing \\(r\\) changes the curve\n- **Larger positive \\(r\\):** The J-shaped curve shoots upward much more steeply. Because the doubling time is \\(\\ln(2)/r\\) [1], doubling \\(r\\) cuts the time it takes for the population to double in half.\n- **Smaller positive \\(r\\):** The population still grows exponentially, just more slowly (longer doubling time).\n- **\\(r = 0\\):** Growth stops, and the curve is a flat horizontal line at \\(N(t) = N_0\\).\n- **Negative \\(r\\):** The population shrinks exponentially toward zero.\n\nTry adjusting the \\(r\\) slider in the plot below (starting from \\(N_0 = 100\\) and \\(r = 0.5\\) per hour, like the bacterial culture in your lecture [4]) to see how the shape responds:\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Exponential Population Growth: N(t) = N0 e^(rt)\",\"summary\":\"A plot of N(t) = N0 e^(rt) over time t from 0 to 6 hours, with sliders for the per-capita growth rate r and initial population N0 so you can see how increasing r steepens the curve and negative r causes decay.\",\"cite\":[1,4],\"x\":{\"label\":\"t (hours)\",\"min\":0,\"max\":6},\"y\":{\"label\":\"N(t) (cells)\",\"min\":0,\"max\":2500},\"curves\":[{\"expr\":\"N0*exp(r*x)\",\"label\":\"N(t)\"}],\"sliders\":[{\"name\":\"r\",\"label\":\"r (per hour)\",\"min\":-0.5,\"max\":1,\"step\":0.05,\"value\":0.5},{\"name\":\"N0\",\"label\":\"N0 (initial cells)\",\"min\":50,\"max\":500,\"step\":50,\"value\":100}],\"presets\":[{\"label\":\"Faster (r = 0.8)\",\"values\":{\"r\":0.8,\"N0\":100}},{\"label\":\"Default (r = 0.5)\",\"values\":{\"r\":0.5,\"N0\":100}},{\"label\":\"Slower (r = 0.2)\",\"values\":{\"r\":0.2,\"N0\":100}},{\"label\":\"Decline (r = -0.3)\",\"values\":{\"r\":-0.3,\"N0\":100}}]}\n```\n\nNotice that no matter how small a positive \\(r\\) you pick, the curve never levels off—for that, you need a carrying capacity \\(K\\), which is where logistic growth comes in [2]. Want to compare this with the logistic curve next?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 14031,
+  "usage": {
+    "input_tokens": 2651,
+    "output_tokens": 1635,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:07:53.956Z"
+}

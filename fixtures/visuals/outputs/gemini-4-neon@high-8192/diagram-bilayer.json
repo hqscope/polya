@@ -1,0 +1,18 @@
+{
+  "id": "diagram-bilayer",
+  "model": "gemini-4-neon",
+  "effort": "high",
+  "maxTokens": 8192,
+  "raw": "",
+  "stopReason": "max_tokens",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 63853,
+  "usage": {
+    "input_tokens": 2576,
+    "output_tokens": 8192,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:01:39.722Z"
+}

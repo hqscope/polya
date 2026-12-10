@@ -1,0 +1,17 @@
+{
+  "id": "plot-competitive",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Good conceptual question — here's the key idea before the visual.\n\nA competitive inhibitor competes with substrate for the active site. Since it's reversible by adding more substrate, enough [S] can still fully saturate the enzyme, so **Vmax stays the same**. But you need more substrate to get there, so the apparent **Km increases** [6]. On the curve, this looks like the same plateau height, but the curve is \"stretched rightward\" — it rises more slowly and reaches half-max at a higher [S].\n\nContrast that with a noncompetitive inhibitor, which binds elsewhere and can't be out-competed by substrate: it **lowers Vmax** but leaves **Km unchanged** [7].\n\nHere's an interactive version — toggle the inhibitor slider and watch which parameter moves:\n\n```polya-visual\n{\"kind\":\"function_plot\",\"title\":\"Michaelis–Menten curve with a competitive inhibitor\",\"summary\":\"As inhibitor increases, Km rises (curve shifts right) while Vmax stays fixed, per [6].\",\"cite\":[2,6],\n \"x\":{\"label\":\"[S] (mM)\",\"min\":0,\"max\":40},\"y\":{\"label\":\"v (µmol/min)\",\"min\":0,\"max\":12},\n \"curves\":[{\"expr\":\"Vmax*x/(Km*(1+I/Ki)+x)\",\"label\":\"v with inhibitor\"},\n           {\"expr\":\"Vmax*x/(Km+x)\",\"label\":\"v, no inhibitor\"}],\n \"sliders\":[{\"name\":\"Km\",\"label\":\"Km (mM)\",\"min\":1,\"max\":5,\"step\":0.5,\"value\":2},\n            {\"name\":\"Vmax\",\"label\":\"Vmax\",\"min\":5,\"max\":12,\"step\":1,\"value\":10},\n            {\"name\":\"I\",\"label\":\"Inhibitor conc.\",\"min\":0,\"max\":10,\"step\":1,\"value\":0},\n            {\"name\":\"Ki\",\"label\":\"Ki (inhibitor affinity)\",\"min\":1,\"max\":10,\"step\":1,\"value\":2}],\n \"presets\":[{\"label\":\"No inhibitor\",\"values\":{\"I\":0}},{\"label\":\"High inhibitor\",\"values\":{\"I\":8}}]}\n```\n\nTry setting the inhibitor slider to 0 first to see the baseline curve from [5]'s numbers (Vmax=10, Km=2), then increase it — notice the plateau height doesn't move, but the rise shifts right.\n\nDoes that match what you expected, or is there a part of the competitive-vs-noncompetitive distinction you want to dig into more?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 9629,
+  "usage": {
+    "input_tokens": 975,
+    "output_tokens": 836,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:07:37.176Z"
+}

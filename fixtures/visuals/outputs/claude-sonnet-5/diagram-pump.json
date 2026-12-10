@@ -1,0 +1,17 @@
+{
+  "id": "diagram-pump",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "The classic picture is a single transport protein embedded in the membrane that works like a revolving door: it binds Na⁺ inside the cell, uses one ATP to change shape, and releases Na⁺ outside — then it binds K⁺ outside and releases it inside. Each cycle moves **3 Na⁺ out** and **2 K⁺ in**, which is why it's called an electrogenic pump (it makes the inside of the cell more negative) [5].\n\n```polya-visual\n{\"kind\":\"labeled_diagram\",\"title\":\"Sodium–Potassium Pump\",\"summary\":\"A membrane protein uses one ATP per cycle to pump 3 Na+ out of the cell and 2 K+ into the cell, against their concentration gradients [5].\",\"width\":400,\"height\":220,\n\"shapes\":[\n  {\"type\":\"rect\",\"x\":0,\"y\":80,\"w\":400,\"h\":60,\"color\":\"blue\",\"fill\":true},\n  {\"type\":\"rect\",\"x\":170,\"y\":65,\"w\":60,\"h\":90,\"color\":\"accent\",\"fill\":true},\n  {\"type\":\"line\",\"x1\":140,\"y1\":170,\"x2\":140,\"y2\":55,\"color\":\"green\",\"arrow\":true},\n  {\"type\":\"line\",\"x1\":165,\"y1\":170,\"x2\":165,\"y2\":55,\"color\":\"green\",\"arrow\":true},\n  {\"type\":\"line\",\"x1\":190,\"y1\":170,\"x2\":190,\"y2\":55,\"color\":\"green\",\"arrow\":true},\n  {\"type\":\"line\",\"x1\":245,\"y1\":55,\"x2\":245,\"y2\":170,\"color\":\"purple\",\"arrow\":true},\n  {\"type\":\"line\",\"x1\":270,\"y1\":55,\"x2\":270,\"y2\":170,\"color\":\"purple\",\"arrow\":true}\n],\n\"labels\":[\n  {\"x\":60,\"y\":20,\"text\":\"Extracellular fluid\"},\n  {\"x\":60,\"y\":200,\"text\":\"Cytoplasm\"},\n  {\"x\":200,\"y\":55,\"text\":\"Na+/K+ Pump\"},\n  {\"x\":165,\"y\":45,\"text\":\"3 Na+ out\"},\n  {\"x\":258,\"y\":185,\"text\":\"2 K+ in\"},\n  {\"x\":200,\"y\":110,\"text\":\"ATP → ADP + Pi\"}\n]}\n```\n\nNotice the asymmetry: 3 positive charges leave for every 2 that enter, which is part of why this pump also helps set up the cell's resting membrane potential — a detail worth connecting if your course later ties this to neurons. Want to talk through *why* it takes energy (ATP) to move these ions, in terms of their gradients [5]?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 15176,
+  "usage": {
+    "input_tokens": 733,
+    "output_tokens": 1407,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:24.077Z"
+}

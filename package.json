@@ -14,6 +14,7 @@
     "test:integration": "node scripts/integration/run-import-integration.ts",
     "eval": "node scripts/eval/run-eval.ts",
     "eval:study": "node scripts/eval/run-study-eval.ts",
+    "eval:visuals": "node scripts/eval/run-visuals-eval.ts",
     "seed:fixture": "node scripts/seed-fixture.ts",
     "seo:indexnow": "node scripts/indexnow-ping.ts"
   },

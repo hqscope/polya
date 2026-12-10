@@ -3,6 +3,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { AI_BUSY_CODE, AI_BUSY_POLYA_TUTOR } from "@/lib/ai-busy";
 import { createSSEDecoder, type SSEEvent } from "@/lib/sse-parse";
 import { POLYA_ERROR_SIGNED_OUT } from "@/lib/user-message";
+import type { VisualSpec } from "../../supabase/functions/_shared/visuals.ts";
 
 export interface TutorSource {
   n: number;
@@ -48,6 +49,10 @@ export interface TutorStreamHandlers {
     live_context?: LiveContextSummary | null;
   }) => void;
   onDelta: (text: string) => void;
+  /** A visual has started at `offset` characters into the answer; its spec (or an error) follows. */
+  onVisualPending?: (payload: { index: number; offset: number }) => void;
+  onVisual?: (payload: { index: number; offset: number; spec: VisualSpec }) => void;
+  onVisualError?: (index: number) => void;
   onDone: (payload: { message_id: string | null; mastery_check_id?: string | null }) => void;
   /** `code` is `"busy"` when the project-wide AI budget (agent_plan R-5) is
    * spent for the day; `message` is already the right copy to show either
@@ -159,6 +164,19 @@ export async function streamTutor(
       case "delta":
         handlers.onDelta(typeof payload.text === "string" ? payload.text : "");
         break;
+      case "visual_pending":
+        if (typeof payload.index === "number" && typeof payload.offset === "number") {
+          handlers.onVisualPending?.({ index: payload.index, offset: payload.offset });
+        }
+        break;
+      case "visual":
+        if (typeof payload.index === "number" && typeof payload.offset === "number" && isVisualSpec(payload.spec)) {
+          handlers.onVisual?.({ index: payload.index, offset: payload.offset, spec: payload.spec });
+        }
+        break;
+      case "visual_error":
+        if (typeof payload.index === "number") handlers.onVisualError?.(payload.index);
+        break;
       case "done":
         handlers.onDone(payload as Parameters<TutorStreamHandlers["onDone"]>[0]);
         break;
@@ -176,4 +194,9 @@ export async function streamTutor(
       }
     }
   });
+}
+
+/** The server checked a visual before sending it; this only confirms its shape. */
+export function isVisualSpec(value: unknown): value is VisualSpec {
+  return typeof value === "object" && value !== null && typeof (value as { kind?: unknown }).kind === "string";
 }

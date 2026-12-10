@@ -1,0 +1,17 @@
+{
+  "id": "quiz-membranes",
+  "model": "claude-sonnet-5",
+  "maxTokens": 4096,
+  "raw": "Sure — here's a quick check covering the key distinctions from Lecture 8 on membranes and transport.\n\n```polya-visual\n{\"kind\":\"quiz\",\"title\":\"Membrane Transport Check\",\"summary\":\"Five quick questions covering diffusion, facilitated diffusion, active transport, and osmosis.\",\"cite\":[3,4,5,6],\"items\":[\n  {\"type\":\"mc\",\"prompt\":\"Which of these crosses the membrane by simple diffusion directly through the bilayer?\",\"options\":[\n    {\"text\":\"O2\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"Na+\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"Glucose\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"Simple diffusion moves small nonpolar molecules like O2 and CO2 straight through the bilayer; ions and polar molecules need channel or carrier proteins (facilitated diffusion) [3].\"},\n  {\"type\":\"mc\",\"prompt\":\"A cell uses carrier proteins to move glucose down its concentration gradient, with no ATP required. What is this called?\",\"options\":[\n    {\"text\":\"Facilitated diffusion\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"Active transport\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"Osmosis\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"Facilitated diffusion moves solutes down their gradient through channel or carrier proteins, so no energy input is needed [3].\"},\n  {\"type\":\"numeric\",\"prompt\":\"Per cycle, how many Na+ ions does the sodium–potassium pump move out of the cell for each ATP used?\",\"answer_expr\":\"3\",\n   \"explanation\":\"The Na+/K+ pump uses 1 ATP to move 3 Na+ out and 2 K+ in [5].\"},\n  {\"type\":\"mc\",\"prompt\":\"An animal cell is placed in a hypertonic solution. What happens to it?\",\"options\":[\n    {\"text\":\"It shrinks\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"It swells\",\"expr\":\"\",\"correct\":false},\n    {\"text\":\"It stays the same size\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"In a hypertonic solution, water leaves the cell toward the side with higher solute concentration, so the cell shrinks [6].\"},\n  {\"type\":\"select_all\",\"prompt\":\"According to Fick's law, increasing which factors would increase the rate of diffusion? (Select all that apply)\",\"options\":[\n    {\"text\":\"Membrane surface area\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"Concentration difference across the membrane\",\"expr\":\"\",\"correct\":true},\n    {\"text\":\"Membrane thickness\",\"expr\":\"\",\"correct\":false}],\n   \"explanation\":\"Diffusion rate is proportional to area times concentration difference, divided by thickness — so thickness increasing would slow diffusion, not speed it up [4].\"}\n]}\n```\n\nGive it a shot — if any of these trip you up, tell me which one and we can dig into why.",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 9325,
+  "usage": {
+    "input_tokens": 728,
+    "output_tokens": 1019,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 3071
+  },
+  "at": "2026-12-07T00:08:41.895Z"
+}

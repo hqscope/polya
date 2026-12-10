@@ -1,0 +1,18 @@
+{
+  "id": "plot-logistic",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "With unlimited resources, a population grows exponentially and never slows down [1]. In reality, resources run out, so **logistic growth** adds a **carrying capacity** \\(K\\)—the maximum population the environment can support [2]:\n\n\\[\\frac{dN}{dt} = rN\\left(1 - \\frac{N}{K}\\right)\\]\n\nThat extra factor, \\(\\left(1 - \\frac{N}{K}\\right)\\), acts like a brake that creates the S-shaped curve [2, 3]:\n\n- **Early on (\\(N\\) is small):** \\(\\frac{N}{K}\\) is close to 0, so the brake is barely on and the population shoots up almost like exponential growth [2, 3].\n- **At the midpoint (\\(N = K/2\\)):** the population is growing as fast as it ever will—this is the steepest part of the S [2].\n- **Near the top (\\(N \\to K\\)):** \\(\\left(1 - \\frac{N}{K}\\right)\\) approaches 0, so growth slows down and levels off flat at \\(K\\) [2, 3].\n\nThe equation for that S-curve is [3]:\n\n\\[N(t) = \\frac{K}{1 + \\left(\\frac{K - N_0}{N_0}\\right)e^{-rt}}\\]\n\nIn the plot below—starting with the bacterial culture from lecture (\\(N_0 = 100\\) cells, \\(r = 0.5\\text{ hr}^{-1}\\), \\(K = 10,000\\) cells) [4]—drag the **\\(K\\)** slider to see how changing the carrying capacity raises or lowers the ceiling where the curve flattens out.\n\n```polya-visual\n{\n  \"kind\": \"function_plot\",\n  \"title\": \"Logistic Growth S-Curve\",\n  \"summary\": \"A plot of population size N(t) over time t starting at N0 = 100 cells, showing an S-shaped curve that starts like exponential growth and levels off at the carrying capacity K.\",\n  \"cite\": [2, 3, 4],\n  \"x\": {\"label\": \"Time t (hours)\", \"min\": 0, \"max\": 25},\n  \"y\": {\"label\": \"Population N(t) (cells)\", \"min\": 0, \"max\": null},\n  \"curves\": [\n    {\"expr\": \"K / (1 + ((K - 100) / 100) * exp(-r * x))\", \"label\": \"N(t)\"},\n    {\"expr\": \"K\", \"label\": \"Carrying capacity K\"}\n  ],\n  \"sliders\": [\n    {\"name\": \"K\", \"label\": \"Carrying capacity K (cells)\", \"min\": 2000, \"max\": 20000, \"step\": 1000, \"value\": 10000},\n    {\"name\": \"r\", \"label\": \"Growth rate r (per hr)\", \"min\": 0.2, \"max\": 1.0, \"step\": 0.1, \"value\": 0.5}\n  ],\n  \"presets\": [\n    {\"label\": \"Lecture example (K = 10,000)\", \"values\": {\"K\": 10000, \"r\": 0.5}},\n    {\"label\": \"Smaller K (K = 4,000)\", \"values\": {\"K\": 4000, \"r\": 0.5}},\n    {\"label\": \"Larger K (K = 18,000)\", \"values\": {\"K\": 18000, \"r\": 0.5}}\n  ]\n}\n```\n\nTry sliding \\(K\\) down to 4,000 and then up to 18,000—what do you notice about *when* the curve hits its steepest point (\\(K/2\\))?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 17612,
+  "usage": {
+    "input_tokens": 2659,
+    "output_tokens": 2472,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:05:37.418Z"
+}

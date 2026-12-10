@@ -1,0 +1,18 @@
+{
+  "id": "dist-binom-offspring",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 2048,
+  "raw": "The number of affected offspring follows a **binomial distribution**, \\(\\text{Binomial}(n = 4, p = 0.25)\\) [2].\n\nEach child is an independent trial with probability \\(p = 1/4 = 0.25\\) of inheriting the autosomal recessive phenotype from two carrier parents [1, 2]. For \\(k = 0, 1, 2, 3,\\) or \\(4\\) affected children, the probability is given by the binomial formula [1]:\n\n\\[P(X = k) = \\binom{4}{k} (0.25)^k (0.75)^{4 - k}\\]\n\nA few key features of this distribution:\n- **Mean:** \\(np = 4 \\times 0.25 = 1\\) affected child on average [1].\n- **Variance:** \\(np(1 - p) = 4 \\times 0.25 \\times 0.75 = 0.75\\) [1].\n- **No children affected:** \\(P(X = 0) = 0.75^4 \\approx 0.316\\) [2].\n\nYou can use the interactive distribution below to inspect the probabilities for each value of \\(k\\), or adjust \\(n\\) and \\(p\\) to see how the shape changes with different family sizes or inheritance probabilities.\n\n```polya-visual\n{\"kind\":\"distribution_explorer\",\"title\":\"Affected Offspring: Binomial(4, 0.25)\",\"summary\":\"A binomial distribution with n = 4 trials and success probability p = 0.25, highlighting P(X = 0) = 0.316, with sliders to vary n and p.\",\"cite\":[1,2],\"family\":\"binomial\",\"params\":[{\"name\":\"n\",\"min\":1,\"max\":20,\"step\":1,\"value\":4},{\"name\":\"p\",\"min\":0,\"max\":1,\"step\":0.05,\"value\":0.25}],\"view\":\"density\",\"highlight\":{\"from\":0,\"to\":0}}\n```\n\nWant to try finding the probability that *at least one* child is affected, or see how the distribution shifts if the condition were autosomal dominant instead?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 8940,
+  "usage": {
+    "input_tokens": 2747,
+    "output_tokens": 897,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:00:28.591Z"
+}

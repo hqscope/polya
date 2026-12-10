@@ -1,0 +1,18 @@
+{
+  "id": "plot-mm",
+  "model": "gemini-4-neon",
+  "effort": "low",
+  "maxTokens": 4096,
+  "raw": "As you add more substrate, the initial reaction rate \\(v\\) follows the Michaelis–Menten equation [2]:\n\n\\[v = \\frac{V_{\\max}[S]}{K_m + [S]}\\]\n\nThe curve has two distinct regimes [4]:\n- **At low \\([S]\\) (much smaller than \\(K_m\\)):** The rate rises almost linearly as you add substrate, because plenty of enzyme active sites are still available [4].\n- **At high \\([S]\\) (much larger than \\(K_m\\)):** The curve flattens out and approaches \\(V_{\\max}\\). At this point, nearly every enzyme is saturated with substrate, so adding more barely increases the rate [2, 4].\n\n### How \\(V_{\\max}\\) and \\(K_m\\) shape the curve\n- **\\(V_{\\max}\\)** sets the ceiling—the maximum rate when all enzyme molecules are saturated [2]. Raising \\(V_{\\max}\\) stretches the curve upward.\n- **\\(K_m\\)** is the substrate concentration where \\(v\\) reaches exactly half of \\(V_{\\max}\\) [2]. A **low \\(K_m\\)** (high apparent affinity) means the curve rises steeply and hits \\(\\frac{1}{2}V_{\\max}\\) quickly; a **high \\(K_m\\)** (low apparent affinity) stretches the curve to the right, so it takes more substrate to get up to speed [3].\n\nYou can explore this in the plot below, which starts at the Lecture 9 example values (\\(V_{\\max} = 10\\text{ }\\mu\\text{mol/min}\\), \\(K_m = 2\\text{ mM}\\)) [5]. Try dragging each slider to see how the height and steepness respond.\n\n```polya-visual\n{\n  \"kind\": \"function_plot\",\n  \"title\": \"Michaelis–Menten Reaction Rate Curve\",\n  \"summary\": \"Initial reaction rate v plotted against substrate concentration [S], starting at the Lecture 9 example (Vmax = 10 µmol/min, Km = 2 mM), with sliders to adjust Km and Vmax.\",\n  \"cite\": [2, 3, 4, 5],\n  \"x\": {\"label\": \"[S] (mM)\", \"min\": 0, \"max\": 20},\n  \"y\": {\"label\": \"v (µmol/min)\", \"min\": 0, \"max\": 20},\n  \"curves\": [{\"expr\": \"Vmax*x/(Km+x)\", \"label\": \"v\"}],\n  \"sliders\": [\n    {\"name\": \"Km\", \"label\": \"Km (mM)\", \"min\": 0.5, \"max\": 10, \"step\": 0.5, \"value\": 2},\n    {\"name\": \"Vmax\", \"label\": \"Vmax (µmol/min)\", \"min\": 2, \"max\": 20, \"step\": 1, \"value\": 10}\n  ],\n  \"presets\": [\n    {\"label\": \"Lecture 9 example\", \"values\": {\"Km\": 2, \"Vmax\": 10}},\n    {\"label\": \"Low affinity (high Km)\", \"values\": {\"Km\": 8, \"Vmax\": 10}},\n    {\"label\": \"Higher Vmax\", \"values\": {\"Km\": 2, \"Vmax\": 16}}\n  ]\n}\n```\n\nWould you like to see how competitive and noncompetitive inhibitors shift this same curve?",
+  "stopReason": "end_turn",
+  "blocked": null,
+  "error": null,
+  "latencyMs": 15956,
+  "usage": {
+    "input_tokens": 2852,
+    "output_tokens": 1683,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  },
+  "at": "2026-12-07T00:07:43.491Z"
+}

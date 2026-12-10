@@ -26,6 +26,10 @@
   --btn-hover: #141a18;
   --btn-text: #fafcfb;
   --danger: #a4361f;
+  /* Chart and diagram series beside accent, amber and danger. */
+  --viz-blue: #2f5f9e;
+  --viz-green: #3f7a2e;
+  --viz-purple: #6d4a9a;
   --card-shadow: 0 1px 2px rgba(25, 31, 29, 0.05);
   /* Logo only — the UI accent stays teal. */
   --brand: #5a2147; /* plum: the mark on light surfaces */
@@ -40,7 +44,8 @@
    --accent-soft:rgba(47,168,144,.12); --amber:#c79a4e;
    --amber-soft:rgba(199,154,78,.13); --on-accent:#0b1411; --btn:#e6ebe9;
    --btn-hover:#f4f8f6; --btn-text:#131917;
-   --card-shadow:0 1px 2px rgba(0,0,0,.35) */
+   --card-shadow:0 1px 2px rgba(0,0,0,.35); --viz-blue:#7ea6dc;
+   --viz-green:#8cc078; --viz-purple:#b49ae0 */
 
 @theme inline {
   --color-bg: var(--bg);
