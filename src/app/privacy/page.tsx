@@ -12,7 +12,8 @@ export const metadata: Metadata = {
 };
 
 // Written from what the product actually does (audited 2026-10-03: tables,
-// events, edge functions, the ChatGPT/Claude connector). Have it reviewed
+// events, edge functions, the ChatGPT/Claude connector; photos audited
+// 2026-12-09: chat-images.ts, photos.ts, ocr.ts, delete_course). Have it reviewed
 // before treating it as legal advice, and update it alongside any change to
 // what Polya collects or stores.
 //
@@ -21,7 +22,7 @@ export const metadata: Metadata = {
 // products). Keep billing on, or change that sentence.
 export default function PrivacyPage() {
   return (
-    <ProsePage title="Privacy" updated="November 14, 2026">
+    <ProsePage title="Privacy" updated="December 9, 2026">
       <p>
         Polya exists to help you learn from your own course materials. This
         page explains, in plain language, what Polya stores, who helps us run
@@ -62,6 +63,10 @@ export default function PrivacyPage() {
           conversations with Polya, and your practice checks.
         </li>
         <li>
+          Photos you add to a course or attach to a question (see Photos
+          below).
+        </li>
+        <li>
           A record of what you do in Polya, such as connecting or importing a
           course, starting a conversation, asking a question or opening a
           citation. It&apos;s linked to your account and never includes what
@@ -88,12 +93,16 @@ export default function PrivacyPage() {
         <li>
           Anthropic writes Polya&apos;s tutoring replies. To answer, it receives
           your question, the relevant passages from your course, your recent
-          conversation, and any lecture notes you add to a question.
+          conversation, any lecture notes you add to a question, and any photos
+          you attach.
         </li>
         <li>
-          Google reads your course files (including text in images and scanned
-          pages) and builds the search index that lets Polya find the right
-          passage for each question.
+          Anthropic reads the text in photos and scanned pages in your course
+          files. If it can&apos;t, Google reads them instead.
+        </li>
+        <li>
+          Google reads your course files and builds the search index that lets
+          Polya find the right passage for each question.
         </li>
         <li>
           Supabase stores Polya&apos;s data and files, and Vercel hosts the
@@ -118,6 +127,39 @@ export default function PrivacyPage() {
         can&apos;t change anything in Polya or Canvas. You can disconnect it
         at any time in the assistant&apos;s settings.
       </p>
+
+      <h2>Photos</h2>
+      <p>
+        You can add photos of notes, handouts or slides to a course, and you
+        can attach photos to a question for the tutor or the exam coach.
+      </p>
+      <ul>
+        <li>
+          Before a photo is uploaded, your browser makes a smaller copy of it.
+          Only that copy is saved, and it leaves out the details a phone stores
+          inside a photo, such as where it was taken.
+        </li>
+        <li>
+          Photos are saved privately in your account. Only you can open them in
+          Polya.
+        </li>
+        <li>
+          A photo you add to a course is read like any other course file, so
+          Polya can find it and cite it when you ask about it.
+        </li>
+        <li>
+          A photo you attach to a question goes to Anthropic with your
+          question. Anthropic also writes down what the photo shows, so Polya
+          can find related material in your course. For your next couple of
+          messages, Polya can look at the photo again so you can ask follow-up
+          questions about it.
+        </li>
+        <li>
+          Remove a course and its photos are deleted right away, including the
+          photos you attached to questions in that course. If you ask us to
+          delete your account, all of your photos are deleted with it.
+        </li>
+      </ul>
 
       <h2>Texting Polya</h2>
       <p>
@@ -145,8 +187,9 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <p>
-        Photon delivers texts between your phone and Polya. Anthropic writes
-        Polya&apos;s replies, the same way it does on the website. Text
+        Photon delivers texts between your phone and Polya, including any
+        photos you send. Anthropic reads those photos and writes Polya&apos;s
+        replies, the same way it does on the website. Text
         &quot;stop&quot; and Polya stops texting you first. Ask it to
         disconnect your number and the link to your account is removed.
       </p>
@@ -174,8 +217,8 @@ export default function PrivacyPage() {
       </p>
       <ul>
         <li>
-          Remove a course from your library and its materials, files, search
-          index, conversations and study mode are deleted right away.
+          Remove a course from your library and its materials, files, photos,
+          search index, conversations and study mode are deleted right away.
         </li>
         <li>
           Ask us to delete your account and we&apos;ll delete it, along with

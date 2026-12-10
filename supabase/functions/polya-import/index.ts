@@ -19,7 +19,7 @@ import {
   type KalturaMediaEntry,
 } from "../_shared/kaltura.ts";
 import { classifyContentRole } from "../_shared/content-roles.ts";
-import { PHOTOS_NEED_ACCOUNT_MESSAGE } from "../_shared/chat-images.ts";
+import { imagesFromMeta, isChatImagePath, PHOTOS_NEED_ACCOUNT_MESSAGE } from "../_shared/chat-images.ts";
 import {
   cleanUploadTitle,
   IMAGE_TOO_LARGE_MESSAGE,
@@ -1494,6 +1494,10 @@ async function handleDeleteCourse(userId: string, courseId: string): Promise<Res
   }
   // Same for large PDFs' kept OCR uploads, which live outside the database.
   await releaseCourseOcrFiles(service, userId, courseId);
+  // And the photos attached to the course's tutor and coach messages: the
+  // messages go with the course, the files would not.
+  const photos = await courseChatPhotos(userId, courseId);
+  if (photos.length > 0) await service.storage.from(STORAGE_BUCKET).remove(photos);
 
   const { error } = await service
     .from("polya_courses")
@@ -1506,6 +1510,29 @@ async function handleDeleteCourse(userId: string, courseId: string): Promise<Res
   }
 
   return json({ ok: true, course_id: courseId });
+}
+
+// Paths of the photos on the student's messages in one course's conversations.
+async function courseChatPhotos(userId: string, courseId: string): Promise<string[]> {
+  const { data: conversations } = await service
+    .from("polya_conversations")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("course_id", courseId);
+  const ids = (conversations ?? []).map((row) => row.id as string);
+  const paths = new Set<string>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data: rows } = await service
+      .from("polya_messages")
+      .select("meta")
+      .eq("user_id", userId)
+      .in("conversation_id", ids.slice(i, i + 100))
+      .not("meta->images", "is", null);
+    for (const row of rows ?? []) {
+      for (const path of imagesFromMeta(row.meta)) if (isChatImagePath(userId, path)) paths.add(path);
+    }
+  }
+  return [...paths];
 }
 
 // Seed a synthetic course directly from uploaded bytes (no Canvas) — used by the
