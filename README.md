@@ -32,7 +32,7 @@
 > [!NOTE]
 > Polya is live at [askpolya.com](https://askpolya.com) and in active development. Today each student chooses the study mode for their own courses. Instructor accounts and instructor-set rules are planned, not built. The screenshots in this README come from the real app, run locally with sample course data, and the tutor replies in them are hand-written samples, not model output.
 
-Polya is named for George Pólya, whose *How to Solve It* taught problem solving through questions. It is the tutor in **Scope**, the course workspace. Company direction lives in `../scope-docs/ROADMAP.md`. Polya is free for students.
+Polya is named for George Pólya, whose *How to Solve It* taught problem solving through questions. It is the tutor in **Scope**, the course workspace. Company direction lives in `../internal-docs/ROADMAP.md`. Polya is free for students.
 
 ## Why
 

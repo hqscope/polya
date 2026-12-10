@@ -40,6 +40,19 @@ FILE DROP PROTOCOL, and this one). Their local dirs have all drifted from remote
 - Only `.env.template` is committed. Real course files/dumps go under `data/` (gitignored —
   copyrighted material). The only committed corpus is the self-authored `fixtures/demo-course/`.
 
+## Paid model calls (HARD RULE)
+
+- `GEMINI_API_KEY` in `.env` is **polya-prod**, the same key Polya production uses. Every local
+  call bills the same Google project as production, and that project has a monthly spend cap.
+  Hitting the cap pauses the project, which takes Polya production down until the month resets.
+- **Never run a `--live` eval (`npm run eval:visuals -- --live`, or any script that calls Gemini or
+  Claude for real) unless Noel asked for a live run in the current session.** The offline mode is the
+  default. On Dec 6, 2026, a live visuals eval made about 200 gemini-4-neon calls on this key in an
+  hour, during a day that cost about $61.
+- When Noel does ask, first give an estimate (calls × models × settings, and the rough cost). Keep
+  the run small with `--only` and `--models`, and report the actual number of calls afterward.
+- Don't add other API keys to `.env`, and don't reuse polya-prod in other projects.
+
 ## Copy & code style
 
 - User-facing copy (landing, app microcopy, error messages) describes the experience, never the

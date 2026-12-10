@@ -33,7 +33,7 @@ readings, slides, pages, lecture transcripts — then helps the way a great tuto
 ## Where Polya sits in Scope
 
 Scope is building **the LMS where students actually do the work** (see
-`../../scope-docs/ROADMAP.md`). Polya is the AI layer of that course workspace — the part a
+`../../internal-docs/ROADMAP.md`). Polya is the AI layer of that course workspace — the part a
 faculty can govern.
 
 Foundation models made answers abundant; understanding is still scarce. The defensible layer is not
@@ -44,7 +44,7 @@ workspace where the work happens; Polya is the tutor that knows what the course 
 That has a consequence worth stating plainly: **Polya's instructor policy controls belong to the
 same instructor layer as grading, rubrics, and roster sync.** They are not a separate product
 surface, and the seam between "Polya the standalone site" and "the tutor inside the course" is an
-open design decision (`../../scope-docs/MASTER_PLAN.md` WS-7).
+open design decision (`../../internal-docs/MASTER_PLAN.md` WS-7).
 
 ## Motion
 
