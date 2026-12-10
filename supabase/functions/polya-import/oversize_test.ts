@@ -104,3 +104,17 @@ Deno.test("a course-website PDF of unknown size fails after the download, before
   const failed = log.find((line) => line.includes('"status":"failed"'));
   assert(failed?.includes(UPLOAD_TOO_LARGE_MESSAGE), `the source is marked failed: ${log.join(" | ")}`);
 });
+
+Deno.test("a source whose leases keep running out is given up on, without another fetch", async () => {
+  // The claim counts each lease a dead worker left behind as an attempt; at
+  // the cap the source fails instead of killing the next worker too.
+  const log = await pumpOnce({ ...source(1_000), attempts: 8 });
+  assert(!log.includes("download"), "the file is not fetched again");
+  const failed = log.find((line) => line.includes('"status":"failed"'));
+  assert(failed?.includes("after several tries"), `the source is marked failed: ${log.join(" | ")}`);
+});
+
+Deno.test("below the cap, a reclaimed source is read as usual", async () => {
+  const log = await pumpOnce({ ...source(1_000), attempts: 7 });
+  assert(log.includes("download"), `the source is fetched: ${log.join(" | ")}`);
+});

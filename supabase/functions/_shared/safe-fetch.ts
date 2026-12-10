@@ -139,10 +139,18 @@ export async function fetchPublic(
   throw new UnsafeUrlError("Too many redirects.");
 }
 
-/** Reads a response body, refusing to hold more than `maxBytes`. */
+/**
+ * Reads a response body, refusing to hold more than `maxBytes`.
+ *
+ * Each chunk is copied out as it arrives and never kept: Deno hands back
+ * small views (about 4 KB) into 64 KB buffers, so keeping the chunks held
+ * about 16 times the body. A 15 MB notebook took 245 MB that way, over the
+ * edge function's memory limit.
+ */
 export async function readCapped(response: Response, maxBytes: number): Promise<Uint8Array> {
   const declared = Number(response.headers.get("Content-Length") ?? "");
-  if (Number.isFinite(declared) && declared > maxBytes) {
+  const hasDeclared = response.headers.has("Content-Length") && Number.isFinite(declared) && declared >= 0;
+  if (hasDeclared && declared > maxBytes) {
     await response.body?.cancel().catch(() => {});
     throw new ResponseTooLargeError(maxBytes);
   }
@@ -152,25 +160,24 @@ export async function readCapped(response: Response, maxBytes: number): Promise<
     return whole;
   }
   const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
+  let out = new Uint8Array(hasDeclared ? declared : Math.min(maxBytes, 64 * 1024));
   let total = 0;
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
+    if (total + value.byteLength > maxBytes) {
       await reader.cancel().catch(() => {});
       throw new ResponseTooLargeError(maxBytes);
     }
-    chunks.push(value);
+    if (total + value.byteLength > out.byteLength) {
+      const grown = new Uint8Array(Math.min(maxBytes, Math.max(out.byteLength * 2, total + value.byteLength)));
+      grown.set(out.subarray(0, total));
+      out = grown;
+    }
+    out.set(value, total);
+    total += value.byteLength;
   }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return out;
+  return total === out.byteLength ? out : out.slice(0, total);
 }
 
 /** True when the bytes start with a PDF header. */

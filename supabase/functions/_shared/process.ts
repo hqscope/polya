@@ -62,7 +62,8 @@ import {
 // cheap steps.
 const PARSE_PAGE_BATCH = 10;
 const LEASE_MS = 2 * 60 * 1000; // matches polya_claim_import_work's 2-minute lease
-const MAX_ATTEMPTS = 8; // transient (quota/rate-limit) retries before giving up
+const MAX_ATTEMPTS = 8; // transient (quota/rate-limit) retries and lost leases before giving up
+const GAVE_UP_MESSAGE = "We couldn't finish reading this after several tries. It may be too large to read.";
 
 // Columns advance() needs off a claimed source. Exported so the background
 // pump's batch claim projects the same shape as processOneStep's single claim.
@@ -157,6 +158,14 @@ export async function advanceClaimedSource(
   connection: Connection | null,
   ctx?: AdvanceContext,
 ): Promise<ProcessResult> {
+  // The claim counts a lease that ran out as an attempt (a worker died on
+  // this source). One that keeps doing so is given up on, or its course
+  // would stay "importing" forever.
+  if ((source.attempts ?? 0) >= MAX_ATTEMPTS) {
+    console.error(`[polya-import] source ${source.id} gave up after ${source.attempts} attempts`);
+    await failSource(source.id, GAVE_UP_MESSAGE);
+    return { done: false, source_id: source.id, status: "failed" };
+  }
   try {
     const status = await advance(source, connection, ctx);
     // Release the lease so a still-in-progress source (e.g. a PDF mid-parse) can
