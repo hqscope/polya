@@ -115,6 +115,22 @@ test("zero units charge nothing", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("a call priced on its own charges its units instead of the per-page rate", async () => {
+  const { client, calls } = meter();
+  await chargeImportUnits(client, "u1", "ocr", 3, new Date(), "anthropic", 4_000);
+  assert.equal(calls[0].fn, "increment_usage_daily");
+  assert.equal(calls[0].p_units, 3, "the student's OCR page cap still counts pages");
+  assert.equal(calls[1].fn, "claim_ai_budget");
+  assert.equal(calls[1].p_units, 4_000);
+});
+
+test("a follow-up call (0 pages) charges only the budget", async () => {
+  const { client, calls } = meter();
+  await chargeImportUnits(client, "u1", "ocr", 0, new Date(), "anthropic", 250);
+  assert.deepEqual(calls.map((c) => c.fn), ["claim_ai_budget"]);
+  assert.equal(calls[0].p_units, 250);
+});
+
 test("msUntilUtcMidnight", () => {
   assert.equal(msUntilUtcMidnight(new Date(Date.UTC(2026, 0, 1, 23, 59, 0))), 60_000);
   assert.equal(msUntilUtcMidnight(new Date(Date.UTC(2026, 0, 1, 0, 0, 0))), 24 * 3_600_000);

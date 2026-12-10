@@ -27,7 +27,8 @@ import {
 import { extractPageRange, getPdfInfo } from "./pdf.ts";
 import type { PageText } from "./chunker.ts";
 import { ocrEnabled, ocrImage, ocrProvider, readPdfPages } from "./ocr.ts";
-import { addFigures } from "./ocr-pages.ts";
+import { addFigures, LARGE_PDF_BYTES } from "./ocr-pages.ts";
+import { ocrFileStore, releaseOcrFiles } from "./ocr-uploads.ts";
 import { GeminiTransientError } from "./embeddings.ts";
 import { chargeImportUnits } from "./import-caps.ts";
 import { STORAGE_FULL_MESSAGE, StorageFullError } from "./storage-quota.ts";
@@ -496,7 +497,10 @@ async function advancePdf(
         // Metered once readPdfPages knows which pages it will send. A cap
         // error is transient, so it re-queues the batch below instead of
         // being swallowed as a permanent OCR failure (which would drop pages).
-        (count) => chargeImportUnits(service, source.user_id, "ocr", count, new Date(), ocrProvider()),
+        (count, aiUnits) => chargeImportUnits(service, source.user_id, "ocr", count, new Date(), ocrProvider(), aiUnits),
+        // A large file's upload is kept across its batches (ocr-uploads.ts),
+        // tied to the hash of the bytes it was made from.
+        source.content_sha256 ? ocrFileStore(service, source, source.content_sha256) : undefined,
       );
       pages = mergePages(addFigures(range.pages, read.figures), read.transcribed);
     } catch (err) {
@@ -535,6 +539,8 @@ async function advancePdf(
     .from("polya_sources")
     .update({ pages_parsed: pagesParsed, chunks_embedded: chunksEmbedded, status })
     .eq("id", source.id);
+  // Every batch is read: drop the large file's kept OCR upload.
+  if (bytes.byteLength > LARGE_PDF_BYTES) await releaseOcrFiles(service, [source.id]);
   return status;
 }
 
@@ -911,4 +917,6 @@ async function failSource(sourceId: string, message: string, attempts?: number):
   };
   if (attempts != null) update.attempts = attempts;
   await service.from("polya_sources").update(update).eq("id", sourceId);
+  // A failed large PDF may still hold a kept OCR upload; "retry failed" re-reads from scratch.
+  await releaseOcrFiles(service, [sourceId]);
 }

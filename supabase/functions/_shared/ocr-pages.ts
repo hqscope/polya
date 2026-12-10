@@ -6,6 +6,7 @@
 // the model is asked to transcribe the wanted pages, marking each with a
 // `=== PAGE n ===` line. These helpers build that prompt and read it back.
 
+import { UNITS_PER_DOLLAR } from "./ai-budget.ts";
 import type { PageText } from "./chunker.ts";
 
 export const PAGE_MARKER_PREFIX = "=== PAGE ";
@@ -23,6 +24,35 @@ export const LARGE_PDF_BYTES = 6 * 1024 * 1024;
  * until 2026-11-02, which silently skipped the image-only slides of every
  * deck over 6 MB and 100 pages. */
 export const WHOLE_DOC_MAX_PAGES = 600;
+
+/** Input tokens one PDF page adds to a whole-document request. A one-page
+ * OCR call measured ~1,730 tokens in, prompt included (data/ocr-eval,
+ * 2026-10-07); 2,000 leaves room for dense pages. */
+export const WHOLE_DOC_TOKENS_PER_PAGE = 2_000;
+/** The page-range prompt and request overhead around the document. */
+const WHOLE_DOC_PROMPT_TOKENS = 500;
+/** claude-haiku-5-5 list prices, dollars per million tokens. A request over
+ * 100k input tokens is billed at the long-context rate, input and output. */
+const HAIKU_55 = { input: 0.1, output: 0.5, longInput: 0.5, longOutput: 2.5, longAbove: 100_000 } as const;
+/** A 5-minute prompt-cache write bills input at 1.25x. */
+const CACHE_WRITE_FACTOR = 1.25;
+
+/**
+ * Budget units (ai-budget.ts) for ONE whole-document OCR call on a
+ * `totalPages`-page file. Every call bills the whole file as input, however
+ * few pages it asks for, so this is charged per call, not per target page.
+ * Conservative: the full output allowance, no credit for cache reads, and the
+ * write premium when the call carries a breakpoint.
+ */
+export function wholeDocumentCallUnits(totalPages: number, maxOutputTokens: number, cacheWrite = false): number {
+  const pages = Number.isFinite(totalPages) && totalPages > 0 ? Math.ceil(totalPages) : 1;
+  const input = pages * WHOLE_DOC_TOKENS_PER_PAGE + WHOLE_DOC_PROMPT_TOKENS;
+  const output = Number.isFinite(maxOutputTokens) && maxOutputTokens > 0 ? maxOutputTokens : 0;
+  const long = input > HAIKU_55.longAbove;
+  const dollars = (input * (long ? HAIKU_55.longInput : HAIKU_55.input) * (cacheWrite ? CACHE_WRITE_FACTOR : 1) +
+    output * (long ? HAIKU_55.longOutput : HAIKU_55.output)) / 1_000_000;
+  return Math.max(1, Math.ceil(Math.round(dollars * UNITS_PER_DOLLAR * 1_000_000) / 1_000_000));
+}
 
 /** Lines that describe a picture start with this, so they can be told apart from transcribed text. */
 export const FIGURE_LINE_PREFIX = "Figure:";

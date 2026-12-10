@@ -137,6 +137,20 @@ Deno.test("estimateModelUnits charges input plus the full output allowance", () 
   assert(estimateModelUnits("gemini-2.5-flash", 15_000, 8_192) === 220, "flash parse");
   // Sonnet 5 tutor ceiling: 42k chars = 14k tokens = $0.028; 2,048 out = $0.02048.
   assert(estimateModelUnits("claude-sonnet-5", 42_000, 2_048) === 485, "sonnet 5 turn");
+  // Gemini 4 Neon, same tutor ceiling: 14k tokens at $3/M = $0.042; 2,048 out at $15/M = $0.03072.
+  // Total $0.07272 -> 727.2 units -> 728, half again Sonnet 5's.
+  assert(estimateModelUnits("gemini-4-neon", 42_000, 2_048) === 728, "gemini 4 neon turn");
+});
+
+Deno.test("Haiku 5.5 over 100k input tokens bills input and output at the long rate", () => {
+  // 300,000 chars = exactly 100k tokens: still the short rate. $0.01 in + $0.002048 out -> 121.
+  assert(estimateModelUnits("claude-haiku-5-5", 300_000, 4_096) === 121, "at the line");
+  // 300,003 chars = 100,001 tokens at $0.50/M = $0.0500005; 4,096 out at $2.50/M = $0.01024 -> 603.
+  assert(estimateModelUnits("claude-haiku-5-5", 300_003, 4_096) === 603, "just over");
+  // A full Course Brain corpus: 900k chars = 300k tokens = $0.15, plus $0.01024 -> 1,603.
+  assert(estimateModelUnits("claude-haiku-5-5", 900_000, 4_096) === 1_603, "haiku 5.5 full corpus");
+  // Models with one rate card are unchanged at the same size.
+  assert(estimateModelUnits("claude-haiku-4-5", 900_000, 4_096) === 3_205, "haiku 4.5 has no long rate");
 });
 
 Deno.test("estimateModelUnits is at least 1 and prices unknown models high", () => {

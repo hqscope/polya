@@ -65,9 +65,20 @@ test("replies: JSON text is parsed; refusals and cut-offs are failures", () => {
   const ok = readJsonReply({
     stop_reason: "end_turn",
     content: [{ type: "thinking", thinking: "" }, { type: "text", text: '{"topics":' }, { type: "text", text: "[]}" }],
-    usage: { input_tokens: 10, output_tokens: 5 },
+    usage: { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 300, cache_read_input_tokens: 1200 },
   });
-  assert.deepEqual(ok, { ok: true, value: { topics: [] }, usage: { input_tokens: 10, output_tokens: 5 } });
+  assert.deepEqual(ok, {
+    ok: true,
+    value: { topics: [] },
+    usage: { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 300, cache_read_input_tokens: 1200 },
+  });
+  const noCache = readJsonReply({ stop_reason: "end_turn", content: [{ type: "text", text: "{}" }], usage: { input_tokens: 1 } });
+  assert.deepEqual((noCache as { usage: unknown }).usage, {
+    input_tokens: 1,
+    output_tokens: 0,
+    cache_creation_input_tokens: 0,
+    cache_read_input_tokens: 0,
+  });
   assert.deepEqual(readJsonReply({ stop_reason: "refusal", stop_details: { category: "bio" }, content: [] }), {
     ok: false,
     failure: "refusal",

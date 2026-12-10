@@ -365,8 +365,10 @@ async function sourceText(userId: string, sourceId: string, maxChars: number): P
   return text.slice(0, maxChars);
 }
 
-/** Small formula-sheet PDFs ride along whole; anything else as its text. */
-async function formulaSheetInputs(userId: string, sheets: SourceRow[]): Promise<{
+/** Small formula-sheet PDFs ride along whole; anything else as its text.
+ * `cache` puts a breakpoint after the documents; leave it off for a call
+ * nothing reads back, since a cache write costs more than plain input. */
+async function formulaSheetInputs(userId: string, sheets: SourceRow[], cache = true): Promise<{
   documents: DocumentBlock[];
   excerpts: Excerpt[];
   docChars: number;
@@ -395,7 +397,9 @@ async function formulaSheetInputs(userId: string, sheets: SourceRow[]): Promise<
   }
   // One cache breakpoint after the documents: the same exam's sheets repeat
   // across calls, so later calls within a few minutes read them from cache.
-  if (documents.length > 0) documents[documents.length - 1]!.cache_control = { type: "ephemeral" };
+  // The cache is a prefix match and the system prompt comes first, so a
+  // writer call reads only an earlier writer call's entry (checker likewise).
+  if (cache && documents.length > 0) documents[documents.length - 1]!.cache_control = { type: "ephemeral" };
   return { documents, excerpts, docChars };
 }
 
@@ -410,7 +414,7 @@ async function budgetedCall(
 ): Promise<ClaudeJsonResult | "busy"> {
   const units = estimateModelUnits(STUDY_MODEL, inputChars, call.maxTokens);
   if ((await claimAiBudget(service, "anthropic", userId, units)) !== "ok") return "busy";
-  return await callClaudeJson({
+  const result = await callClaudeJson({
     apiKey: ANTHROPIC_KEY,
     model: STUDY_MODEL,
     system: args.system,
@@ -420,6 +424,13 @@ async function budgetedCall(
     effort: call.effort,
     timeoutMs: call.timeoutMs,
   });
+  if (result.ok) {
+    const u = result.usage;
+    console.info(
+      `[polya-study] usage: in ${u.input_tokens}, out ${u.output_tokens}, cache write ${u.cache_creation_input_tokens}, cache read ${u.cache_read_input_tokens}`,
+    );
+  }
+  return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -463,7 +474,8 @@ async function proposeTopics(userId: string, examId: string): Promise<Response> 
       .limit(6),
   ]);
   const fileRows = (files ?? []) as { id: string; title: string; module_name: string | null }[];
-  const sheetInputs = await formulaSheetInputs(userId, sheets);
+  // Topics are proposed once per exam, so nothing reads a document cache back.
+  const sheetInputs = await formulaSheetInputs(userId, sheets, false);
   const pastExcerpts = await Promise.all(
     pastExams.slice(0, PAST_EXAMS_MAX).map(async (s) => ({ title: s.title, text: await sourceText(userId, s.id, 2_500) })),
   );

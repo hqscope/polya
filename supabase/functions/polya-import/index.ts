@@ -76,6 +76,7 @@ import {
 import { WEB_ORIGINS } from "../_shared/web-sources.ts";
 import { bearerToken, secretMatches } from "../_shared/service-role.ts";
 import { nextPumpMove } from "../_shared/pump-plan.ts";
+import { releaseCourseOcrFiles } from "../_shared/ocr-uploads.ts";
 
 // Local-only escape hatch so the mock-Canvas integration test can point a
 // connection at 127.0.0.1. Never set in the deployed project.
@@ -1491,6 +1492,8 @@ async function handleDeleteCourse(userId: string, courseId: string): Promise<Res
     // Best-effort: a failed file delete must not block removing the course.
     await service.storage.from(STORAGE_BUCKET).remove(paths);
   }
+  // Same for large PDFs' kept OCR uploads, which live outside the database.
+  await releaseCourseOcrFiles(service, userId, courseId);
 
   const { error } = await service
     .from("polya_courses")

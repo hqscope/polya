@@ -29,6 +29,7 @@ import {
   LARGE_PDF_BYTES,
   splitPageMarkers,
   WHOLE_DOC_MAX_PAGES,
+  wholeDocumentCallUnits,
   wholeDocumentPrompt,
 } from "./ocr-pages.ts";
 
@@ -117,7 +118,24 @@ async function throwForStatus(provider: AiProvider, response: Response): Promise
       daily: provider === "gemini" && isDailyQuotaBody(detail),
     });
   }
-  throw new Error(message);
+  throw new OcrRequestError(message, response.status);
+}
+
+/** A refused OCR request that won't succeed by retrying as is. */
+class OcrRequestError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "OcrRequestError";
+    this.status = status;
+  }
+}
+
+/** The request named a Files API upload that no longer exists (deleted or expired). */
+function isFileGone(err: unknown): boolean {
+  if (!(err instanceof OcrRequestError)) return false;
+  if (err.status === 404) return true;
+  return err.status === 400 && /file/i.test(err.message) && /not[ _]found|does not exist|expired|deleted/i.test(err.message);
 }
 
 type AnthropicDocumentSource =
@@ -125,7 +143,7 @@ type AnthropicDocumentSource =
   | { type: "file"; file_id: string };
 
 type AnthropicInputBlock =
-  | { type: "document"; source: AnthropicDocumentSource }
+  | { type: "document"; source: AnthropicDocumentSource; cache_control?: { type: "ephemeral" } }
   | { type: "image"; source: { type: "base64"; media_type: "image/jpeg"; data: string } };
 
 // Haiku 5.5: adaptive thinking is on by default and sampling parameters are
@@ -185,14 +203,18 @@ async function ocrWithAnthropic(pdfBytes: Uint8Array): Promise<string> {
   );
 }
 
+/** Every upload asks to expire this long after it's made: the backstop for an
+ * upload that a crash or a removed source never gets to delete. */
+export const OCR_UPLOAD_TTL_SECONDS = 3600;
+
 // Files API (GA, no beta header): the raw bytes go up as multipart, which is
 // a copy rather than a parse, so a 30 MB scan costs almost no CPU here. The
-// file is scoped to the workspace, so it is deleted again as soon as the
-// transcription returns, with a one-hour expiry as the backstop.
+// file is scoped to the workspace, so it is deleted once the file's import is
+// done with it (ocrWholeDocument), with the expiry as the backstop.
 async function uploadToAnthropicFiles(pdfBytes: ArrayBuffer): Promise<string> {
   const form = new FormData();
   form.append("file", new Blob([pdfBytes], { type: "application/pdf" }), "source.pdf");
-  form.append("expires_in_seconds", "3600");
+  form.append("expires_in_seconds", String(OCR_UPLOAD_TTL_SECONDS));
   const response = await geminiFetchWithRetry(ANTHROPIC_FILES_ENDPOINT, {
     method: "POST",
     headers: { "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
@@ -204,15 +226,42 @@ async function uploadToAnthropicFiles(pdfBytes: ArrayBuffer): Promise<string> {
   return data.id;
 }
 
-async function deleteAnthropicFile(fileId: string): Promise<void> {
+/** Deletes an upload. Never throws: a failure is logged and the upload expires on its own. */
+export async function deleteOcrUpload(fileId: string): Promise<void> {
   try {
-    await fetch(`${ANTHROPIC_FILES_ENDPOINT}/${fileId}`, {
+    const response = await fetch(`${ANTHROPIC_FILES_ENDPOINT}/${fileId}`, {
       method: "DELETE",
       headers: { "x-api-key": ANTHROPIC_KEY, "anthropic-version": "2023-06-01" },
     });
-  } catch {
+    await response.body?.cancel();
+    if (!response.ok && response.status !== 404) {
+      console.warn(`[polya-import] couldn't delete uploaded file ${fileId} (${response.status}); it expires within the hour`);
+    }
+  } catch (err) {
     // Best effort; the upload expires on its own within the hour.
+    console.warn(`[polya-import] couldn't delete uploaded file ${fileId}; it expires within the hour:`, err);
   }
+}
+
+/** Errors that re-queue the batch: OCR rate limits and 5xx, and the import
+ * meters' daily-cap and budget errors (import-caps.ts), all `transient: true`. */
+function isTransientError(err: unknown): boolean {
+  return typeof err === "object" && err !== null && (err as { transient?: unknown }).transient === true;
+}
+
+/**
+ * Keeps one upload of a large file across its parse batches, which run in
+ * separate pump invocations (ocr-uploads.ts implements it over the database).
+ */
+export interface WholeDocFileStore {
+  /** The upload an earlier batch kept for these exact bytes, if it's still usable. */
+  load(): Promise<string | null>;
+  /** Keeps `fileId` for later batches. False when another worker already kept
+   * one: this batch's upload is then its own and is deleted after it. */
+  save(fileId: string): Promise<boolean>;
+  /** Swaps a kept upload that turned out to be gone for a new one. False when
+   * the kept row changed meanwhile (the new upload is then this batch's own). */
+  replace(oldId: string, newId: string): Promise<boolean>;
 }
 
 // Large scans: one request per parse batch with the whole file attached by
@@ -220,15 +269,34 @@ async function deleteAnthropicFile(fileId: string): Promise<void> {
 // pages transcribed in full, and slide-like pages (text already read) for
 // their pictures only. Every page of the file counts as input tokens on each
 // call, so this is only used where slicing would exceed the CPU budget
-// (LARGE_PDF_BYTES).
+// (LARGE_PDF_BYTES), and each call is charged for the whole file
+// (wholeDocumentCallUnits): the main call by readPdfPages, each one-page retry
+// through `chargeCall` before it runs.
+//
+// With a `store`, the first batch's upload is kept and every later batch reuses
+// it, and the document block carries a cache breakpoint (5-minute TTL: batches
+// run back to back), so each batch after the first reads the file from the
+// prompt cache. A kept upload that turns out to be gone is uploaded again once.
+// An upload that isn't kept (no store, or another worker kept one first) is
+// deleted when the batch ends; a kept one is deleted when the source finishes
+// or fails (process.ts, releaseOcrFiles).
 async function ocrWholeDocument(
   bytes: ArrayBuffer,
   pageNums: number[],
   totalPages: number,
-  figurePages: number[] = [],
+  figurePages: number[],
+  chargeCall: (units: number) => Promise<void>,
+  store?: WholeDocFileStore,
 ): Promise<PdfPagesRead> {
-  const fileId = await uploadToAnthropicFiles(bytes);
-  const source = { type: "document", source: { type: "file", file_id: fileId } } as const;
+  let fileId = store ? await store.load() : null;
+  let reused = fileId !== null;
+  let kept = reused;
+  if (!fileId) {
+    fileId = await uploadToAnthropicFiles(bytes);
+    kept = store ? await store.save(fileId) : false;
+  }
+  const document = () =>
+    ({ type: "document", source: { type: "file", file_id: fileId! }, cache_control: { type: "ephemeral" } }) as const;
   const sort = (text: string, transcribe: number[], figures: number[]): PdfPagesRead => {
     const split = splitPageMarkers(text, [...transcribe, ...figures], 1);
     return {
@@ -239,13 +307,24 @@ async function ocrWholeDocument(
         .filter((p) => p.text.length > 0),
     };
   };
+  // A reused upload can be gone (expired, or deleted by a worker that
+  // finished the source). Upload again once and keep the new one instead.
+  const transcribe = async (prompt: string, maxTokens: number): Promise<string> => {
+    try {
+      return await anthropicTranscribe(document(), prompt, maxTokens);
+    } catch (err) {
+      if (!reused || !isFileGone(err)) throw err;
+      console.warn(`[polya-import] kept upload ${fileId} is gone; uploading the file again`);
+      const stale = fileId!;
+      fileId = await uploadToAnthropicFiles(bytes);
+      reused = false;
+      kept = store ? await store.replace(stale, fileId) : false;
+      return await anthropicTranscribe(document(), prompt, maxTokens);
+    }
+  };
   try {
     try {
-      const text = await anthropicTranscribe(
-        source,
-        wholeDocumentPrompt(pageNums, totalPages, figurePages),
-        WHOLE_DOC_MAX_OUTPUT_TOKENS,
-      );
+      const text = await transcribe(wholeDocumentPrompt(pageNums, totalPages, figurePages), WHOLE_DOC_MAX_OUTPUT_TOKENS);
       return sort(text, pageNums, figurePages);
     } catch (err) {
       // Transcribing ten pages of a published book at once trips an output
@@ -263,9 +342,10 @@ async function ocrWholeDocument(
         ...figurePages.map((pageNum) => ({ pageNum, figure: true })),
       ];
       for (const { pageNum, figure } of singles) {
+        // Outside the try: a daily-cap or budget error re-queues the batch.
+        await chargeCall(wholeDocumentCallUnits(totalPages, MAX_OUTPUT_TOKENS, true));
         try {
-          const text = await anthropicTranscribe(
-            source,
+          const text = await transcribe(
             figure ? wholeDocumentPrompt([], totalPages, [pageNum]) : wholeDocumentPrompt([pageNum], totalPages),
             MAX_OUTPUT_TOKENS,
           );
@@ -273,7 +353,7 @@ async function ocrWholeDocument(
           out.transcribed.push(...one.transcribed);
           out.figures.push(...one.figures);
         } catch (pageErr) {
-          if (pageErr instanceof OcrTransientError) throw pageErr;
+          if (isTransientError(pageErr)) throw pageErr;
           console.warn(`[polya-import] OCR skipped page ${pageNum} of a large file:`, pageErr);
           // A single page still blocked means the filter is about the work
           // itself (a published book), so the rest of the batch will be too;
@@ -284,7 +364,7 @@ async function ocrWholeDocument(
       return out;
     }
   } finally {
-    await deleteAnthropicFile(fileId);
+    if (!kept) await deleteOcrUpload(fileId!);
   }
 }
 
@@ -459,14 +539,20 @@ export function pagesWithPictures(doc: PDFDocument, pageNums: readonly number[])
 // their pictures, keeping only candidates that really draw a content-sized
 // image so a text-only slide costs nothing. `charge` meters the pages about to
 // be sent, before any model call; its daily-cap error is transient, so the
-// pump re-queues the batch. Blank and declined pages are dropped. No-op when
-// no provider key is set, so local/offline runs and the eval harness work.
+// pump re-queues the batch. `aiUnits`, when given, is what the call costs the
+// project-wide budget in place of the flat per-page rate: whole-document calls
+// bill the whole file, not just the pages asked for. A later call with
+// pages = 0 charges only `aiUnits`. `store` keeps a large file's upload
+// between batches (WholeDocFileStore). Blank and declined pages are dropped.
+// No-op when no provider key is set, so local/offline runs and the eval
+// harness work.
 export async function readPdfPages(
   bytes: ArrayBuffer,
   transcribe: number[],
   figureCandidates: number[],
   totalPages: number,
-  charge: (pages: number) => Promise<void>,
+  charge: (pages: number, aiUnits?: number) => Promise<void>,
+  store?: WholeDocFileStore,
 ): Promise<PdfPagesRead> {
   const none: PdfPagesRead = { transcribed: [], figures: [] };
   if (!ocrEnabled() || (transcribe.length === 0 && figureCandidates.length === 0)) return none;
@@ -484,11 +570,15 @@ export async function readPdfPages(
       );
       return none;
     }
-    await charge(transcribe.length + figureCandidates.length);
+    // The call carries a cache breakpoint, so it is priced as a cache write.
+    await charge(
+      transcribe.length + figureCandidates.length,
+      wholeDocumentCallUnits(totalPages, WHOLE_DOC_MAX_OUTPUT_TOKENS, true),
+    );
     try {
-      return await ocrWholeDocument(bytes, transcribe, totalPages, figureCandidates);
+      return await ocrWholeDocument(bytes, transcribe, totalPages, figureCandidates, (units) => charge(0, units), store);
     } catch (err) {
-      if (err instanceof OcrTransientError) throw err;
+      if (isTransientError(err)) throw err;
       console.error(`[polya-import] OCR skipped pages ${[...transcribe, ...figureCandidates].join(",")} of a large file:`, err);
       return none;
     }

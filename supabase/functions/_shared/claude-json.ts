@@ -34,14 +34,22 @@ export type ClaudeJsonFailure =
   | "overloaded"
   | "http";
 
+/** Token usage for one call, including what was written to and read from the prompt cache. */
+export interface ClaudeJsonUsage {
+  input_tokens: number;
+  output_tokens: number;
+  cache_creation_input_tokens: number;
+  cache_read_input_tokens: number;
+}
+
 export type ClaudeJsonResult =
-  | { ok: true; value: unknown; usage: { input_tokens: number; output_tokens: number } }
+  | { ok: true; value: unknown; usage: ClaudeJsonUsage }
   | { ok: false; failure: ClaudeJsonFailure; detail: string };
 
 /** Reads a /v1/messages reply body into the parsed JSON it was asked for. */
 export function readJsonReply(
   data: unknown,
-): { ok: true; value: unknown; usage: { input_tokens: number; output_tokens: number } } | {
+): { ok: true; value: unknown; usage: ClaudeJsonUsage } | {
   ok: false;
   failure: "refusal" | "max_tokens" | "bad_json";
   detail: string;
@@ -50,7 +58,12 @@ export function readJsonReply(
     stop_reason?: unknown;
     stop_details?: { category?: unknown } | null;
     content?: unknown;
-    usage?: { input_tokens?: unknown; output_tokens?: unknown };
+    usage?: {
+      input_tokens?: unknown;
+      output_tokens?: unknown;
+      cache_creation_input_tokens?: unknown;
+      cache_read_input_tokens?: unknown;
+    };
   };
   if (body.stop_reason === "refusal") {
     return { ok: false, failure: "refusal", detail: String(body.stop_details?.category ?? "refusal") };
@@ -70,6 +83,8 @@ export function readJsonReply(
     const usage = {
       input_tokens: Number(body.usage?.input_tokens ?? 0) || 0,
       output_tokens: Number(body.usage?.output_tokens ?? 0) || 0,
+      cache_creation_input_tokens: Number(body.usage?.cache_creation_input_tokens ?? 0) || 0,
+      cache_read_input_tokens: Number(body.usage?.cache_read_input_tokens ?? 0) || 0,
     };
     return { ok: true, value, usage };
   } catch {

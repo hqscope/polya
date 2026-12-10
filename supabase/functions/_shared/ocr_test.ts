@@ -117,3 +117,227 @@ Deno.test("nothing to send: no charge and no calls", async () => {
   assertEquals(charged, 0);
   assertEquals(read, { transcribed: [], figures: [] });
 });
+
+Deno.test("large files without a store: whole-file pricing per call, cached calls on one upload, deleted after", async () => {
+  const realFetch = globalThis.fetch;
+  const requests: { url: string; method: string; body?: Record<string, unknown> }[] = [];
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    const json = (data: unknown, status = 200) =>
+      Promise.resolve(new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } }));
+    if (url.endsWith("/v1/files") && method === "POST") {
+      requests.push({ url, method });
+      return json({ id: "file_1" });
+    }
+    if (url.includes("/v1/files/")) {
+      requests.push({ url, method });
+      return json({ id: "file_1", type: "file_deleted" });
+    }
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    requests.push({ url, method, body });
+    const content = (body.messages as { content: { type: string; text?: string }[] }[])[0]!.content;
+    const prompt = content.find((block) => block.type === "text")!.text!;
+    // The ten-page request trips the output filter; one page at a time passes.
+    if (prompt.includes("pages 1, 2")) return json({ error: { message: "Output blocked by content filtering policy" } }, 400);
+    const page = prompt.match(/page (\d+) \(1-indexed\)/)![1];
+    return json({ stop_reason: "end_turn", content: [{ type: "text", text: `=== PAGE ${page} ===\nNotes on page ${page}, long enough` }] });
+  }) as typeof fetch;
+  try {
+    const { LARGE_PDF_BYTES, wholeDocumentCallUnits } = await import("./ocr-pages.ts");
+    const charges: [number, number | undefined][] = [];
+    const read = await readPdfPages(new ArrayBuffer(LARGE_PDF_BYTES + 1), [1, 2], [], 300, async (pages, units) => {
+      charges.push([pages, units]);
+    });
+    assertEquals(read.transcribed.map((p) => p.pageNum), [1, 2]);
+    // The main call, then one charge per one-page retry, each for the whole file.
+    assertEquals(charges, [
+      [2, wholeDocumentCallUnits(300, 16_384, true)],
+      [0, wholeDocumentCallUnits(300, 8_192, true)],
+      [0, wholeDocumentCallUnits(300, 8_192, true)],
+    ]);
+    assertEquals(requests.filter((r) => r.url.endsWith("/v1/files")).length, 1, "one upload");
+    const calls = requests.filter((r) => r.body).map((r) => (r.body!.messages as { content: Record<string, unknown>[] }[])[0]!.content[0]!);
+    assertEquals(calls.length, 3);
+    assertEquals(calls.map((block) => (block.source as { file_id: string }).file_id), ["file_1", "file_1", "file_1"]);
+    assertEquals(calls.map((block) => block.cache_control ?? null), [{ type: "ephemeral" }, { type: "ephemeral" }, { type: "ephemeral" }]);
+    assertEquals(requests.filter((r) => r.method === "DELETE").length, 1, "deleted once, after the batch");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+Deno.test("large files: a budget refusal on a retry re-queues the batch and still deletes the upload", async () => {
+  const realFetch = globalThis.fetch;
+  let deletes = 0;
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const json = (data: unknown, status = 200) =>
+      Promise.resolve(new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } }));
+    if (url.endsWith("/v1/files")) return json({ id: "file_2" });
+    if (url.includes("/v1/files/")) {
+      deletes++;
+      return json({});
+    }
+    return json({ error: { message: "Output blocked by content filtering policy" } }, 400);
+  }) as typeof fetch;
+  try {
+    const { LARGE_PDF_BYTES } = await import("./ocr-pages.ts");
+    const busy = Object.assign(new Error("budget spent"), { transient: true, daily: true });
+    let threw: unknown = null;
+    try {
+      await readPdfPages(new ArrayBuffer(LARGE_PDF_BYTES + 1), [1, 2], [], 300, async (pages) => {
+        if (pages === 0) throw busy;
+      });
+    } catch (err) {
+      threw = err;
+    }
+    assertEquals(threw, busy);
+    assertEquals(deletes, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+// --- one upload across batches (WholeDocFileStore) --------------------------------
+
+type FakeStore = {
+  kept: string | null;
+  saveResult?: boolean;
+  replaceResult?: boolean;
+  log: string[];
+  load(): Promise<string | null>;
+  save(id: string): Promise<boolean>;
+  replace(oldId: string, newId: string): Promise<boolean>;
+};
+
+function fakeStore(kept: string | null, opts: { saveResult?: boolean; replaceResult?: boolean } = {}): FakeStore {
+  return {
+    kept,
+    log: [],
+    async load() {
+      this.log.push("load");
+      return this.kept;
+    },
+    async save(id) {
+      this.log.push(`save ${id}`);
+      if (opts.saveResult === false) return false;
+      this.kept = id;
+      return true;
+    },
+    async replace(oldId, newId) {
+      this.log.push(`replace ${oldId}->${newId}`);
+      if (opts.replaceResult === false) return false;
+      this.kept = newId;
+      return true;
+    },
+  };
+}
+
+/** Answers uploads with file_1, file_2, ... and transcriptions per `gone` (file ids that 404). */
+function fakeAnthropic(gone: string[] = []) {
+  const log: string[] = [];
+  let uploads = 0;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    const json = (data: unknown, status = 200) =>
+      Promise.resolve(new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } }));
+    if (url.endsWith("/v1/files") && method === "POST") {
+      uploads++;
+      log.push(`upload file_${uploads}`);
+      return json({ id: `file_${uploads}` });
+    }
+    if (url.includes("/v1/files/") && method === "DELETE") {
+      log.push(`delete ${url.split("/").pop()}`);
+      return json({});
+    }
+    const body = JSON.parse(String(init?.body)) as { messages: { content: Record<string, unknown>[] }[] };
+    const doc = body.messages[0]!.content[0]!;
+    const fileId = (doc.source as { file_id: string }).file_id;
+    log.push(`call ${fileId}${doc.cache_control ? " cached" : ""}`);
+    if (gone.includes(fileId)) {
+      return json({ type: "error", error: { type: "not_found_error", message: `File not found: ${fileId}` } }, 404);
+    }
+    return json({ stop_reason: "end_turn", content: [{ type: "text", text: "=== PAGE 11 ===\nNotes on page eleven" }] });
+  }) as typeof fetch;
+  return { log, restore: () => (globalThis.fetch = realFetch) };
+}
+
+async function largeBatch(store: FakeStore) {
+  const { LARGE_PDF_BYTES } = await import("./ocr-pages.ts");
+  return await readPdfPages(new ArrayBuffer(LARGE_PDF_BYTES + 1), [11], [], 300, async () => {}, store);
+}
+
+Deno.test("first batch uploads and keeps the file; it isn't deleted after the batch", async () => {
+  const api = fakeAnthropic();
+  try {
+    const store = fakeStore(null);
+    const read = await largeBatch(store);
+    assertEquals(read.transcribed.map((p) => p.pageNum), [11]);
+    assertEquals(store.log, ["load", "save file_1"]);
+    assertEquals(api.log, ["upload file_1", "call file_1 cached"]);
+  } finally {
+    api.restore();
+  }
+});
+
+Deno.test("a later batch reuses the kept upload: no upload, no delete, cached document", async () => {
+  const api = fakeAnthropic();
+  try {
+    const store = fakeStore("file_kept");
+    await largeBatch(store);
+    await largeBatch(store);
+    assertEquals(store.log, ["load", "load"]);
+    assertEquals(api.log, ["call file_kept cached", "call file_kept cached"]);
+  } finally {
+    api.restore();
+  }
+});
+
+Deno.test("losing the race to keep an upload: this batch uses its own and deletes it after", async () => {
+  const api = fakeAnthropic();
+  try {
+    const store = fakeStore(null, { saveResult: false });
+    await largeBatch(store);
+    assertEquals(api.log, ["upload file_1", "call file_1 cached", "delete file_1"]);
+  } finally {
+    api.restore();
+  }
+});
+
+Deno.test("a kept upload that's gone is uploaded again once and the new one is kept", async () => {
+  const api = fakeAnthropic(["file_old"]);
+  try {
+    const store = fakeStore("file_old");
+    const read = await largeBatch(store);
+    assertEquals(read.transcribed.map((p) => p.pageNum), [11]);
+    assertEquals(store.log, ["load", "replace file_old->file_1"]);
+    assertEquals(store.kept, "file_1");
+    assertEquals(api.log, ["call file_old cached", "upload file_1", "call file_1 cached"]);
+  } finally {
+    api.restore();
+  }
+});
+
+Deno.test("a gone upload whose row changed meanwhile: the new upload is deleted after the batch", async () => {
+  const api = fakeAnthropic(["file_old"]);
+  try {
+    await largeBatch(fakeStore("file_old", { replaceResult: false }));
+    assertEquals(api.log, ["call file_old cached", "upload file_1", "call file_1 cached", "delete file_1"]);
+  } finally {
+    api.restore();
+  }
+});
+
+Deno.test("a fresh upload that 404s is not uploaded again (only a reused one is)", async () => {
+  const api = fakeAnthropic(["file_1"]);
+  try {
+    const read = await largeBatch(fakeStore(null));
+    assertEquals(read, { transcribed: [], figures: [] });
+    assertEquals(api.log, ["upload file_1", "call file_1 cached"]);
+  } finally {
+    api.restore();
+  }
+});

@@ -81,7 +81,9 @@ export class ImportMeterUnavailableError extends Error {
  * over the cap (DailyImportCapError) or the meter can't be read
  * (ImportMeterUnavailableError). Call it BEFORE doing the work it meters.
  * `ocrProvider` names the project-wide budget OCR pages draw on (ocr.ts
- * decides which model transcribes them).
+ * decides which model transcribes them). `ocrAiUnits` replaces the flat
+ * per-page rate for a call priced on its own (whole-document OCR bills the
+ * whole file); with `units` 0 it charges only that, for a follow-up call.
  */
 export async function chargeImportUnits(
   client: RpcClient,
@@ -90,16 +92,19 @@ export async function chargeImportUnits(
   units: number,
   now: Date = new Date(),
   ocrProvider: AiProvider = "gemini",
+  ocrAiUnits?: number,
 ): Promise<void> {
-  if (units <= 0) return;
-  const { bucket, cap } = BUCKETS[unit];
-  const total = await incrementUsageDaily(client, userId, bucket, Math.ceil(units));
-  if (total === null) throw new ImportMeterUnavailableError();
-  if (total > cap) throw new DailyImportCapError(unit, now);
+  if (units > 0) {
+    const { bucket, cap } = BUCKETS[unit];
+    const total = await incrementUsageDaily(client, userId, bucket, Math.ceil(units));
+    if (total === null) throw new ImportMeterUnavailableError();
+    if (total > cap) throw new DailyImportCapError(unit, now);
+  }
   // OCR pages are model calls, so they also draw on the project-wide budget,
   // after the user's own cap has passed.
   if (unit === "ocr") {
-    await chargeAiBudget(client, userId, Math.ceil(units) * OCR_PAGE_UNITS, now, ocrProvider);
+    const aiUnits = ocrAiUnits ?? Math.max(0, Math.ceil(units)) * OCR_PAGE_UNITS;
+    if (aiUnits > 0) await chargeAiBudget(client, userId, Math.ceil(aiUnits), now, ocrProvider);
   }
 }
 

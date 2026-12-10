@@ -37,19 +37,34 @@ export const UNITS_PER_DOLLAR = 10_000;
 /** Deliberately low chars-per-token, so token estimates run high. */
 export const CHARS_PER_TOKEN_ESTIMATE = 3;
 
+/** A list price, dollars per million tokens. `long` is a second rate card for
+ * requests whose input runs over `long.above` tokens: input and output both
+ * bill at its rates. */
+export type ModelPrice = {
+  input: number;
+  output: number;
+  long?: { above: number; input: number; output: number };
+};
+
 /** List prices, dollars per million tokens (Anthropic cached 2026-06-24,
- * Haiku 5.5 added 2026-10-07; Gemini per plans/september-2026/COSTS.md).
- * gemini-2.5-pro's >200k-token tier doesn't apply: gemini-proxy caps input at
- * 120k characters. Haiku 5.5's >100k-token rate card doesn't apply either:
- * every caller here stays well under 100k tokens per request. */
-export const MODEL_PRICES: Readonly<Record<string, { input: number; output: number }>> = {
+ * Haiku 5.5 added 2026-10-07, its long-input rate 2026-11-14; Gemini per
+ * plans/september-2026/COSTS.md). gemini-2.5-pro's >200k-token tier doesn't
+ * apply: gemini-proxy caps input at 120k characters. Haiku 5.5 bills a request
+ * over 100k input tokens at $0.50 / $2.50; estimateModelUnits applies that
+ * rate when the input estimate crosses the line (a whole Course Brain corpus
+ * does). Polya's whole-document OCR prices its own calls from page counts
+ * (ocr-pages.ts wholeDocumentCallUnits). gemini-4-neon per Google's pricing
+ * page (paid tier, 2026-12-06): $3 / $15, thinking billed as output, no
+ * long-prompt tier; its implicit-cache rate ($0.15) gets no credit here. */
+export const MODEL_PRICES: Readonly<Record<string, ModelPrice>> = {
   "claude-haiku-4-5": { input: 1, output: 5 },
-  "claude-haiku-5-5": { input: 0.1, output: 0.5 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, long: { above: 100_000, input: 0.5, output: 2.5 } },
   "claude-sonnet-4-6": { input: 3, output: 15 },
   "claude-sonnet-5": { input: 2, output: 10 },
   "gemini-2.5-flash": { input: 0.3, output: 2.5 },
   "gemini-2.5-flash-lite": { input: 0.1, output: 0.4 },
   "gemini-2.5-pro": { input: 1.25, output: 10 },
+  "gemini-4-neon": { input: 3, output: 15 },
   "gemini-embedding-001": { input: 0.15, output: 0 },
 };
 
@@ -73,11 +88,14 @@ export function estimateTokens(chars: number): number {
 }
 
 /** Estimated units for one model call: every input character plus the full
- * output allowance. Never less than 1. */
+ * output allowance, at the long-input rate when the input estimate is over
+ * the model's `long.above`. Never less than 1. */
 export function estimateModelUnits(model: string, inputChars: number, maxOutputTokens: number): number {
-  const price = Object.hasOwn(MODEL_PRICES, model) ? MODEL_PRICES[model] : UNKNOWN_MODEL_PRICE;
+  const price: ModelPrice = Object.hasOwn(MODEL_PRICES, model) ? MODEL_PRICES[model] : UNKNOWN_MODEL_PRICE;
+  const input = estimateTokens(inputChars);
   const output = Number.isFinite(maxOutputTokens) && maxOutputTokens > 0 ? maxOutputTokens : 0;
-  const dollars = (estimateTokens(inputChars) * price.input + output * price.output) / 1_000_000;
+  const rate = price.long && input > price.long.above ? price.long : price;
+  const dollars = (input * rate.input + output * rate.output) / 1_000_000;
   // Round away float noise (0.105 * 10,000 = 1050.0000000000002) before ceil.
   const units = Math.round(dollars * UNITS_PER_DOLLAR * 1_000_000) / 1_000_000;
   return Math.max(1, Math.ceil(units));
