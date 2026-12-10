@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 };
 
 // Written from what the product actually does (audited 2026-10-03: tables,
-// events, edge functions, the ChatGPT/Claude connector; photos audited
-// 2026-12-09: chat-images.ts, photos.ts, ocr.ts, delete_course). Have it reviewed
+// events, edge functions, the ChatGPT/Claude connector; photos and feedback
+// audited 2026-12-09: chat-images.ts, photos.ts, ocr.ts, delete_course). Have it reviewed
 // before treating it as legal advice, and update it alongside any change to
 // what Polya collects or stores.
 //
@@ -65,6 +65,10 @@ export default function PrivacyPage() {
         <li>
           Photos you add to a course or attach to a question (see Photos
           below).
+        </li>
+        <li>
+          Feedback you send from the app: what you wrote, the kind of
+          feedback you picked, and which app it came from.
         </li>
         <li>
           A record of what you do in Polya, such as connecting or importing a
