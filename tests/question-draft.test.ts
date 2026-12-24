@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  clearDrafts, courseDrafts, draftKey, DRAFT_MAX_AGE, DRAFT_STORAGE, readDraft, saveDraft, threadLocation,
+  clearDrafts, courseDrafts, draftKey, DRAFT_MAX_AGE, DRAFT_STORAGE, leaveReadingDraft, readDraft, saveDraft, threadLocation,
 } from "../src/lib/question-draft.ts";
 
 const now = Date.parse("2026-12-24T09:00:00.000Z");
@@ -20,6 +20,111 @@ function tab() {
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [user, course, thread, source, unit, practice] = [1, 2, 3, 4, 5, 6].map(uuid);
+
+const passageKey = draftKey(course, undefined, { source_id: source, unit_id: unit });
+const courseKey = draftKey(course);
+const previous = "My course question";
+
+function conflictingDrafts(question = text, destination = previous) {
+  const store = tab();
+  saveDraft(user, courseKey, destination, store, now);
+  saveDraft(user, passageKey, question, store, now);
+  const notice = leaveReadingDraft(user, passageKey, question, undefined, store, now);
+  assert.ok(notice.kind === "choose");
+  return { store, notice };
+}
+
+test("a course question can resume without changing either draft or copying it to another context", () => {
+  const { store, notice } = conflictingDrafts();
+  const both = store.getItem(DRAFT_STORAGE);
+  assert.equal(notice.addition, "append");
+  assert.equal(notice.reading, text);
+  assert.equal(notice.course, previous);
+  const choice = { ...notice, action: "resume" } as const;
+  assert.deepEqual(leaveReadingDraft(user, passageKey, text, choice, store, now + 10),
+    { kind: "open", key: courseKey, text: previous });
+  assert.equal(store.getItem(DRAFT_STORAGE), both);
+  assert.equal(leaveReadingDraft(uuid(9), passageKey, text, choice, store, now).kind, "changed");
+  const other = draftKey(course, undefined, { source_id: source, unit_id: uuid(9) });
+  saveDraft(user, other, text, store, now);
+  assert.equal(leaveReadingDraft(user, other, text, choice, store, now).kind, "changed");
+  assert.equal(readDraft(user, other, store, now), text);
+});
+
+test("adding a reading question keeps the source copy, appends exactly once and preserves unrelated drafts", () => {
+  const { store, notice } = conflictingDrafts(text, previous + "\n");
+  const choice = { ...notice, action: "append" } as const;
+  const unrelated = draftKey(course, thread, { source_id: source });
+  saveDraft(user, unrelated, "Other", store, now);
+  const merged = previous + "\n\n" + text;
+  assert.deepEqual(leaveReadingDraft(user, passageKey, text, choice, store, now + 1),
+    { kind: "open", key: courseKey, text: merged });
+  assert.equal(readDraft(user, courseKey, store, now + 1), merged);
+  assert.equal(readDraft(user, passageKey, store, now + 1), text);
+  assert.equal(readDraft(user, unrelated, store, now + 1), "Other");
+  assert.equal(leaveReadingDraft(user, passageKey, text, choice, store, now + 1).kind, "changed");
+  const again = leaveReadingDraft(user, passageKey, text, undefined, store, now + 1);
+  assert.ok(again.kind === "choose" && again.addition === "duplicate");
+});
+
+test("neither action writes over expired, changed, inaccessible or missing drafts", () => {
+  for (const action of ["append", "resume"] as const) {
+    const { store, notice } = conflictingDrafts();
+    const choice = { ...notice, action };
+    const before = store.getItem(DRAFT_STORAGE);
+    assert.equal(leaveReadingDraft(user, passageKey, text, choice, store, now + DRAFT_MAX_AGE).kind, "changed");
+    assert.equal(leaveReadingDraft(user, passageKey, text, choice, null, now).kind, "changed");
+    assert.equal(leaveReadingDraft(user, passageKey, "New edit", choice, store, now).kind, "changed");
+    assert.equal(store.getItem(DRAFT_STORAGE), before);
+    for (const key of [passageKey, courseKey]) {
+      for (const update of ["Edited elsewhere", ""]) {
+        store.setItem(DRAFT_STORAGE, before!);
+        saveDraft(user, key, update, store, now);
+        const changed = store.getItem(DRAFT_STORAGE);
+        assert.equal(leaveReadingDraft(user, passageKey, text, choice, store, now).kind, "changed");
+        assert.equal(store.getItem(DRAFT_STORAGE), changed);
+      }
+    }
+  }
+});
+
+test("a quota error, unsuitable edit, or oversized combined question cannot erase a draft", () => {
+  const { store, notice } = conflictingDrafts();
+  const before = store.getItem(DRAFT_STORAGE);
+  const denied = { ...store, setItem() { throw new Error("quota"); } };
+  assert.equal(leaveReadingDraft(user, passageKey, text, { ...notice, action: "append" }, denied, now).kind, "unsaved");
+  assert.equal(store.getItem(DRAFT_STORAGE), before);
+  saveDraft(user, passageKey, "", store, now);
+  assert.equal(leaveReadingDraft(user, passageKey, "x".repeat(8001), undefined, store, now).kind, "unsaved");
+  assert.equal(readDraft(user, courseKey, store, now), previous);
+  for (const size of [7997, 7998]) {
+    const { store, notice } = conflictingDrafts("?", "x".repeat(size));
+    const result = leaveReadingDraft(user, passageKey, "?", { ...notice, action: "append" }, store, now);
+    assert.equal(notice.addition, size === 7997 ? "append" : "too_long");
+    assert.equal(result.kind, size === 7997 ? "open" : "unsaved");
+    assert.equal(readDraft(user, courseKey, store, now)?.length, size === 7997 ? 8000 : 7998);
+    assert.equal(readDraft(user, passageKey, store, now), "?");
+  }
+});
+
+test("blank seeds, matching text and a lone reading draft resolve in one click and respect the thread", () => {
+  const store = tab();
+  saveDraft(user, courseKey, previous, store, now);
+  for (const seed of ["", " \n", previous]) {
+    assert.deepEqual(leaveReadingDraft(user, passageKey, seed, undefined, store, now),
+      { kind: "open", key: courseKey, text: previous });
+  }
+  const scoped = draftKey(course, thread, { source_id: source });
+  saveDraft(user, scoped, text, store, now);
+  assert.deepEqual(leaveReadingDraft(user, scoped, text, undefined, store, now),
+    { kind: "open", key: draftKey(course, thread), text });
+  assert.equal(readDraft(user, scoped, store, now), null);
+  assert.equal(readDraft(user, courseKey, store, now), previous);
+  assert.equal(readDraft(user, draftKey(course, thread), store, now), text);
+  assert.deepEqual(leaveReadingDraft(user, passageKey, text, undefined, null, now),
+    { kind: "open", key: courseKey, text });
+  assert.equal(leaveReadingDraft(user, courseKey, text, undefined, store, now).kind, "changed");
+});
 
 test("draft history opens the original context without putting a question in the URL", () => {
   const store = tab();

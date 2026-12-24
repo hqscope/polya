@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { DRAFT_STORAGE, readDraft, saveDraft } from "@/lib/question-draft";
+import { DRAFT_STORAGE, leaveReadingDraft, readDraft, saveDraft, type ReadingDraftChoice } from "@/lib/question-draft";
 
 function subscribe(notify: () => void) {
   const listen = (event: StorageEvent) => {
@@ -45,8 +45,7 @@ export function useQuestionDraft(owner: string, initialKey: string | null, initi
     const next = text ?? latest.current ?? value;
     if (key.current) saveDraft(owner, key.current, "");
     key.current = target;
-    // An untouched new prompt must not erase a different draft already
-    // waiting in the destination (e.g. after removing a reading).
+    // An untouched new prompt must not erase a draft in the destination.
     const destination = readDraft(owner, target);
     if (next.trim()) change(next);
     else {
@@ -71,5 +70,15 @@ export function useQuestionDraft(owner: string, initialKey: string | null, initi
   }
 
   const pristine = edit === null && restored === null;
-  return { value, pristine, restored: restored !== null, change, consume, returnIfEmpty, move, startFresh, resumeStatus };
+  function removeReading(choice?: ReadingDraftChoice) {
+    const text = latest.current ?? (pristine ? "" : value);
+    const result = leaveReadingDraft(owner, key.current, text, choice);
+    if (result.kind === "open") {
+      key.current = result.key;
+      latest.current = result.text;
+      setEdit(result.text);
+    }
+    return result;
+  }
+  return { value, pristine, restored: restored !== null, change, consume, returnIfEmpty, move, startFresh, resumeStatus, removeReading };
 }

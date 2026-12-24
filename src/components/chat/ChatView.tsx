@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { BookOpen, Bookmark, Search, X } from "lucide-react";
+import { BookOpen, Bookmark, Search } from "lucide-react";
 import ConversationHistory from "@/components/chat/ConversationHistory";
 import FindInChat from "./FindInChat";
 import MaterialPrompts from "./MaterialPrompts";
 import QuestionStarter from "./QuestionStarter";
+import RemoveReading from "./RemoveReading";
 import findStyles from "./FindInChat.module.css";
 import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
 import { draftKey, threadLocation } from "@/lib/question-draft";
@@ -689,20 +690,16 @@ export default function ChatView({
                   <span className="min-w-0 flex-1 truncate" title={material.title}>
                     {material.unit_id ? "Passage" : "Reading"}{material.page ? ` · p. ${material.page}` : ""} · {material.title}
                   </span>
-                  <button type="button" aria-label="Remove reading" title="Search the whole course" disabled={busy}
-                    className="flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-surface disabled:opacity-50"
-                    onClick={() => {
+                  <RemoveReading disabled={busy || answeringCheck} remove={draft.removeReading}
+                    onRemoved={() => {
                       setMaterial(undefined);
                       setFailedTurn(null);
-                      move(draftKey(courseId, conversationId), draft.value === initialInput ? "" : draft.value);
                       const url = new URL(window.location.href);
                       url.searchParams.delete("source");
                       url.searchParams.delete("unit");
                       window.history.replaceState(null, "", url);
                       inputRef.current?.focus();
-                    }}>
-                    <X size={15} aria-hidden />
-                  </button>
+                    }} />
                 </div>
               ) : null}
               {lectureOpen ? (

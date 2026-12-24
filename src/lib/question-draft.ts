@@ -1,5 +1,6 @@
 import { TUTOR_MESSAGE_MAX_CHARS } from "../../supabase/functions/_shared/tutor-limits.ts";
 import { isRecordId, type MaterialFocus } from "../../supabase/functions/_shared/material-focus.ts";
+import { appendParagraph } from "./material-prompt.ts";
 
 // A bounded, tab-local list. Only the editable question goes in storage.
 // No attachments, board notes, tutor replies, source titles or check answers.
@@ -51,6 +52,59 @@ function records(store: TabStore | null, owner: string, now: number): Entry[] {
 
 export function readDraft(owner: string, key: string, store = browserStore(), now = Date.now()): string | null {
   return records(store, owner, now).find((item) => item.key === key)?.text ?? null;
+}
+
+export type ReadingDraftChoice = {
+  source: string;
+  course: string;
+  reading: string;
+  action: "resume" | "append";
+};
+
+export type ReadingDraftResult =
+  | { kind: "open"; key: string; text: string }
+  | { kind: "choose"; source: string; course: string; reading: string; addition: "duplicate" | "too_long" | "append" }
+  | { kind: "changed" | "unsaved" };
+
+/** Detach only the current reading. A conflicting course draft is never
+ * replaced until both exact texts are checked again on the student's click. */
+export function leaveReadingDraft(
+  owner: string, source: string | null, text: string, choice?: ReadingDraftChoice,
+  store = browserStore(), now = Date.now(),
+): ReadingDraftResult {
+  if (!source) return { kind: "changed" };
+  let ids: unknown;
+  try { ids = JSON.parse(source); } catch { return { kind: "changed" }; }
+  if (!draftParts(ids) || !ids[0] || !ids[2] || ids[4]) return { kind: "changed" };
+  const key = draftKey(ids[0], ids[1] ?? undefined);
+  const entries = records(store, owner, now);
+  const course = entries.find((item) => item.key === key);
+  const reading = entries.find((item) => item.key === source);
+  if ((reading && reading.text !== text) || (choice && (choice.source !== source ||
+      choice.course !== course?.text || choice.reading !== reading?.text))) return { kind: "changed" };
+  if (!text.trim() || course?.text === text) return { kind: "open", key, text: course?.text ?? "" };
+
+  // With no storage, keep the editable text in memory. Never switch away
+  // from unsaved work to load another question.
+  if (!reading || !store) return course ? { kind: "unsaved" } : { kind: "open", key, text };
+  if (course) {
+    const next = appendParagraph(course.text, text);
+    if (!choice) return { kind: "choose", source, course: course.text, reading: text, addition: next.action };
+    if (choice.action === "resume") return { kind: "open", key, text: course.text };
+    if (next.action !== "append" || !canSave(next.text)) return { kind: "unsaved" };
+    text = next.text;
+  }
+  // Move the reading if the course draft was empty. Otherwise update just
+  // the course and keep the reading available through History > Drafts.
+  // One storage write avoids a delete-first gap and preserves both on quota errors.
+  const replace = course ?? reading;
+  const updated = [{ key, text, at: now }, ...entries.filter((item) => item.key !== replace.key)];
+  try {
+    store.setItem(DRAFT_STORAGE, JSON.stringify({ owner, entries: updated }));
+    return { kind: "open", key, text };
+  } catch {
+    return { kind: "unsaved" };
+  }
 }
 
 export type CourseDraft = Entry & { label: string; href: string };
