@@ -2,6 +2,17 @@ export const SESSION_MINUTES = [15, 30, 60] as const;
 export type SessionMinutes = (typeof SESSION_MINUTES)[number];
 export type PrepStep = "recall" | "practice" | "check";
 
+// Both drafts are fixed. The previewed method, solo plan and course stay local.
+export const PARTNER_QUESTION = {
+  purpose: "How should we study?",
+  question: { kind: "choice", options: ["Compare explanations", "Quiz each other"] },
+} as const;
+
+export const PARTNER_DRAFTS = {
+  Perch: `Draft a Mesh choice: ${PARTNER_QUESTION.purpose} ${PARTNER_QUESTION.question.options.join(" or ")}`,
+  Mesh: JSON.stringify(PARTNER_QUESTION),
+};
+
 // Budget the middle of the session for an independent attempt. A change of
 // duration keeps completed steps and updates only the remaining estimate.
 export function studySession(minutes: SessionMinutes, done: ReadonlySet<PrepStep>) {

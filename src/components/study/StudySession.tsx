@@ -4,6 +4,7 @@ import { ArrowUpRight, ChevronDown, ListChecks } from "lucide-react";
 import { useState } from "react";
 
 import { SESSION_MINUTES, studySession, type PrepStep, type SessionMinutes } from "@/lib/study-session";
+import PartnerQuestion from "./PartnerQuestion";
 
 // The checklist is local to this page. Even the optional time planner needs
 // no course, exam, identity, selected duration or checklist data.
@@ -65,7 +66,7 @@ export default function StudySession() {
         </div>
         <div className="border-t border-line pt-2">
           <p className="m-0 text-[12.5px] leading-relaxed text-ink2">
-            If your course allows studying together, compare times with a partner. This link sends no course details or checklist items.
+            If your course allows it, compare times or plan how to study together. Your course details and checklist stay here.
           </p>
           <a href="https://mesh.canvascope.org/study" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
             className="inline-flex min-h-10 items-center gap-1 font-semibold text-accent-ink hover:underline">
@@ -73,6 +74,7 @@ export default function StudySession() {
             <ArrowUpRight aria-hidden size={15} />
             <span className="sr-only"> in a new tab</span>
           </a>
+          <PartnerQuestion />
         </div>
       </div>
     </details>
