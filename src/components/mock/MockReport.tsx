@@ -1,7 +1,8 @@
 "use client";
 
+import { ArrowDown, Flag, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import PracticeSet from "@/components/study/PracticeSet";
 import QuestionCard from "@/components/study/QuestionCard";
@@ -9,7 +10,8 @@ import ReviewSheet, { ReviewNoteButton, useReviewSheet } from "@/components/stud
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import { formatPoints, topicAdvice, type MockReview, type ReviewQuestion } from "@/lib/mock-exam";
-import { mockPractice, type PracticeItem } from "@/lib/practice-set";
+import { hasResult, mockReviewSelection, type ReviewFilter } from "@/lib/mock-review";
+import type { PracticeItem } from "@/lib/practice-set";
 import type { TutorSource } from "@/lib/sse";
 import type { GradedAttempt } from "@/lib/study";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
@@ -22,10 +24,11 @@ interface Props {
   minutes: number;
   review: MockReview;
   topics: { id: string; title: string }[];
+  initialFlags?: readonly string[];
 }
 
 function gradedFor(question: ReviewQuestion): GradedAttempt | null {
-  if (!question.attempt || !question.key) return null;
+  if (!question.attempt || !question.key || !hasResult(question)) return null;
   return {
     attempt_id: question.attempt.id,
     results: question.attempt.results,
@@ -38,13 +41,12 @@ function gradedFor(question: ReviewQuestion): GradedAttempt | null {
 }
 
 function canReflect(question: ReviewQuestion) {
-  return question.attempt?.all_correct === false &&
-    question.attempt.question_id === question.id && question.key?.question_id === question.id;
+  return question.attempt?.all_correct === false && hasResult(question);
 }
 
 function outcome(question: ReviewQuestion): { label: string; good: boolean } {
   const attempt = question.attempt;
-  if (!attempt) return { label: "Not graded", good: false };
+  if (!attempt || attempt.question_id !== question.id) return { label: "Not graded", good: false };
   if (attempt.all_correct) return { label: "Right", good: true };
   return attempt.score > 0 ? { label: "Partly right", good: false } : { label: "Not quite", good: false };
 }
@@ -52,21 +54,63 @@ function outcome(question: ReviewQuestion): { label: string; good: boolean } {
 // A handed-in mock: the score, how each topic went and what to do next, and
 // every question with its worked solution. "Review with Polya" hands the
 // report to the exam coach.
-export default function MockReport({ courseId, examId, mockId, title, minutes, review, topics }: Props) {
+export default function MockReport({ courseId, examId, mockId, title, minutes, review, topics, initialFlags = [] }: Props) {
   const { report } = review;
   const [viewing, setViewing] = useState<TutorSource | null>(null);
-  const [missedOnly, setMissedOnly] = useState(false);
+  const [topic, setTopic] = useState<string | null>(null);
+  const [filter, setFilter] = useState<ReviewFilter>("all");
+  const [flags, setFlags] = useState<ReadonlySet<string>>(() => new Set(initialFlags));
+  const [retries, setRetries] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const questionsHeading = useRef<HTMLHeadingElement>(null);
+  const returning = useRef(false);
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
   const [retry, setRetry] = useState<PracticeItem[] | null>(null);
   const sheet = useReviewSheet();
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
-  const topicTitle = new Map(topics.map((t) => [t.id, t.title]));
+  const topicTitle = new Map(report.per_topic.map((row) => [row.topic_id, row.title]));
+  for (const item of topics) topicTitle.set(item.id, item.title);
   const examHref = `/app/courses/${courseId}/study/${examId}`;
   const closeViewer = useCallback(() => setViewing(null), []);
   const overtimeMinutes = Math.ceil(report.overtime_seconds / 60);
-  const missed = review.questions.filter((q) => q.attempt?.all_correct === false);
-  const available = mockPractice(missed, reported);
+  const selection = mockReviewSelection({ questions: review.questions, topic, filter, flags, reported, retries });
+  const { shown, eligible, remaining, counts, tried, corrected } = selection;
   const markReported = (id: string) => setReported((current) => new Set(current).add(id));
+
+  function focusQuestions() {
+    questionsHeading.current?.focus({ preventScroll: true });
+    questionsHeading.current?.scrollIntoView({ block: "start" });
+  }
+
+  useEffect(() => {
+    if (!retry && returning.current) {
+      returning.current = false;
+      focusQuestions();
+    }
+  }, [retry]);
+
+  function reviewTopic(id: string | null) {
+    closeViewer();
+    setTopic(id);
+    setFilter("all");
+    requestAnimationFrame(focusQuestions);
+  }
+
+  function toggleFlag(id: string) {
+    const next = new Set(flags);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setFlags(next);
+    if (filter === "flagged") {
+      closeViewer();
+      requestAnimationFrame(focusQuestions);
+    }
+  }
+
+  function practice(items: PracticeItem[]) {
+    closeViewer();
+    returning.current = true;
+    setRetry(items);
+  }
 
   if (retry) {
     return (
@@ -76,6 +120,7 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
         topicTitle={(id) => topicTitle.get(id) ?? null}
         from="mock"
         onBack={() => setRetry(null)}
+        onAttempt={(attempt) => setRetries((previous) => new Map(previous).set(attempt.question_id, attempt.all_correct))}
         onReported={markReported}
       />
     );
@@ -102,16 +147,13 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
               <Link href={`${examHref}?review=${mockId}`} className="button-primary h-9 grow px-3 text-[13px] sm:grow-0">
                 Review with Polya
               </Link>
-              {available.length > 0 ? (
+              {eligible.length > 0 ? (
                 <button
                   type="button"
                   className="button-secondary h-9 grow cursor-pointer px-3 text-[13px] sm:grow-0"
-                  onClick={() => {
-                    closeViewer();
-                    setRetry(available);
-                  }}
+                  onClick={() => practice(eligible)}
                 >
-                  Retry missed questions ({available.length})
+                  Retry missed questions ({eligible.length})
                 </button>
               ) : null}
               <Link href={examHref} className="inline-flex min-h-8 grow items-center justify-center px-2 text-[13px] font-medium hover:underline sm:grow-0">
@@ -130,10 +172,10 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
                       <th scope="col" className="px-3.5 py-2 font-semibold">
                         Topic
                       </th>
-                      <th scope="col" className="px-3.5 py-2 font-semibold">
+                      <th scope="col" className="px-3.5 py-2 font-semibold max-sm:text-right">
                         Score
                       </th>
-                      <th scope="col" className="px-3.5 py-2 font-semibold">
+                      <th scope="col" className="hidden px-3.5 py-2 font-semibold sm:table-cell">
                         What next
                       </th>
                     </tr>
@@ -143,11 +185,22 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
                       const fraction = row.possible > 0 ? row.earned / row.possible : 0;
                       return (
                         <tr key={row.topic_id} className="border-t border-line-soft align-top">
-                          <td className="px-3.5 py-2.5 font-medium">{row.title}</td>
-                          <td className="px-3.5 py-2.5 whitespace-nowrap tabular-nums text-ink2">
+                          <th scope="row" className="px-3.5 py-2.5 font-medium [overflow-wrap:anywhere] max-sm:w-full max-sm:pr-0">
+                            {selection.topics.has(row.topic_id) ? (
+                              <button type="button" onClick={() => reviewTopic(row.topic_id)}
+                                aria-label={`Review questions on ${row.title}`}
+                                className="inline-flex min-h-10 cursor-pointer items-center gap-1 text-left text-accent-ink hover:underline">
+                                {row.title}<ArrowDown aria-hidden size={13} className="shrink-0" />
+                              </button>
+                            ) : row.title}
+                            <span className="block text-[12.5px] font-normal leading-relaxed text-ink2 sm:hidden">
+                              {topicAdvice(fraction)}
+                            </span>
+                          </th>
+                          <td className="px-3.5 py-2.5 whitespace-nowrap tabular-nums text-ink2 max-sm:pt-5">
                             {formatPoints(row.earned)}/{row.possible} · {Math.round(fraction * 100)}%
                           </td>
-                          <td className="px-3.5 py-2.5 text-ink2">{topicAdvice(fraction)}</td>
+                          <td className="hidden px-3.5 py-2.5 text-ink2 sm:table-cell">{topicAdvice(fraction)}</td>
                         </tr>
                       );
                     })}
@@ -163,52 +216,83 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
             sheet={sheet}
           />
 
-          <section className="flex flex-col gap-2.5">
+          <section aria-label="Review questions" className="flex min-w-0 flex-col gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">
-                {missedOnly ? "Missed questions" : "Every question"}
+              <h3 ref={questionsHeading} tabIndex={-1}
+                className="min-w-0 scroll-mt-4 text-[16px] font-semibold [overflow-wrap:anywhere]">
+                {topic ? topicTitle.get(topic) : "Review questions"}
               </h3>
-              {missed.length > 0 && missed.length < review.questions.length ? (
-                <button
-                  type="button"
-                  aria-pressed={missedOnly}
-                  onClick={() => {
-                    closeViewer();
-                    setMissedOnly((on) => !on);
-                  }}
-                  className={`min-h-8 cursor-pointer rounded-md border px-3 text-[12px] font-medium ${
-                    missedOnly ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-ink2 hover:text-ink"
-                  }`}
-                >
-                  Missed only ({missed.length})
+              {topic ? (
+                <button type="button" onClick={() => reviewTopic(null)}
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1 text-[13px] font-medium text-accent-ink hover:underline">
+                  <X size={14} aria-hidden /> All topics
                 </button>
               ) : null}
             </div>
+            <div className="flex flex-wrap gap-1 rounded-[10px] bg-rail p-1" role="group" aria-label="Question filter">
+              {(["all", "missed", "flagged"] as const).map((value) => (
+                <button key={value} type="button" aria-pressed={filter === value}
+                  onClick={() => { closeViewer(); setFilter(value); }}
+                  className={`min-h-10 grow cursor-pointer rounded-[7px] px-2 text-[12.5px] font-medium tabular-nums ${
+                    filter === value ? "bg-surface text-accent-ink shadow-card" : "text-ink2 hover:text-ink"
+                  }`}>
+                  {{ all: "All", missed: "Missed", flagged: "Flagged" }[value]} ({counts[value]})
+                </button>
+              ))}
+            </div>
+            <div role="status" className="text-[12.5px] leading-relaxed text-ink2">
+              {shown.length === 0 ? (
+                filter === "flagged" ? "No flags here. Use the flag beside a question to keep it for another look." :
+                filter === "missed" ? "No missed questions here." : "No questions to show."
+              ) : (
+                <>
+                  <span className="sr-only">Showing {shown.length} of {counts.all} questions. </span>
+                  {tried ? `${corrected} of ${corrected + remaining.length} corrected in practice. Your mock score stays the same.` :
+                    "Flags stay here until you leave or reload this report."}
+                </>
+              )}
+            </div>
+            {remaining.length > 0 && (topic || filter === "flagged" || tried > 0) ? (
+              <button type="button" onClick={() => practice(remaining)} className="button-secondary min-h-10 cursor-pointer self-start px-3 text-[13px]">
+                {tried ? "Retry remaining misses" : filter === "flagged" ? "Retry flagged misses" : "Retry misses in this topic"} ({remaining.length})
+              </button>
+            ) : null}
             <ol className="m-0 flex list-none flex-col gap-2 p-0">
-              {review.questions.map((question, i) => {
-                if (missedOnly && question.attempt?.all_correct !== false) return null;
+              {shown.map(({ question, number, ids, flagged }) => {
                 const graded = gradedFor(question);
                 const mark = outcome(question);
-                const topicNames = [question.topic_id, ...(question.topic_ids ?? [])]
-                  .filter((id, j, all) => all.indexOf(id) === j)
-                  .map((id) => topicTitle.get(id))
-                  .filter(Boolean)
-                  .join(" + ");
+                const topicNames = ids.map((id) => topicTitle.get(id)).filter(Boolean).join(" + ");
+                const latest = retries.get(question.id);
                 return (
-                  <li key={question.id}>
+                  <li key={question.id} className="relative">
+                    <button type="button" aria-pressed={flagged} aria-label={`Flag question ${number}`}
+                      onClick={() => toggleFlag(question.id)}
+                      className={`absolute top-0 right-0 flex size-11 cursor-pointer items-center justify-center rounded-lg hover:bg-rail ${
+                        flagged ? "text-accent-ink" : "text-ink3"
+                      }`}>
+                      <Flag size={15} fill={flagged ? "currentColor" : "none"} aria-hidden />
+                    </button>
                     <details className="rounded-[10px] border border-line bg-surface shadow-card">
-                      <summary className="flex cursor-pointer items-center gap-3 px-4 py-3">
-                        <span className="font-mono text-[12px] text-ink3">{i + 1}</span>
-                        <span className="min-w-0 flex-1 truncate text-[13px] text-ink2">{topicNames || "Question"}</span>
+                      <summary className="flex min-h-11 cursor-pointer items-center gap-2 py-2 pr-11 pl-3 sm:gap-3 sm:pl-4">
+                        <span className="font-mono text-[12px] text-ink3"><span className="sr-only">Question </span>{number}</span>
+                        <span className="min-w-0 flex-1 text-[13px] text-ink2">
+                          <span className="line-clamp-2 [overflow-wrap:anywhere]">{topicNames || "Question"}</span>
+                          {latest !== undefined ? (
+                            <span className={`block text-[11.5px] ${latest ? "text-accent-ink" : "text-ink3"}`}>
+                              {latest ? "Right on retry" : "Try again"}
+                            </span>
+                          ) : null}
+                        </span>
                         <span
                           className={`shrink-0 rounded px-2 py-[3px] text-[10px] font-[650] uppercase tracking-[0.07em] ${
                             mark.good ? "bg-accent-soft text-accent-ink" : "bg-amber-soft text-amber"
                           }`}
                         >
-                          {mark.label}
+                          <span className="sr-only">On the mock, </span>{mark.label}
                         </span>
                       </summary>
                       <div className="border-t border-line-soft px-4 pt-4 pb-5">
+                        {topicNames ? <p className="mt-0 mb-3 text-[12.5px] text-ink2 [overflow-wrap:anywhere]">{topicNames}</p> : null}
                         {graded ? (
                           <QuestionCard
                             courseId={courseId}

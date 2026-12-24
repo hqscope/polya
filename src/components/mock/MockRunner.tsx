@@ -268,7 +268,8 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
   // --- report -------------------------------------------------------------------
   if (phase.kind === "report") {
     return review ? (
-      <MockReport courseId={courseId} examId={examId} mockId={mock.id} title={mock.title} minutes={mock.minutes} review={review} topics={topics} />
+      <MockReport key={mock.id} courseId={courseId} examId={examId} mockId={mock.id} title={mock.title}
+        minutes={mock.minutes} review={review} topics={topics} initialFlags={draft.flagged} />
     ) : (
       <Centered>
         <h2 className="text-[19px]">{mock.title}</h2>
