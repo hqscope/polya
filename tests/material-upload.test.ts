@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { reviewMaterials, selectedMaterial, uploadSize } from "../src/lib/material-upload.ts";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_TITLE_CHARS, uploadSpecFor } from "../supabase/functions/_shared/upload-checks.ts";
+
+const file = (name: string, size = 42, lastModified = 77) => ({ name, size, lastModified });
+const photo = ({ name }: { name: string }) => /\.(?:png|heic)$/i.test(name);
+
+test("mixed selections keep their original order and agree with the registration kinds", () => {
+  const names = ["lesson.PdF", "outline.pages", "Recording.txt", "notes.Heic", "talk.Json", "aud.VTT", "sub.srt"];
+  const rows = reviewMaterials(names.map((name) => file(name)), photo);
+  assert.deepEqual(rows.map((row) => row.file.name), names);
+  assert.equal(rows[1]!.included, false);
+  assert.match(rows[1]!.message!, /transcript/);
+  const approved = rows.filter(selectedMaterial);
+  assert.deepEqual(approved.map(({ id }) => id), [0, 2, 3, 4, 5, 6]);
+  assert.deepEqual(approved.map(({ material }) => material.kind),
+    ["pdf", "transcript_txt", "image", "transcript_json", "transcript_vtt", "transcript_srt"]);
+  for (const { material } of approved) assert.equal(material.ext, uploadSpecFor(material.kind)?.ext);
+});
+
+test("the file limit is inclusive and large photos get their size check after compression", () => {
+  const files = ["at.pdf", "over.pdf", "over.txt", "photo.png", "empty.png", "empty.pdf"].map((name) =>
+    file(name, name.startsWith("at.") ? MAX_UPLOAD_BYTES : name.startsWith("empty") ? 0 : MAX_UPLOAD_BYTES + 1));
+  const rows = reviewMaterials(files, photo);
+  assert.deepEqual(rows.filter(selectedMaterial).map(({ id }) => id), [0, 3]);
+  for (const i of [1, 2]) assert.match(rows[i]!.message!, /30 MB/);
+  for (const i of [4, 5]) assert.match(rows[i]!.message!, /empty/);
+});
+
+test("same metadata marks possible duplicates, with separate controls for each copy", () => {
+  const files = [file("notes.pdf"), file("notes.pdf"), file("notes.pdf", 41), file("notes.pdf", 42, 78), file("notes.pdf")];
+  const rows = reviewMaterials(files, photo);
+  assert.deepEqual(rows.map(({ duplicate }) => duplicate), [false, true, false, false, true]);
+  assert.deepEqual(rows.filter(selectedMaterial).map(({ id }) => id), [0, 2, 3]);
+  const chosen = rows.map((row) => row.id === 4 ? { ...row, included: true } : row);
+  assert.deepEqual(chosen.filter(selectedMaterial).map(({ id }) => id), [0, 2, 3, 4]);
+  assert.equal(reviewMaterials([files[0]!], photo)[0]!.duplicate, false);
+});
+
+test("empty names, missing and inherited extensions do not reach storage", () => {
+  const rows = reviewMaterials([".pdf", "   .srt", "pdf", "x.constructor", "x.__proto__", "a.pdf.exe", "x."].map((n) => file(n)), photo);
+  assert.ok(rows.every((row) => row.message && !selectedMaterial({ ...row, included: true })));
+  assert.deepEqual(reviewMaterials([], photo), []);
+});
+
+test("the display title matches registration even for photos without extensions and long names", () => {
+  const rows = reviewMaterials([file("Photo"), file(" foo \n   bar.2.PDF"), file("x".repeat(300) + ".vtt")], () => true);
+  assert.deepEqual(rows[0]!.material, { title: "Photo", kind: "image", ext: "jpg" });
+  assert.deepEqual(rows[1]!.material, { title: "foo bar.2", kind: "pdf", ext: "pdf" });
+  assert.equal(rows[2]!.material!.title.length, MAX_UPLOAD_TITLE_CHARS);
+});
+
+test("original selection sizes match the displayed limit", () => {
+  assert.deepEqual([0, 1, 99, 2048, 1.5 * 1048576, MAX_UPLOAD_BYTES].map(uploadSize),
+    ["0 bytes", "1 byte", "99 bytes", "2 KB", "1.5 MB", "30 MB"]);
+});
