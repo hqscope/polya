@@ -23,6 +23,11 @@ export const PARTNER_DRAFTS = {
   Mesh: JSON.stringify(PARTNER_QUESTION),
 };
 
+export const PARTNER_DRAFT_FILE = {
+  name: "mesh-draft.json",
+  href: "data:application/json;charset=utf-8," + encodeURIComponent(PARTNER_DRAFTS.Mesh),
+} as const;
+
 // Budget the middle of the session for an independent attempt. A change of
 // duration keeps completed steps and updates only the remaining estimate.
 export function studySession(minutes: SessionMinutes, done: ReadonlySet<PrepStep>) {

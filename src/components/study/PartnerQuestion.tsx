@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Download } from "lucide-react";
 import { useState } from "react";
 
-import { PARTNER_DRAFTS, PARTNER_QUESTION } from "@/lib/study-session";
+import { PARTNER_DRAFT_FILE, PARTNER_DRAFTS, PARTNER_QUESTION } from "@/lib/study-session";
 
 const methods = PARTNER_QUESTION.question.options;
 type Method = (typeof methods)[number];
@@ -17,10 +17,13 @@ const tips: Record<Method, string> = {
 
 export default function PartnerQuestion() {
   const [method, setMethod] = useState<Method>(methods[0]);
-  const [copy, setCopy] = useState<Copy | null>(null);
+  const [lastCopy, setCopy] = useState<Copy | null>(null);
+  const [fileHelp, setFileHelp] = useState(false);
+  const copy = fileHelp ? null : lastCopy;
 
   async function copyQuestion(app: App) {
-    if (copy?.status === "copying") return;
+    if (lastCopy?.status === "copying") return;
+    setFileHelp(false);
     setCopy({ app, status: "copying" });
     try {
       await navigator.clipboard.writeText(PARTNER_DRAFTS[app]);
@@ -49,10 +52,10 @@ export default function PartnerQuestion() {
           ))}
         </div>
         <p className="m-0 leading-relaxed" aria-live="polite">{tips[method]}</p>
-        <p className="m-0 leading-relaxed text-ink2">Copy the question and both options. Your pick stays private.</p>
+        <p className="m-0 leading-relaxed text-ink2">Copy or download the question and both options. Your pick stays private.</p>
         <div className="flex flex-wrap gap-2">
           {(["Perch", "Mesh"] as const).map((app) => (
-            <button key={app} type="button" aria-disabled={copy?.status === "copying"} onClick={() => copyQuestion(app)}
+            <button key={app} type="button" aria-disabled={lastCopy?.status === "copying"} onClick={() => copyQuestion(app)}
               className="button-secondary min-h-10 cursor-pointer px-2.5 text-[12.5px] aria-disabled:opacity-60">
               Copy for {app}
             </button>
@@ -74,7 +77,16 @@ export default function PartnerQuestion() {
             }}
             className="field-sizing-content w-full min-w-0 rounded-lg border border-line bg-surface p-2" />
         )}
-        {copy?.app === "Mesh" && copy.status !== "copying" && (
+        <a href={PARTNER_DRAFT_FILE.href} download={PARTNER_DRAFT_FILE.name}
+          className="inline-flex min-h-10 items-center gap-1.5 self-start font-semibold text-accent-ink hover:underline"
+          onClick={() => setFileHelp(true)}>
+          <Download aria-hidden size={15} />
+          Download Mesh JSON
+        </a>
+        <p role="status" className="m-0 leading-relaxed text-ink2 empty:sr-only">
+          {fileHelp && "In Mesh Inbox, choose New request → Paste a draft → Open JSON file. Select mesh-draft.json and review the question."}
+        </p>
+        {(fileHelp || (copy?.app === "Mesh" && copy.status !== "copying")) && (
           <a href="https://mesh.canvascope.org/inbox" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
             className="inline-flex min-h-10 items-center gap-1 self-start font-semibold text-accent-ink hover:underline">
             Open Mesh Inbox

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import {
-  PARTNER_DRAFTS, SESSION_MINUTES, STUDY_WINDOWS, studySession, studyTimeRequest, type PrepStep,
+  PARTNER_DRAFT_FILE, PARTNER_DRAFTS, SESSION_MINUTES, STUDY_WINDOWS, studySession, studyTimeRequest, type PrepStep,
 } from "../src/lib/study-session.ts";
 
 test("a private Perch prompt uses the full selected session and fixed hours without booking", () => {
@@ -67,13 +67,23 @@ test("Perch and Mesh receive the same fixed question, both options and nothing e
   });
 });
 
+test("the local file is exactly the Mesh clipboard draft and uses a generic name", async () => {
+  assert.equal(PARTNER_DRAFT_FILE.name, "mesh-draft.json");
+  assert.ok(PARTNER_DRAFT_FILE.href.startsWith("data:application/json;charset=utf-8,"));
+  const file = await fetch(PARTNER_DRAFT_FILE.href);
+  assert.equal(await file.text(), PARTNER_DRAFTS.Mesh);
+});
+
 test("the optional partner question stays local and opens an empty Inbox without a referrer", () => {
   const source = readFileSync(new URL("../src/components/study/PartnerQuestion.tsx", import.meta.url), "utf8");
   const anchors = source.match(/<a\s+[^>]+>/g) ?? [];
-  assert.equal(anchors.length, 1);
-  assert.match(anchors[0], /href="https:\/\/mesh\.canvascope\.org\/inbox"/);
-  assert.match(anchors[0], /target="_blank"/);
-  assert.match(anchors[0], /rel="noopener noreferrer"/);
-  assert.match(anchors[0], /referrerPolicy="no-referrer"/);
+  assert.equal(anchors.length, 2);
+  const download = anchors.find((anchor) => anchor.includes("download=")) ?? "";
+  assert.match(download, /href=\{PARTNER_DRAFT_FILE.href\} download=\{PARTNER_DRAFT_FILE.name\}/);
+  const inbox = anchors.find((anchor) => anchor !== download) ?? "";
+  assert.match(inbox, /href="https:\/\/mesh\.canvascope\.org\/inbox"/);
+  assert.match(inbox, /target="_blank"/);
+  assert.match(inbox, /rel="noopener noreferrer"/);
+  assert.match(inbox, /referrerPolicy="no-referrer"/);
   assert.doesNotMatch(source, /next\/link|fetch\(|window\.open|localStorage|sessionStorage|readText\(/);
 });
