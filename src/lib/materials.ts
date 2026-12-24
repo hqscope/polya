@@ -170,6 +170,15 @@ function time(ms: number): string {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
 
+export function passageLocation(unit: Pick<MaterialUnit, "page_start" | "page_end" | "t_start_ms" | "t_end_ms">) {
+  if (unit.t_start_ms !== null) {
+    return time(unit.t_start_ms) + (unit.t_end_ms === null ? "" : "–" + time(unit.t_end_ms));
+  }
+  if (unit.page_start === null) return "";
+  return unit.page_end && unit.page_end !== unit.page_start
+    ? `Pages ${unit.page_start}–${unit.page_end}` : `Page ${unit.page_start}`;
+}
+
 // The importer repeats 140 characters between adjacent chunks on one page.
 // Remove only an exact overlap near that boundary, allowing for trimmed spaces.
 function withoutOverlap(left: string, right: string): string {
@@ -185,14 +194,7 @@ export function materialPassages(units: MaterialUnit[], title: string): Passage[
     let text = unit.content.trim();
     if (!text) continue;
     const heading = unit.heading_path && unit.heading_path !== title ? unit.heading_path : "";
-    let location = "";
-    if (unit.t_start_ms !== null) {
-      location = time(unit.t_start_ms) + (unit.t_end_ms === null ? "" : "–" + time(unit.t_end_ms));
-    } else if (unit.page_start !== null) {
-      location = unit.page_end && unit.page_end !== unit.page_start
-        ? `Pages ${unit.page_start}–${unit.page_end}`
-        : `Page ${unit.page_start}`;
-    }
+    const location = passageLocation(unit);
     const prior = passages.at(-1);
     if (prior && unit.t_start_ms === null && prior.location === location && prior.heading === heading) {
       text = withoutOverlap(prior.text, text);

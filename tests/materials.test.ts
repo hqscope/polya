@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createClient } from "@supabase/supabase-js";
 
-import { courseMaterials, openMaterial } from "../src/lib/material-data.ts";
+import { courseMaterials, openMaterial, savedPassages } from "../src/lib/material-data.ts";
 import {
   canReadMaterial, canTeachBack, defaultFilters, filterMaterials, materialLink, materialPassages, passageSearch, readingFiles,
   type Material, type MaterialUnit,
@@ -289,4 +289,92 @@ test("private originals stay in the owning course and the text survives storage 
     assert.equal(result.original, null);
     assert.equal(signs, path === "person/course/file/original.pdf" ? 1 : 0);
   }
+});
+
+const recordId = (n: number) => "10000000-0000-4000-8000-" + String(n).padStart(12, "0");
+function mark(n: number, source = n) {
+  return { sourceId: recordId(source), unitId: recordId(n + 1000), at: n };
+}
+function label(n: number, source = n) {
+  const { sourceId, unitId } = mark(n, source);
+  return { ...unit(n, "Should not be returned", { page_start: n + 1, heading_path: "Section " + n }),
+    id: unitId, source_id: sourceId, unit_type: "chunk", content_role: "material" };
+}
+
+test("saved passages read labels only, preserve saved order and use the reader’s page and time labels", async () => {
+  const db = fakeDb((table, query) => {
+    assert.equal(query.get("user_id"), "eq.person");
+    assert.equal(query.get("course_id"), "eq.course");
+    assert.doesNotMatch(query.get("select") ?? "", /\bcontent\b|storage_path|canvas_url/);
+    if (table === "polya_course_policies") return Response.json([{ mode: "guided" }]);
+    if (table === "polya_sources") {
+      assert.equal(query.get("id"), "in.(" + recordId(1) + "," + recordId(2) + ")");
+      return page([source(recordId(1), { title: "Lecture", module_name: "Week 03" }), source(recordId(2))], 2);
+    }
+    assert.equal(table, "polya_content_units");
+    assert.equal(query.get("content_role"), "in.(material,syllabus,assignment)");
+    assert.equal(query.get("unit_type"), "in.(chunk,transcript_segment)");
+    assert.equal(query.get("source_id"), "in.(" + recordId(1) + "," + recordId(2) + ")");
+    const rows = [label(1), { ...label(2), unit_type: "transcript_segment", t_start_ms: 61000, t_end_ms: 73000 },
+      { ...label(5, 1), page_end: 9 }];
+    const start = Number(query.get("offset"));
+    return page([rows[start]], 3, start);
+  });
+  const rows = await savedPassages(db, { ...params, bookmarks: [mark(5, 1), mark(2), mark(1)] });
+  assert.deepEqual(rows[0], {
+    sourceId: recordId(1), unitId: recordId(1005), title: "Lecture", group: "Week 03",
+    heading: "Section 5", location: "Pages 6–9", number: 6,
+  });
+  assert.deepEqual(rows.map((row) => row.location), ["Pages 6–9", "1:01–1:13", "Page 2"]);
+  assert.doesNotMatch(JSON.stringify(rows), /Should not be returned/);
+});
+
+test("saved labels reject removed, reclassified, mismatched and restricted passages", async () => {
+  const db = fakeDb((table, query) => {
+    if (table === "polya_course_policies") return Response.json([]);
+    if (table === "polya_sources") {
+      assert.doesNotMatch(query.get("id") ?? "", /broken/);
+      return page([
+        source(recordId(1)), source(recordId(2), { status: "queued" }),
+        source(recordId(3), { title: "Midterm solutions" }), source(recordId(4), { content_role: "solution_key" }),
+      ], 4);
+    }
+    assert.equal(query.get("source_id"), "in.(" + recordId(1) + ")");
+    assert.equal(query.get("id"), "in.(" + [1, 6, 7, 8].map((n) => recordId(n + 1000)).join(",") + ")");
+    return page([label(1), label(6, 2), { ...label(7, 1), unit_type: "procedure" },
+      { ...label(8, 1), content_role: "solution_key" }], 4);
+  });
+  const bookmarks = [mark(1), mark(2), mark(3), mark(4), mark(5), mark(6, 1), mark(7, 1), mark(8, 1),
+    { ...mark(9, 1), unitId: "broken" }, { ...mark(10), sourceId: "broken" }];
+  assert.deepEqual((await savedPassages(db, { ...params, bookmarks })).map((row) => row.number), [2]);
+});
+
+test("saved labels fail closed on a policy error and stop before reads on cancellation or empty history", async () => {
+  let checks = 0;
+  const db = fakeDb((table) => {
+    checks++;
+    if (table === "polya_course_policies") return Response.json({}, { status: 403 });
+    assert.equal(table, "polya_sources");
+    return page([source(recordId(1))], 1);
+  });
+  assert.deepEqual(await savedPassages(db, { ...params, bookmarks: [] }), []);
+  await assert.rejects(savedPassages(db, { ...params, bookmarks: [mark(1)], signal: AbortSignal.abort() }), /abort/i);
+  assert.equal(checks, 0);
+  await assert.rejects(savedPassages(db, { ...params, bookmarks: [mark(1)] }), /materials-unavailable/);
+  assert.equal(checks, 2);
+});
+
+test("the full bookmark limit uses bounded URL sizes without one request per saved passage", async () => {
+  let reads = 0;
+  const db = fakeDb((table, query) => {
+    reads++;
+    assert.ok(query.toString().length < 3900);
+    if (table === "polya_course_policies") return Response.json([{ mode: "open" }]);
+    const ids = (query.get("id") ?? "").slice(4, -1).split(",");
+    const rows = ids.map((id) => table === "polya_sources" ? source(id) : label(Number(id.slice(-12)) - 1000));
+    return page(rows, ids.length);
+  });
+  const rows = await savedPassages(db, { ...params, bookmarks: Array.from({ length: 200 }, (_, i) => mark(i)) });
+  assert.equal(rows.length, 200);
+  assert.equal(reads, 11);
 });

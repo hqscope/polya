@@ -1,11 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { FOCUS_TYPES, materialRoles } from "../../supabase/functions/_shared/material-focus.ts";
+import { FOCUS_TYPES, isRecordId, materialRoles } from "../../supabase/functions/_shared/material-focus.ts";
+import { BOOKMARK_LIMIT, type ReadingMark } from "./reading-history.ts";
 import {
   canReadMaterial,
   canTeachBack,
+  materialGroup,
   materialLink,
   materialPassages,
+  passageLocation,
   type Material,
   type MaterialUnit,
   type Passage,
@@ -45,6 +48,76 @@ export function courseMaterials(db: SupabaseClient, userId: string, courseId: st
       .range(start, end),
     (row) => row.id,
   );
+}
+
+export type SavedPassage = {
+  sourceId: string;
+  unitId: string;
+  title: string;
+  group: string;
+  number: number;
+  heading: string;
+  location: string;
+};
+
+type PassageLabel = Omit<MaterialUnit, "content"> & {
+  source_id: string; content_role: string; unit_type: string;
+};
+
+// A full list of 200 bookmarks can exceed the URL limit on a single read.
+function batches<T>(items: T[]) {
+  const groups: T[][] = [];
+  for (let i = 0; i < items.length; i += 40) groups.push(items.slice(i, i + 40));
+  return groups;
+}
+
+// Only fetch the labels for saved passages. The reader checks permission
+// again, including the current course policy, when opening a particular file.
+export async function savedPassages(db: SupabaseClient, { userId, courseId, bookmarks, signal }: {
+  userId: string; courseId: string; bookmarks: readonly ReadingMark[]; signal: AbortSignal;
+}): Promise<SavedPassage[]> {
+  const marks = bookmarks.slice(0, BOOKMARK_LIMIT).filter((m) => isRecordId(m.sourceId) && isRecordId(m.unitId));
+  if (!marks.length) return [];
+  signal.throwIfAborted();
+  const ids = [...new Set(marks.map((m) => m.sourceId))];
+  const [policy, sources] = await Promise.all([
+    db.from("polya_course_policies").select("mode")
+      .eq("course_id", courseId).eq("user_id", userId).abortSignal(signal).maybeSingle(),
+    Promise.all(batches(ids).map((batch) => readPages<Material>(
+      (start, end) => db.from("polya_sources").select(FIELDS, { count: "exact" })
+        .eq("course_id", courseId).eq("user_id", userId).in("id", batch)
+        .order("id").range(start, end).abortSignal(signal),
+      (row) => row.id,
+    ))),
+  ]);
+  signal.throwIfAborted();
+  if (policy.error) throw new Error("materials-unavailable");
+  const mode = policy.data?.mode ?? "guided";
+  const allowed = new Map(sources.flat().filter((s) => canReadMaterial(s, mode)).map((s) => [s.id, s]));
+  const valid = marks.filter((m) => allowed.has(m.sourceId));
+  const roles = materialRoles(mode);
+  const units = await Promise.all(batches(valid).map((batch) => readPages<PassageLabel>(
+    (start, end) => db.from("polya_content_units")
+      .select("id, source_id, content_role, unit_type, ordinal, heading_path, page_start, page_end, t_start_ms, t_end_ms", { count: "exact" })
+      .eq("course_id", courseId).eq("user_id", userId)
+      .in("source_id", [...new Set(batch.map((m) => m.sourceId))]).in("id", batch.map((m) => m.unitId))
+      .in("content_role", roles).in("unit_type", FOCUS_TYPES)
+      .order("id").range(start, end).abortSignal(signal),
+    (row) => row.id,
+  )));
+  signal.throwIfAborted();
+  const labels = new Map(units.flat().map((u) => [u.id, u]));
+  return valid.flatMap(({ sourceId, unitId }) => {
+    const source = allowed.get(sourceId);
+    const unit = labels.get(unitId);
+    if (!source || unit?.source_id !== sourceId || !roles.includes(unit.content_role) ||
+        !FOCUS_TYPES.includes(unit.unit_type)) return [];
+    return [{
+      sourceId, unitId, title: source.title, group: materialGroup(source), number: unit.ordinal + 1,
+      heading: unit.heading_path && unit.heading_path !== source.title ? unit.heading_path : "",
+      location: passageLocation(unit),
+    }];
+  });
 }
 
 export type Reading =

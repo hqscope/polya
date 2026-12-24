@@ -286,7 +286,7 @@ interface Props extends Place {
   courseId: string;
   canvasCourseId: string;
   source: Material;
-  onClose: () => void;
+  onClose: (stale: boolean) => void;
 }
 
 export default function MaterialReader({ userId, courseId, canvasCourseId, source, onClose, readingHistory, initialUnit }: Props) {
@@ -327,6 +327,14 @@ export default function MaterialReader({ userId, courseId, canvasCourseId, sourc
     setAttempt((n) => n + 1);
   }
 
+  function close() {
+    // A changed course policy or reimport can invalidate a previously
+    // visible bookmark while the library is open.
+    const stale = reading === "error" || (reading !== null && (reading.state !== "ready" ||
+      Boolean(initialUnit && !reading.passages.some((row) => row.unitId === initialUnit))));
+    onClose(stale);
+  }
+
   function toggleFocus() {
     setToolsOpen(false);
     setFocusMode(!focusMode);
@@ -342,9 +350,9 @@ export default function MaterialReader({ userId, courseId, canvasCourseId, sourc
         event.preventDefault();
         if (toolsOpen) setToolsOpen(false);
         else if (focusMode) toggleFocus();
-        else onClose();
+        else close();
       }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) close(); }}
       className={`m-auto h-dvh max-h-none w-full max-w-none overflow-hidden bg-surface p-0 text-ink backdrop:bg-ink/30 ${focusMode ? "" : "sm:h-[min(100dvh,clamp(480px,85dvh,800px))] sm:w-[min(720px,92vw)] sm:rounded-2xl sm:shadow-2xl"}`}
     >
       <div className="flex h-full min-h-0 flex-col motion-safe:animate-fade-up">
@@ -374,7 +382,7 @@ export default function MaterialReader({ userId, courseId, canvasCourseId, sourc
               </button>
             </>
           ) : null}
-          <button type="button" className={iconButton} aria-label="Close material" onClick={onClose}>
+          <button type="button" className={iconButton} aria-label="Close material" onClick={close}>
             <X size={19} aria-hidden="true" />
           </button>
         </header>

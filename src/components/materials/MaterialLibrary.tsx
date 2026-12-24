@@ -1,12 +1,13 @@
 "use client";
 
 import {
-  Bookmark, BookOpen, ChevronDown, ChevronLeft, ChevronRight, FileText,
+  Bookmark, BookOpen, ChevronLeft, ChevronRight, FileText,
   Headphones, Image as Photo, Search, SlidersHorizontal, X,
 } from "lucide-react";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import MaterialReader from "./MaterialReader";
+import SavedPassages from "./SavedPassages";
 import { useReadingHistory } from "./useReadingHistory";
 import { isRecordId } from "../../../supabase/functions/_shared/material-focus.ts";
 import {
@@ -91,6 +92,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
   }), [chosen, sources]);
   const [expanded, setExpanded] = useState(false);
   const [page, setPage] = useState(0);
+  const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<{ sourceId: string; unitId?: string } | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -127,7 +129,8 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
     setSelected({ sourceId, unitId });
   }
 
-  function close() {
+  function close(stale: boolean) {
+    if (stale) setRevision((n) => n + 1);
     setSelected(null);
     // Removing the last saved passage can also remove this file from the
     // filtered list. Restore focus if the opener vanished while reading.
@@ -168,12 +171,8 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
         </div>
       ) : null}
       {totalPassages > 0 ? (
-        <details className="group rounded-xl border border-line bg-surface">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[13px] font-semibold [&::-webkit-details-marker]:hidden">
-            <Bookmark size={15} aria-hidden fill="currentColor" className="text-accent-ink" />
-            Saved passages <span className="text-ink2 tabular-nums">{totalPassages}</span>
-            <ChevronDown aria-hidden size={16} className="ml-auto group-open:rotate-180" />
-          </summary>
+        <SavedPassages key={mode} revision={revision} userId={userId} courseId={courseId} open={open}
+          bookmarks={reading.history.bookmarks.filter((mark) => readable.has(mark.sourceId))}>
           <ul className="max-h-60 overflow-auto">
             {[...savedFiles].map(([id, { unitId, count }]) => (
               <li key={id} className="border-t border-line-soft">
@@ -187,7 +186,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
             ))}
           </ul>
           <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line-soft px-3 py-2 text-[12px] text-ink2">
-            <p className="flex-1 basis-64">Open a file at its last saved passage. Use the menu inside to jump to others.</p>
+            <p className="flex-1 basis-64">Open a file at its last saved passage or choose All passages to find a specific one.</p>
             <button type="button" className="min-h-10 cursor-pointer font-semibold text-accent-ink"
               onClick={(event) => {
                 update({ ...defaultFilters, activity: "passages" });
@@ -195,7 +194,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
                 search.current?.focus();
               }}>Search these files</button>
           </div>
-        </details>
+        </SavedPassages>
       ) : null}
       {reading.temporary ? (
         <p role="status" className="text-[12px] text-ink2">Storage is off. Your place and saved passages last until you leave this page.</p>
