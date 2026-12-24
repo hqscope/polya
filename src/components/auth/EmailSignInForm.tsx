@@ -30,7 +30,7 @@ export default function EmailSignInForm({ nextPath }: { nextPath: string }) {
   }
 
   const field =
-    "h-10 rounded-lg border border-line bg-surface px-3 text-[13.5px] text-ink outline-none focus:border-ink3";
+    "h-11 min-w-0 rounded-lg border border-ink3 bg-surface px-3 text-sm text-ink focus:border-accent focus:outline-2 focus:outline-offset-2 focus:outline-accent";
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-2.5">
@@ -57,14 +57,14 @@ export default function EmailSignInForm({ nextPath }: { nextPath: string }) {
         />
       </label>
       {failed ? (
-        <p className="m-0 rounded-lg bg-amber-soft px-3 py-2.5 text-[12.5px] text-amber">
+        <p role="alert" className="m-0 rounded-lg bg-amber-soft px-3 py-2.5 text-[13px] text-ink">
           {SIGN_IN_FAILED}
         </p>
       ) : null}
       <button
         type="submit"
         disabled={pending}
-        className="button-primary mt-1 h-10 text-[13.5px] disabled:opacity-60"
+        className="button-primary mt-1 min-h-11 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>

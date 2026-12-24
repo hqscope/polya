@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import Logo from "@/components/Logo";
 import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { sanitizeNextPath } from "@/lib/auth/next-path";
+import { loginProblem } from "@/lib/login-context";
 import { defaultOpenGraph } from "@/lib/seo";
+import LoginFrame from "./LoginFrame";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -40,57 +41,32 @@ function GoogleG() {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; error?: string | string[] }>;
 }) {
   const params = await searchParams;
   const nextPath = sanitizeNextPath(params.next);
-  const hadError = Boolean(params.error);
+  const problem = loginProblem(params.error);
 
   // Every "Get started" link lands here, so a student who is already signed in
   // was asked to sign in with Google again on each visit. Send them on instead.
-  // An outage also returns no user, so it still shows the sign-in page.
-  const { user } = await getAuthenticatedAppUser();
+  const { user, outage } = await getAuthenticatedAppUser();
   if (user) redirect(nextPath);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-6 py-10">
-      <div className="flex w-full max-w-[380px] flex-col gap-5">
-        <Logo />
-
-        <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-7 shadow-[0_8px_24px_-16px_rgba(25,31,29,0.25)]">
-          <h1 className="text-[20px]">Sign in</h1>
-          <p className="m-0 text-[13px] leading-[1.65] text-ink2">
-            Use the Google account you&apos;d like your courses and study
-            sessions saved under.
-          </p>
-
-          {hadError ? (
-            <p className="m-0 rounded-lg bg-amber-soft px-3 py-2.5 text-[12.5px] text-amber">
-              Sign-in didn&apos;t go through. Please try again.
-            </p>
-          ) : null}
-
-          <a
-            href={`/auth/login?next=${encodeURIComponent(nextPath)}`}
-            className="mt-2 flex h-10 items-center justify-center gap-[9px] rounded-lg border border-line bg-surface text-[13.5px] font-semibold text-ink shadow-card hover:border-ink3 hover:bg-rail hover:text-ink"
-          >
-            <GoogleG />
-            Continue with Google
-          </a>
-
-          <a
-            href={`/login/email?next=${encodeURIComponent(nextPath)}`}
-            className="self-center text-[12.5px] text-ink3 underline-offset-2 hover:text-ink hover:underline"
-          >
-            Sign in with email and password
-          </a>
-        </div>
-
-        <p className="m-0 text-center text-[11.5px] leading-relaxed text-ink3">
-          Your course materials stay yours — Polya only uses them to help you
-          study.
-        </p>
-      </div>
-    </main>
+    <LoginFrame nextPath={nextPath} outage={outage} problem={problem}>
+      <a
+        href={`/auth/login?next=${encodeURIComponent(nextPath)}`}
+        className="button-secondary min-h-12 gap-2.5 text-sm shadow-card hover:bg-rail focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        <GoogleG />
+        {problem ? "Try Google again" : "Continue with Google"}
+      </a>
+      <a
+        href={`/login/email?next=${encodeURIComponent(nextPath)}`}
+        className="flex min-h-11 items-center justify-center rounded-md text-center text-[13px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        Sign in with email and password
+      </a>
+    </LoginFrame>
   );
 }

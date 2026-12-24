@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import Logo from "@/components/Logo";
 import EmailSignInForm from "@/components/auth/EmailSignInForm";
 import { getAuthenticatedAppUser } from "@/lib/auth/session";
-import { sanitizeNextPath } from "@/lib/auth/next-path";
+import { loginPathFor, sanitizeNextPath } from "@/lib/auth/next-path";
+import LoginFrame from "../LoginFrame";
 
 export const metadata: Metadata = {
   title: "Sign in with email",
@@ -23,24 +23,18 @@ export default async function EmailLoginPage({
   const nextPath = sanitizeNextPath(next);
 
   // Already signed in: skip the form, same as /login.
-  const { user } = await getAuthenticatedAppUser();
+  const { user, outage } = await getAuthenticatedAppUser();
   if (user) redirect(nextPath);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-6 py-10">
-      <div className="flex w-full max-w-[380px] flex-col gap-5">
-        <Logo />
-        <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-7 shadow-[0_8px_24px_-16px_rgba(25,31,29,0.25)]">
-          <h1 className="text-[20px]">Sign in with email</h1>
-          <EmailSignInForm nextPath={nextPath} />
-          <a
-            href={`/login?next=${encodeURIComponent(nextPath)}`}
-            className="self-center text-[12.5px] text-ink3 underline-offset-2 hover:text-ink hover:underline"
-          >
-            Use Google instead
-          </a>
-        </div>
-      </div>
-    </main>
+    <LoginFrame nextPath={nextPath} outage={outage} email>
+      <EmailSignInForm nextPath={nextPath} />
+      <a
+        href={loginPathFor(nextPath)}
+        className="flex min-h-11 items-center justify-center rounded-md text-[13px] font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+      >
+        Use Google instead
+      </a>
+    </LoginFrame>
   );
 }
