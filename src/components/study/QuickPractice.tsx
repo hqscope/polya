@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { PRACTICE_MINUTES, type PracticeMinutes } from "@/lib/practice-clock";
 import { quickPractice, type PracticeItem } from "@/lib/practice-set";
 import type { AttemptRow, QuestionRow, TopicRow } from "@/lib/study";
 
@@ -12,11 +13,12 @@ interface Props {
   reservedIds: ReadonlySet<string>;
   now: number;
   busy: boolean;
-  onStart: (items: PracticeItem[]) => void;
+  onStart: (items: PracticeItem[], timerMinutes?: PracticeMinutes) => void;
 }
 
 export default function QuickPractice({ topics, questions, attempts, reservedIds, now, busy, onStart }: Props) {
-  const [minutes, setMinutes] = useState(15);
+  const [minutes, setMinutes] = useState<PracticeMinutes>(15);
+  const [timed, setTimed] = useState(false);
   const plan = useMemo(
     () => quickPractice({ topics, questions, attempts, reservedIds, now, minutes }),
     [topics, questions, attempts, reservedIds, now, minutes],
@@ -37,7 +39,7 @@ export default function QuickPractice({ topics, questions, attempts, reservedIds
         {count ? <span className="text-[11.5px] text-ink2">About {plan.minutes} min</span> : null}
       </div>
       <div role="group" aria-label="Time available" className="flex gap-1 rounded-lg border border-line-soft bg-surface p-1">
-        {[5, 15, 30].map((budget) => (
+        {PRACTICE_MINUTES.map((budget) => (
           <button
             key={budget}
             type="button"
@@ -62,9 +64,20 @@ export default function QuickPractice({ topics, questions, attempts, reservedIds
         ) : "The next question needs a little longer. Try 15 minutes."}
       </p>
       {count > 0 ? (
+        <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[12.5px] text-ink">
+          <input type="checkbox" className="mt-0.5 size-4 cursor-pointer accent-accent"
+            checked={timed} onChange={(e) => setTimed(e.target.checked)}
+            aria-label={`Use a ${minutes}-minute timer`} />
+          <span>
+            Use a {minutes}-minute timer
+            {timed ? <span className="mt-0.5 block text-[12px] text-ink2">Pauses when you switch tabs. Nothing is submitted automatically.</span> : null}
+          </span>
+        </label>
+      ) : null}
+      {count > 0 ? (
         <button
           type="button"
-          onClick={() => onStart(plan.items)}
+          onClick={() => onStart(plan.items, timed ? minutes : undefined)}
           disabled={busy}
           className="button-primary h-9 cursor-pointer text-[12.5px] disabled:opacity-50"
         >

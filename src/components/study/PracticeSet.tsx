@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import PracticeClock from "@/components/study/PracticeClock";
 import QuestionCard from "@/components/study/QuestionCard";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
+import type { PracticeMinutes } from "@/lib/practice-clock";
 import type { PracticeItem } from "@/lib/practice-set";
 import { reviewScore } from "@/lib/review-queue";
 import type { TutorSource } from "@/lib/sse";
@@ -14,6 +16,7 @@ import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
 interface Props {
   courseId: string;
   items: readonly PracticeItem[];
+  timerMinutes?: PracticeMinutes;
   previousScores?: ReadonlyMap<string, number>;
   topicTitle: (id: string) => string | null;
   from: "coach" | "mock";
@@ -24,9 +27,13 @@ interface Props {
 
 // The same answer-first card as open-ended practice. This set is finite,
 // never generates questions, and can only record ordinary practice attempts.
-export default function PracticeSet({ courseId, items, previousScores, topicTitle, from, onBack, onAttempt, onReported }: Props) {
+export default function PracticeSet({ courseId, items, timerMinutes, previousScores, topicTitle, from, onBack, onAttempt, onReported }: Props) {
   const [queue, setQueue] = useState(items);
   const [index, setIndex] = useState(0);
+  const [budget, setBudget] = useState(timerMinutes);
+  // Scoped to this open set. No browser storage or grading on skip.
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, PartResponse[]>>(new Map());
+  const [missedOnly, setMissedOnly] = useState(false);
   const [answers, setAnswers] = useState<ReadonlyMap<string, { graded: GradedAttempt; responses: PartResponse[] }>>(new Map());
   const [expanded, setExpanded] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -38,7 +45,8 @@ export default function PracticeSet({ courseId, items, previousScores, topicTitl
   const question = queue[index];
   const graded = answers.get(question?.id)?.graded ?? null;
   const skipped = items.filter((q) => !answers.has(q.id));
-  const right = items.filter((q) => answers.get(q.id)?.graded.all_correct).length;
+  const missed = items.filter((q) => answers.get(q.id)?.graded.all_correct === false);
+  const right = answers.size - missed.length;
   const backLabel = previousScores ? "Back to review queue" : from === "mock" ? "Back to your report" : "Back to your coach";
   const previous = previousScores?.get(question?.id);
 
@@ -52,7 +60,21 @@ export default function PracticeSet({ courseId, items, previousScores, topicTitl
     setIndex((i) => i + 1);
   }
 
+  function revisit(first: PracticeItem) {
+    setViewing(null);
+    setExpanded(null);
+    setMissedOnly(false);
+    setBudget(undefined);
+    setQueue([first, ...skipped.filter((q) => q.id !== first.id)]);
+    setIndex(0);
+  }
+
   function onGraded(result: GradedAttempt, responses: PartResponse[]) {
+    setDrafts((before) => {
+      const next = new Map(before);
+      next.delete(question.id);
+      return next;
+    });
     setAnswers((before) => new Map(before).set(question.id, { graded: result, responses }));
     onAttempt?.({
       id: result.attempt_id ?? undefined,
@@ -68,7 +90,7 @@ export default function PracticeSet({ courseId, items, previousScores, topicTitl
   return (
     <div className="flex min-h-0 flex-1">
       <div ref={scroller} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex max-w-[680px] flex-col gap-5 px-5 pt-6 pb-14 sm:px-8">
+        <div className="mx-auto flex max-w-[680px] flex-col gap-5 px-5 pt-6 pb-14 sm:px-8 [@media(max-height:400px)]:gap-2 [@media(max-height:400px)]:pt-1">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
             <button
               type="button"
@@ -82,7 +104,8 @@ export default function PracticeSet({ courseId, items, previousScores, topicTitl
           </div>
 
           <div>
-            <div aria-hidden className="mb-4 flex gap-1">
+            <div role="progressbar" aria-label="Questions answered" aria-valuenow={answers.size}
+              aria-valuemin={0} aria-valuemax={items.length} className="mb-4 flex gap-1 [@media(max-height:400px)]:mb-1">
               {items.map((q) => (
                 <span
                   key={q.id}
@@ -102,12 +125,29 @@ export default function PracticeSet({ courseId, items, previousScores, topicTitl
             ) : null}
           </div>
 
+          {question && budget && !(graded && index + 1 === queue.length) ? (
+            <PracticeClock
+              minutes={budget}
+              checking={checking}
+              onStop={() => {
+                setBudget(undefined);
+                heading.current?.focus({ preventScroll: true });
+              }}
+              onSummary={() => {
+                setViewing(null);
+                setIndex(queue.length);
+              }}
+            />
+          ) : null}
+
           {question ? (
-            <div key={question.id} className="flex min-w-0 flex-col gap-5 motion-safe:animate-fade-up">
+            <div key={question.id} className="flex min-w-0 flex-col gap-5 motion-safe:animate-fade-up [@media(max-height:400px)]:gap-2">
               <QuestionCard
                 courseId={courseId}
                 question={question}
                 graded={graded}
+                initialResponses={drafts.get(question.id)}
+                onDraftChange={(responses) => setDrafts((before) => new Map(before).set(question.id, responses))}
                 onGraded={onGraded}
                 onSubmittingChange={setChecking}
                 onCite={(n) => setViewing(graded?.sources.find((s) => s.n === n) ?? null)}
@@ -142,19 +182,33 @@ export default function PracticeSet({ courseId, items, previousScores, topicTitl
                 {answers.size > 0 ? `${right} of ${answers.size} answered correctly` : "No answers checked yet"}
                 {skipped.length > 0 ? ` · ${skipped.length} skipped` : ""}
               </p>
+              {drafts.size ? (
+                <p className="m-0 text-[13px] text-ink2">Unfinished answers stay here until you leave this set or reload.</p>
+              ) : null}
+              {missed.length ? (
+                <button type="button" className="button-secondary cursor-pointer self-start"
+                  aria-pressed={missedOnly} onClick={() => {
+                    setViewing(null);
+                    setExpanded(missedOnly ? null : missed[0].id);
+                    setMissedOnly(!missedOnly);
+                  }}>
+                  {missedOnly ? "Show all questions" : `Review missed questions (${missed.length})`}
+                </button>
+              ) : null}
               <ol className="m-0 list-none rounded-[10px] border border-line-soft bg-rail px-4 py-1">
                 {items.map((q, i) => {
                   const answer = answers.get(q.id);
+                  if (missedOnly && (!answer || answer.graded.all_correct)) return null;
                   const open = expanded === q.id;
                   const before = previousScores?.get(q.id);
                   return (
                     <li key={q.id} className="border-b border-line-soft last:border-0">
                       <button
                         type="button"
-                        disabled={!answer}
                         aria-expanded={answer ? open : undefined}
-                        className="flex w-full cursor-pointer items-baseline gap-3 py-3 text-left text-[13px] hover:text-accent-ink disabled:cursor-default disabled:text-ink2"
+                        className="flex w-full cursor-pointer items-baseline gap-3 py-3 text-left text-[13px] hover:text-accent-ink"
                         onClick={() => {
+                          if (!answer) return revisit(q);
                           setViewing(null);
                           setExpanded(open ? null : q.id);
                         }}
@@ -172,7 +226,9 @@ export default function PracticeSet({ courseId, items, previousScores, topicTitl
                           <span className={`shrink-0 font-medium ${answer.graded.all_correct ? "text-accent-ink" : "text-amber"}`}>
                             {answer.graded.all_correct ? "Right" : "Review"} <span aria-hidden>{open ? "▴" : "▾"}</span>
                           </span>
-                        ) : "Skipped"}
+                        ) : (
+                          <span className="shrink-0 font-medium text-accent-ink">{drafts.has(q.id) ? "Resume" : "Try now"} →</span>
+                        )}
                       </button>
                       {answer && open ? (
                         <div className="pb-5">
@@ -196,12 +252,7 @@ export default function PracticeSet({ courseId, items, previousScores, topicTitl
                   <button
                     type="button"
                     className="button-primary cursor-pointer"
-                    onClick={() => {
-                      setViewing(null);
-                      setExpanded(null);
-                      setQueue(skipped);
-                      setIndex(0);
-                    }}
+                    onClick={() => revisit(skipped[0])}
                   >
                     Try skipped questions ({skipped.length})
                   </button>

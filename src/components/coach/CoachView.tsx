@@ -43,6 +43,7 @@ import {
 import { streamCoach, type CoachEvent, type CoachStatus } from "@/lib/coach-stream";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { BuildState } from "@/lib/mock-client";
+import type { PracticeMinutes } from "@/lib/practice-clock";
 import type { PracticeItem } from "@/lib/practice-set";
 import { reviewQueue } from "@/lib/review-queue";
 import type { TutorSource } from "@/lib/sse";
@@ -145,7 +146,7 @@ export default function CoachView(props: Props) {
   const [sheet, setSheet] = useState<"rail" | "details" | null>(null);
   const [sheetSource, setSheetSource] = useState<TutorSource | null>(null);
   const [drill, setDrill] = useState<{ topicId: string | null } | null>(null);
-  const [practice, setPractice] = useState<{ items: PracticeItem[]; previousScores?: Map<string, number> } | null>(null);
+  const [practice, setPractice] = useState<{ items: PracticeItem[]; timerMinutes?: PracticeMinutes; previousScores?: Map<string, number> } | null>(null);
   const [editingExam, setEditingExam] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [activeCitation, setActiveCitation] = useState<{ messageId: string; n: number } | null>(null);
@@ -665,9 +666,9 @@ export default function CoachView(props: Props) {
         reservedIds={reserved}
         now={now}
         busy={busy}
-        onStart={(items) => {
+        onStart={(items, timerMinutes) => {
           setSheet(null);
-          setPractice({ items });
+          setPractice({ items, timerMinutes });
         }}
       />
     ) : null,
@@ -723,6 +724,7 @@ export default function CoachView(props: Props) {
       <PracticeSet
         courseId={courseId}
         items={practice.items}
+        timerMinutes={practice.timerMinutes}
         previousScores={practice.previousScores}
         topicTitle={topicTitle}
         from="coach"

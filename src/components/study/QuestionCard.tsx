@@ -32,6 +32,8 @@ interface Props {
   onReported: () => void;
   /** What was submitted, for a card shown again after a reload. */
   initialResponses?: PartResponse[] | null;
+  /** The open set can restore a skipped answer, including unfinished parts. */
+  onDraftChange?: (responses: PartResponse[]) => void;
   /** Show the "Talk it through with Polya" link (off inside the exam coach, which already talks it through). */
   talkThrough?: boolean;
   /** Fold the worked solution away until it's opened. */
@@ -47,6 +49,7 @@ export default function QuestionCard({
   onCite,
   onReported,
   initialResponses,
+  onDraftChange,
   talkThrough = true,
   explanationCollapsed = false,
 }: Props) {
@@ -58,8 +61,11 @@ export default function QuestionCard({
   const [reportNote, setReportNote] = useState("");
   const [reported, setReported] = useState(false);
 
-  const update = (i: number, patch: Partial<Draft>) =>
-    setDrafts((current) => current.map((draft, j) => (j === i ? { ...draft, ...patch } : draft)));
+  function update(i: number, patch: Partial<Draft>) {
+    const next = drafts.map((draft, j) => (j === i ? { ...draft, ...patch } : draft));
+    setDrafts(next);
+    onDraftChange?.(responsesFromDrafts(question.parts, next));
+  }
 
   const ready = partsReady(question.parts, drafts);
   const hasWritten = question.parts.some((part) => part.kind === "free_response");
@@ -138,12 +144,12 @@ export default function QuestionCard({
       ) : null}
 
       {!graded ? (
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <button
             type="button"
             onClick={() => void submit()}
             disabled={!ready || submitting}
-            className="button-primary h-9 cursor-pointer disabled:cursor-default disabled:opacity-50"
+            className="button-primary min-h-9 cursor-pointer disabled:cursor-default disabled:opacity-50"
           >
             {submitting ? (hasWritten ? "Reading your work…" : "Checking…") : "Check my answer"}
           </button>
