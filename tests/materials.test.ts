@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { courseMaterials, openMaterial } from "../src/lib/material-data.ts";
 import {
-  canReadMaterial, defaultFilters, filterMaterials, materialLink, materialPassages, passageSearch,
+  canReadMaterial, defaultFilters, filterMaterials, materialLink, materialPassages, passageSearch, readingFiles,
   type Material, type MaterialUnit,
 } from "../src/lib/materials.ts";
 import { splitTextIntoChunks } from "../supabase/functions/_shared/chunker.ts";
@@ -31,7 +31,7 @@ test("combines course vocabulary with status, kind, module and saved filters and
     source("4", { status: "parsing" }),
   ];
   const search = (patch: Partial<Parameters<typeof filterMaterials>[1]>) =>
-    filterMaterials(items, { ...defaultFilters, ...patch }, new Set(["10"])).map((item) => item.id);
+    filterMaterials(items, { ...defaultFilters, ...patch }, new Set(["10"])).results.map((item) => item.id);
   assert.deepEqual(search({ query: "lec 2 wk 05", status: "ready" }), ["2"]);
   assert.deepEqual(search({ query: "pset2", status: "attention" }), ["3"]);
   assert.deepEqual(search({ status: "working" }), ["4"]);
@@ -49,7 +49,53 @@ test("keeps lecture numbers separate from module and worksheet numbers", () => {
     source("3", { title: "Discussion 01", module_name: "Week 4", origin: "canvas_media" }),
   ];
   const matches = filterMaterials(items, { ...defaultFilters, query: "wk1 lec01" }, new Set());
-  assert.deepEqual(matches.map((row) => row.id), ["1"]);
+  assert.deepEqual(matches.results.map((row) => row.id), ["1"]);
+});
+
+test("counts each status under the current search and keeps an empty category at zero", () => {
+  const items = [
+    source("1", { module_name: "Week 1" }),
+    source("2", { folder_path: "Week 1", status: "needs_ocr" }),
+    source("3", { module_name: "Week 1", status: "parsing" }),
+    source("4", { module_name: "Week 10" }),
+    source("5", { title: "Homework", folder_path: "Week 1" }),
+  ];
+  const saved = new Set(["2", "4", "5"]);
+  for (const status of ["all", "ready", "working", "attention", "saved"] as const) {
+    const { results, counts } = filterMaterials(items, { ...defaultFilters, query: "wk 1 lec", status }, saved);
+    assert.deepEqual(counts, { all: 3, ready: 1, working: 1, attention: 1, saved: 1 });
+    assert.equal(results.length, counts[status]);
+  }
+  const { results, counts } = filterMaterials(items, { ...defaultFilters, query: "wk 3", status: "saved" }, saved);
+  assert.deepEqual(results, []);
+  assert.deepEqual(counts, { all: 0, ready: 0, working: 0, attention: 0, saved: 0 });
+});
+
+test("reading filters use only accessible files and distinguish saved passages from whole-file bookmarks", () => {
+  const items = [
+    source("1", { module_name: "Week 2" }), source("2", { module_name: "Week 2" }),
+    source("3", { content_role: "solution_key" }), source("4", { status: "failed" }), source("5"),
+  ];
+  const mark = (sourceId: string, unitId = "a") => ({ sourceId, unitId, at: 1 });
+  const history = {
+    positions: ["missing", "3", "4", "2", "1"].map((id) => mark(id)),
+    bookmarks: [mark("1", "b"), mark("1"), mark("5"), mark("missing"), mark("4"), mark("3")],
+  };
+  const files = readingFiles(items, "guided", history);
+  assert.deepEqual([...files.opened.keys()], ["2", "1"]);
+  assert.equal(files.totalPassages, 3);
+  assert.equal(files.passages.size, 2);
+  assert.deepEqual(files.passages.get("1"), { unitId: "b", count: 2 });
+  const saved = new Set(["2", "3", "5"]);
+  const search = (patch: Partial<Parameters<typeof filterMaterials>[1]>) =>
+    filterMaterials(items, { ...defaultFilters, ...patch }, saved, files);
+  assert.deepEqual(search({ activity: "opened" }).results.map((item) => item.id), ["1", "2"]);
+  const marked = search({ activity: "passages", group: "Week 2" });
+  assert.deepEqual(marked.results.map((item) => item.id), ["1"]);
+  assert.equal(marked.counts.saved, 0);
+  assert.deepEqual(search({ activity: "passages", status: "saved" }).results.map((item) => item.id), ["5"]);
+  assert.equal(filterMaterials(items, { ...defaultFilters, activity: "opened" }, saved).results.length, 0);
+  assert.equal(readingFiles(items, "review", history).totalPassages, 4);
 });
 
 test("keys stay out of guided, practice and unknown modes, including older imports", () => {

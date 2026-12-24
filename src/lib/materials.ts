@@ -1,6 +1,8 @@
 import { CHUNK_OVERLAP_CHARS } from "../../supabase/functions/_shared/chunker.ts";
 import { classifySource, INVENTORY_KIND_LABEL } from "../../supabase/functions/_shared/study-inventory.ts";
+import { canReadMaterial } from "../../supabase/functions/_shared/material-access.ts";
 import { courseMatches, courseWords } from "./course-search.ts";
+import type { ReadingHistory } from "./reading-history.ts";
 import { sourceKindBadge } from "./sources.ts";
 
 export { allowsKeys, canReadMaterial } from "../../supabase/functions/_shared/material-access.ts";
@@ -35,12 +37,13 @@ export interface LibraryFilters {
   query: string;
   group: string;
   kind: string;
+  activity: "all" | "opened" | "passages";
   status: MaterialStatus;
   sort: "recent" | "title" | "module";
 }
 
 export const defaultFilters: LibraryFilters = {
-  query: "", group: "", kind: "", status: "all", sort: "recent",
+  query: "", group: "", kind: "", activity: "all", status: "all", sort: "recent",
 };
 
 // Keep numbered coursework together. "Week 1" must not match a file
@@ -49,23 +52,51 @@ const numbered = new Set(["week", "lecture", "homework", "assignment", "midterm"
 
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
 
-export function filterMaterials(sources: Material[], filters: LibraryFilters, saved: ReadonlySet<string>): Material[] {
+// A reimport or a stricter study mode can make older local marks unavailable.
+// The reader still checks access again before loading any text.
+export function readingFiles(sources: Material[], mode: string, history: ReadingHistory) {
+  const readable = new Map(sources.filter((item) => canReadMaterial(item, mode)).map((item) => [item.id, item]));
+  const opened = new Map(history.positions.filter((mark) => readable.has(mark.sourceId)).map((mark) => [mark.sourceId, mark]));
+  const passages = new Map<string, { unitId: string; count: number }>();
+  let totalPassages = 0;
+  for (const mark of history.bookmarks) {
+    if (!readable.has(mark.sourceId)) continue;
+    totalPassages++;
+    const first = passages.get(mark.sourceId);
+    if (first) first.count++;
+    else passages.set(mark.sourceId, { unitId: mark.unitId, count: 1 });
+  }
+  return { readable, opened, passages, totalPassages };
+}
+
+export function filterMaterials(
+  sources: Material[], filters: LibraryFilters, saved: ReadonlySet<string>, activity?: ReturnType<typeof readingFiles>,
+) {
+  const counts: Record<MaterialStatus, number> = { all: 0, ready: 0, working: 0, attention: 0, saved: 0 };
   const terms = courseWords(filters.query);
   const pairs = terms.flatMap((term, index) =>
     numbered.has(term) && /^\d+$/.test(terms[index + 1] ?? "") ? [[term, terms[index + 1]]] : []);
   const results = sources.filter((source) => {
-    if (filters.status === "saved") {
-      if (!saved.has(source.id)) return false;
-    } else if (filters.status !== "all" && statusGroup(source.status) !== filters.status) return false;
+    if (filters.activity !== "all" && !activity?.[filters.activity].has(source.id)) return false;
     if (filters.group && materialGroup(source) !== filters.group) return false;
-    const kind = materialKind(source);
-    if (filters.kind && kind !== filters.kind) return false;
-    const fields = [source.title, source.module_name, source.folder_path, kind, sourceKindBadge(source.source_kind, source.origin)];
-    if (!courseMatches(terms, ...fields)) return false;
-    if (!pairs.length) return true;
-    const tokens = fields.map((field) => courseWords(field ?? ""));
-    return pairs.every(([term, number]) => tokens.some((words) =>
-      words.some((word, index) => word === term && words[index + 1] === number)));
+    if (filters.kind || terms.length) {
+      const kind = materialKind(source);
+      if (filters.kind && kind !== filters.kind) return false;
+      const fields = [source.title, source.module_name, source.folder_path, kind, sourceKindBadge(source.source_kind, source.origin)];
+      if (!courseMatches(terms, ...fields)) return false;
+      if (pairs.length) {
+        const tokens = fields.map((field) => courseWords(field ?? ""));
+        if (!pairs.every(([term, number]) => tokens.some((words) =>
+          words.some((word, index) => word === term && words[index + 1] === number)))) return false;
+      }
+    }
+    // Each count is the number this status would show under the current search.
+    const status = statusGroup(source.status);
+    const bookmarked = saved.has(source.id);
+    counts.all++;
+    counts[status]++;
+    if (bookmarked) counts.saved++;
+    return filters.status === "all" || filters.status === status || (filters.status === "saved" && bookmarked);
   });
   // The server delivers newest first, with the id breaking timestamp ties.
   if (filters.sort !== "recent") {
@@ -80,7 +111,7 @@ export function filterMaterials(sources: Material[], filters: LibraryFilters, sa
       return collator.compare(a.title, b.title);
     });
   }
-  return results;
+  return { results, counts };
 }
 
 // Only explicit outbound links, never embedded HTML. Display the destination

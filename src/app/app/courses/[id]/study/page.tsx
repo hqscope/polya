@@ -6,6 +6,7 @@ import { redirectToLogin } from "@/lib/auth/login-redirect";
 import CourseHeader from "@/components/course/CourseHeader";
 import ExamForm from "@/components/study/ExamForm";
 import StudyCalendar from "@/components/study/StudyCalendar";
+import StudySession from "@/components/study/StudySession";
 import { examDateLabel, type CourseFile } from "@/lib/study";
 
 export const metadata = { title: "Study" };
@@ -39,6 +40,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
     topicCount.set(row.exam_id, (topicCount.get(row.exam_id) ?? 0) + 1);
   }
   const examRows = (exams ?? []) as { id: string; title: string; exam_date: string | null }[];
+  const session = <StudySession key={id} />;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -78,8 +80,9 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
                 })}
               </div>
               <StudyCalendar courseId={id} exams={examRows} />
+              {session}
             </section>
-          ) : null}
+          ) : session}
 
           <section className="flex flex-col gap-3 border-t border-line pt-6">
             <div className="flex flex-col gap-0.5">

@@ -10,7 +10,7 @@ import MaterialReader from "./MaterialReader";
 import { useReadingHistory } from "./useReadingHistory";
 import { isRecordId } from "../../../supabase/functions/_shared/material-focus.ts";
 import {
-  canReadMaterial, defaultFilters, filterMaterials, materialGroup, materialKind, statusGroup,
+  defaultFilters, filterMaterials, materialGroup, materialKind, readingFiles, statusGroup,
   type LibraryFilters, type Material, type MaterialStatus,
 } from "@/lib/materials";
 import { sourceKindBadge, sourceStatusClass, sourceStatusLabel } from "@/lib/sources";
@@ -19,6 +19,7 @@ const PAGE_SIZE = 8;
 const FILTERS: [MaterialStatus, string][] = [
   ["all", "All"], ["ready", "Ready"], ["attention", "Needs attention"], ["working", "In progress"], ["saved", "Saved files"],
 ];
+const ACTIVITY = { all: "Any activity", opened: "Opened here", passages: "With saved passages" };
 const selectStyle = "h-10 w-full min-w-0 rounded-lg border border-line bg-surface px-2 text-[13px] font-medium text-ink";
 const buttonStyle = "inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-line bg-surface px-2 text-[13px] font-semibold hover:bg-rail disabled:cursor-default disabled:opacity-40";
 
@@ -87,32 +88,21 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<{ sourceId: string; unitId?: string } | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  const search = useRef<HTMLInputElement>(null);
   const { saved, toggle, temporary } = useBookmarks(`polya.materials.${userId}.${courseId}`);
   const kinds = useMemo(() => options(sources, materialKind), [sources]);
   const groups = useMemo(() => options(sources, materialGroup), [sources]);
-  const results = useMemo(() => filterMaterials(sources, filters, saved), [sources, filters, saved]);
   const source = sources.find((item) => item.id === selected?.sourceId && item.status === "ready");
   const reading = useReadingHistory(userId, courseId);
-  const { positions, bookmarks } = reading.history;
-  const readable = useMemo(() => new Map(sources.filter((item) => canReadMaterial(item, mode))
-    .map((item) => [item.id, item])), [sources, mode]);
-  const recent = positions.find((mark) => readable.has(mark.sourceId));
-  const savedPassages = bookmarks.filter((mark) => readable.has(mark.sourceId));
-  const savedFiles = new Map<string, { unitId: string; count: number }>();
-  for (const mark of savedPassages) {
-    const first = savedFiles.get(mark.sourceId);
-    if (first) first.count++;
-    else savedFiles.set(mark.sourceId, { unitId: mark.unitId, count: 1 });
-  }
+  const files = useMemo(() => readingFiles(sources, mode, reading.history), [sources, mode, reading.history]);
+  const { readable, opened, passages: savedFiles, totalPassages } = files;
+  const recent = opened.values().next().value;
+  const { results, counts } = useMemo(() => filterMaterials(sources, filters, saved, files), [sources, filters, saved, files]);
+  const showActivity = opened.size > 0 || savedFiles.size > 0 || filters.activity !== "all";
   const lastPage = Math.max(0, Math.ceil(results.length / PAGE_SIZE) - 1);
   const current = Math.min(page, lastPage);
   const start = current * PAGE_SIZE;
   const visible = results.slice(start, start + PAGE_SIZE);
-  const counts: Record<MaterialStatus, number> = { all: sources.length, ready: 0, working: 0, attention: 0, saved: 0 };
-  for (const item of sources) {
-    counts[statusGroup(item.status)]++;
-    if (saved.has(item.id)) counts.saved++;
-  }
 
   function update(patch: Partial<LibraryFilters>) {
     setFilters({ ...filters, ...patch });
@@ -132,6 +122,15 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
     setSelected({ sourceId, unitId });
   }
 
+  function close() {
+    setSelected(null);
+    // Removing the last saved passage can also remove this file from the
+    // filtered list. Restore focus if the opener vanished while reading.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) search.current?.focus();
+    });
+  }
+
   if (!sources.length) {
     return (
       <div className="rounded-xl border border-dashed border-line bg-rail px-5 py-6 text-center text-[14px] text-ink2">
@@ -141,7 +140,8 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
     );
   }
 
-  const countFilters = Number(Boolean(filters.group)) + Number(Boolean(filters.kind)) + Number(filters.sort !== "recent");
+  const countFilters = Number(Boolean(filters.group)) + Number(Boolean(filters.kind)) +
+    Number(filters.sort !== "recent") + Number(filters.activity !== "all");
   return (
     <section aria-label="Material library" className="flex min-w-0 flex-col gap-3">
       {recent && !filters.query && !countFilters && filters.status === "all" ? (
@@ -162,11 +162,11 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           </button>
         </div>
       ) : null}
-      {savedPassages.length > 0 ? (
+      {totalPassages > 0 ? (
         <details className="group rounded-xl border border-line bg-surface">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[13px] font-semibold [&::-webkit-details-marker]:hidden">
             <Bookmark size={15} aria-hidden fill="currentColor" className="text-accent-ink" />
-            Saved passages <span className="text-ink2 tabular-nums">{savedPassages.length}</span>
+            Saved passages <span className="text-ink2 tabular-nums">{totalPassages}</span>
             <ChevronDown aria-hidden size={16} className="ml-auto group-open:rotate-180" />
           </summary>
           <ul className="max-h-60 overflow-auto">
@@ -181,7 +181,15 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
               </li>
             ))}
           </ul>
-          <p className="border-t border-line-soft px-3 py-2 text-[12px] text-ink2">Open a file at its last saved passage. Use the menu inside to jump to others.</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-line-soft px-3 py-2 text-[12px] text-ink2">
+            <p className="flex-1 basis-64">Open a file at its last saved passage. Use the menu inside to jump to others.</p>
+            <button type="button" className="min-h-10 cursor-pointer font-semibold text-accent-ink"
+              onClick={(event) => {
+                update({ ...defaultFilters, activity: "passages" });
+                event.currentTarget.closest("details")?.removeAttribute("open");
+                search.current?.focus();
+              }}>Search these files</button>
+          </div>
         </details>
       ) : null}
       {reading.temporary ? (
@@ -191,14 +199,32 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-surface px-3 shadow-card focus-within:border-accent">
           <Search size={16} aria-hidden="true" className="shrink-0 text-ink2" />
           <input
+            ref={search}
             type="search"
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="search"
             value={filters.query}
             maxLength={120}
             placeholder="Search materials"
             aria-label="Search files and modules"
+            aria-describedby="material-search-tip"
+            onFocus={(event) => event.currentTarget.scrollIntoView({ block: "nearest" })}
             onChange={(event) => update({ query: event.target.value })}
-            className="h-11 min-w-0 flex-1 bg-transparent text-[14px] outline-none"
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              if (event.key === "Escape" && filters.query) {
+                event.preventDefault();
+                update({ query: "" });
+              } else if (event.key === "Enter" && !event.repeat) {
+                event.preventDefault();
+                const row = list.current?.querySelector("li[data-material]");
+                if (row instanceof HTMLElement) (row.querySelector<HTMLButtonElement>("button:first-child:enabled") ?? row).focus();
+              }
+            }}
+            className="h-11 min-w-0 flex-1 scroll-mt-6 bg-transparent text-[16px] outline-none sm:text-[14px]"
           />
+          <span id="material-search-tip" className="sr-only">Enter moves to the first result. Escape clears your search.</span>
         </label>
         <button
           type="button"
@@ -214,7 +240,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
         </button>
       </div>
       <div id="material-filters" hidden={!expanded}>
-        <div className="grid gap-3 rounded-xl border border-line-soft bg-rail p-3 sm:grid-cols-3">
+        <div className={`grid gap-3 rounded-xl border border-line-soft bg-rail p-3 ${showActivity ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
           <label className="flex min-w-0 flex-col gap-1.5 text-[12px] font-semibold text-ink2">
             Category
             <select aria-label="Category" className={selectStyle} value={filters.kind} onChange={(event) => update({ kind: event.target.value })}>
@@ -229,6 +255,20 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
               {groups.map((group) => <option key={group}>{group}</option>)}
             </select>
           </label>
+          {showActivity && (
+            <label className="flex min-w-0 flex-col gap-1.5 text-[12px] font-semibold text-ink2">
+              Reading on this device
+              <select aria-label="Reading on this device" className={selectStyle} value={filters.activity}
+                onChange={(event) => {
+                  const activity = event.target.value;
+                  if (activity === "all" || activity === "opened" || activity === "passages") update({ activity });
+                }}>
+                <option value="all">{ACTIVITY.all}</option>
+                <option value="opened">{ACTIVITY.opened}</option>
+                <option value="passages">{ACTIVITY.passages}</option>
+              </select>
+            </label>
+          )}
           <label className="flex min-w-0 flex-col gap-1.5 text-[12px] font-semibold text-ink2">
             Sort by
             <select aria-label="Sort by" className={selectStyle} value={filters.sort} onChange={(event) => update({ sort: event.target.value as LibraryFilters["sort"] })}>
@@ -240,9 +280,18 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
         </div>
       </div>
 
+      {!expanded && filters.activity !== "all" ? (
+        <button type="button" className={`${buttonStyle} self-start text-accent-ink`}
+          aria-label={`Remove “${ACTIVITY[filters.activity]}” filter`} onClick={() => {
+            update({ activity: "all" });
+            search.current?.focus();
+          }}>
+          {ACTIVITY[filters.activity]} <X size={14} aria-hidden />
+        </button>
+      ) : null}
       <div role="group" aria-label="Filter by status or saved items" className="flex flex-wrap gap-1">
         {FILTERS.map(([status, label]) =>
-          status !== "saved" && !counts[status] && filters.status !== status ? null : (
+          status !== "all" && status !== "saved" && !counts[status] && filters.status !== status ? null : (
             <button
               key={status}
               type="button"
@@ -259,6 +308,9 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
       {filters.status === "saved" || temporary ? (
         <p className="text-[12px] text-ink2">{temporary ? "Storage is off. Saved materials last until you leave this page." : "Your bookmarks are saved on this device."}</p>
       ) : null}
+      {filters.activity === "passages" && results.length > 0 ? (
+        <p className="text-[12px] text-ink2">Each file opens at the last passage you saved.</p>
+      ) : null}
 
       <div ref={list} tabIndex={-1} className="scroll-mt-4 outline-none">
         <div className="mb-2 flex min-h-6 flex-wrap items-center justify-between gap-2 text-[12px] text-ink2">
@@ -267,7 +319,10 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
             {results.length} item{results.length === 1 ? "" : "s"}
           </span>
           {filters.query || filters.status !== "all" || countFilters ? (
-            <button type="button" className="cursor-pointer font-semibold text-accent-ink" onClick={() => update(defaultFilters)}>Reset filters</button>
+            <button type="button" className="cursor-pointer font-semibold text-accent-ink" onClick={() => {
+              update(defaultFilters);
+              search.current?.focus();
+            }}>Reset filters</button>
           ) : null}
         </div>
         <ul className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
@@ -278,11 +333,13 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
             const badge = sourceKindBadge(item.source_kind, item.origin);
             const Icon = badge === "photo" ? Photo : item.source_kind.startsWith("transcript") ? Headphones : FileText;
             return (
-              <li key={item.id} className="flex min-w-0 items-center gap-1 border-b border-line-soft pr-1.5 last:border-0 hover:bg-rail">
+              <li key={item.id} data-material="" tabIndex={-1}
+                className="flex min-w-0 items-center gap-1 border-b border-line-soft pr-1.5 outline-offset-[-2px] last:border-0 hover:bg-rail focus-visible:outline-accent">
                 <button
                   type="button"
                   disabled={!ready}
-                  onClick={(event) => open(event.currentTarget, item.id, positions.find((mark) => mark.sourceId === item.id)?.unitId)}
+                  onClick={(event) => open(event.currentTarget, item.id,
+                    filters.activity === "passages" ? savedFiles.get(item.id)?.unitId : opened.get(item.id)?.unitId)}
                   className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-3 text-left disabled:cursor-default sm:pl-4"
                 >
                   <span className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-bg text-ink2 group-enabled:group-hover:bg-accent-soft sm:flex">
@@ -313,7 +370,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           })}
           {!visible.length ? (
             <li className="px-5 py-8 text-center text-[14px] text-ink2">
-              {filters.status === "saved" && !counts.saved
+              {filters.status === "saved" && !filters.query && !filters.kind && !filters.group && filters.activity === "all"
                 ? "Use the bookmark beside any item to save it here."
                 : "No materials match. Try another search or reset your filters."}
             </li>
@@ -333,7 +390,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
       </div>
       {source ? (
         <MaterialReader key={source.id} source={source} userId={userId} courseId={courseId} canvasCourseId={canvasCourseId}
-          initialUnit={selected?.unitId} readingHistory={reading} onClose={() => setSelected(null)} />
+          initialUnit={selected?.unitId} readingHistory={reading} onClose={close} />
       ) : null}
     </section>
   );
