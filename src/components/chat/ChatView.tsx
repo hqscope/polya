@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { BookOpen, Bookmark, Search, X } from "lucide-react";
 import ConversationHistory from "@/components/chat/ConversationHistory";
 import FindInChat from "./FindInChat";
+import QuestionStarter from "./QuestionStarter";
 import findStyles from "./FindInChat.module.css";
 import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
 import { draftKey, threadLocation } from "@/lib/question-draft";
@@ -564,6 +565,14 @@ export default function ChatView({
                         </p>
                       )}
                     </>
+                  )}
+
+                  {readiness && readiness.ready > 0 && !conversationId && !practiceId && !initialMaterial &&
+                    !materialUnavailable && !lectureOpen && !boardText && !photos.items.length && !busy && !failedTurn && !answeringCheck && (
+                    <QuestionStarter occupied={input.length > 0} onCompose={(question) => {
+                      if (question && !input && !inputRef.current?.value) returnIfEmpty(question);
+                      inputRef.current?.focus();
+                    }} />
                   )}
 
                   {!material && recentConversations.length > 0 ? (
