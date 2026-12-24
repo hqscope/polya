@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import CitationPassage from "@/components/viewer/CitationPassage";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { sourceLocation } from "@/lib/citations";
 import { sourceOpenLabel } from "@/lib/sources";
@@ -22,31 +23,35 @@ interface SourceMeta {
   title: string;
 }
 
-// Opens a cited source at its exact location: PDFs render at the cited page via
-// the browser's native viewer (#page=N); pages/transcripts show the stored text
-// scrolled to the cited passage.
-export default function SourcePanel({ source, onBack, backLabel = "← All sources" }: Props) {
+// Reset the viewer synchronously when a different citation replaces it. A
+// previous private link or passage should never appear under the new title.
+export default function SourcePanel(props: Props) {
+  const { source_id, unit_id, page_start, n } = props.source;
+  return <OpenedSource key={JSON.stringify([source_id, unit_id, page_start, n])} {...props} />;
+}
+
+function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) {
   const [meta, setMeta] = useState<SourceMeta | null>(null);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [bodyText, setBodyText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { source_id: sourceId, unit_id: unitId, page_start: startPage } = source;
+  const excerpt = source.n > 0 && unitId && typeof source.snippet === "string" ? source.snippet : "";
 
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     (async () => {
-      setError(null);
-      setSignedUrl(null);
-      setPhotoUrl(null);
-      setBodyText(null);
       const supabase = createBrowserSupabaseClient();
 
       const { data: row } = await supabase
         .from("polya_sources")
         .select("origin, source_kind, storage_path, canvas_url, title")
-        .eq("id", source.source_id)
+        .eq("id", sourceId)
+        .abortSignal(signal)
         .maybeSingle();
-      if (cancelled) return;
+      if (signal.aborted) return;
       if (!row) {
         setError("Couldn't open that source.");
         return;
@@ -58,16 +63,16 @@ export default function SourcePanel({ source, onBack, backLabel = "← All sourc
         const { data: signed } = await supabase.storage
           .from("polya_documents")
           .createSignedUrl(row.storage_path, 300);
-        if (cancelled) return;
+        if (signal.aborted) return;
         if (signed?.signedUrl) setPhotoUrl(signed.signedUrl);
         else setError("Couldn't load the photo.");
       } else if (row.source_kind === "pdf" && row.storage_path) {
         const { data: signed } = await supabase.storage
           .from("polya_documents")
           .createSignedUrl(row.storage_path, 300);
-        if (cancelled) return;
+        if (signal.aborted) return;
         if (signed?.signedUrl) {
-          const page = source.page_start ?? 1;
+          const page = startPage ?? 1;
           setSignedUrl(`${signed.signedUrl}#page=${page}&view=FitH`);
         } else {
           setError("Couldn't load the document.");
@@ -75,26 +80,21 @@ export default function SourcePanel({ source, onBack, backLabel = "← All sourc
       } else {
         // page / assignment / syllabus / transcript — show the stored unit text.
         // A whole file opened from a list (no cited passage) starts at its top.
-        const { data: unit } = source.unit_id
-          ? await supabase.from("polya_content_units").select("content").eq("id", source.unit_id).maybeSingle()
-          : await supabase
-            .from("polya_content_units")
-            .select("content")
-            .eq("source_id", source.source_id)
-            .order("ordinal", { ascending: true })
-            .limit(1)
-            .maybeSingle();
-        if (cancelled) return;
-        setBodyText((unit?.content as string) ?? source.snippet);
+        const units = supabase.from("polya_content_units").select("content").eq("source_id", sourceId);
+        const passage = unitId ? units.eq("id", unitId) : units.order("ordinal", { ascending: true }).limit(1);
+        const { data: unit } = await passage.abortSignal(signal).maybeSingle();
+        if (signal.aborted) return;
+        if (typeof unit?.content === "string" && unit.content.trim()) setBodyText(unit.content);
+        else setError("This passage isn’t available anymore.");
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [source]);
+    })().catch(() => {
+      if (!signal.aborted) setError("Couldn’t open that source. Try again.");
+    });
+    return () => controller.abort();
+  }, [sourceId, startPage, unitId]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="flex h-10 shrink-0 items-center border-b border-line-soft px-3.5">
         <button
           type="button"
@@ -112,7 +112,7 @@ export default function SourcePanel({ source, onBack, backLabel = "← All sourc
               {source.n}
             </span>
           ) : null}
-          <span className="truncate text-[13px] font-semibold">
+          <span className="truncate text-[13px] font-semibold" title={source.title}>
             {source.title}
           </span>
         </div>
@@ -126,6 +126,15 @@ export default function SourcePanel({ source, onBack, backLabel = "← All sourc
           <p className="m-0 rounded-lg bg-amber-soft px-3 py-2.5 text-[12.5px] text-amber">
             {error}
           </p>
+        ) : null}
+
+        {(signedUrl || photoUrl) && excerpt.trim() ? (
+          <details className="mb-2 shrink-0 rounded-lg border border-line bg-surface px-3">
+            <summary className="cursor-pointer py-2.5 text-[12px] font-medium text-accent-ink">Citation excerpt</summary>
+            <p tabIndex={0} className="m-0 max-h-[16dvh] overflow-y-auto overscroll-contain pb-3 text-[13px] leading-relaxed whitespace-pre-wrap text-ink2 [overflow-wrap:anywhere]">
+              {excerpt}
+            </p>
+          </details>
         ) : null}
 
         {signedUrl ? (
@@ -144,11 +153,7 @@ export default function SourcePanel({ source, onBack, backLabel = "← All sourc
         ) : null}
 
         {bodyText ? (
-          <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-line bg-surface p-4 shadow-card">
-            <p className="m-0 text-[12.5px] leading-[1.7] whitespace-pre-wrap text-ink2">
-              {bodyText}
-            </p>
-          </div>
+          <CitationPassage text={bodyText} snippet={excerpt} />
         ) : null}
 
         {!signedUrl && !photoUrl && !bodyText && !error ? (
