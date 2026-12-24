@@ -6,15 +6,15 @@ import { useRouter } from "next/navigation";
 import { BookOpen, Files, MessagesSquare, Pin } from "lucide-react";
 
 import { invokeFunction } from "@/lib/functions";
+import type { Readiness } from "@/lib/course-readiness";
+import CourseReadiness from "./CourseReadiness";
 
 export interface CourseCardData {
   id: string;
   name: string;
   meta: string;
-  importing: boolean;
   modeLabel: string;
-  readyCount: number;
-  totalCount: number;
+  readiness: Readiness | null;
 }
 
 const sections = [
@@ -74,44 +74,35 @@ export default function CourseCard({ course, pinned, onPin }: {
   }
 
   return (
-    <div ref={wrapRef} className="relative flex min-w-0 flex-col rounded-[10px] border border-line bg-surface shadow-card hover:border-ink3">
+    <div ref={wrapRef} className="@container relative flex min-w-0 flex-col rounded-[10px] border border-line bg-surface shadow-card hover:border-ink3">
       <Link
         href={`/app/courses/${course.id}`}
         prefetch={false}
         aria-hidden={deleting}
         tabIndex={deleting ? -1 : undefined}
-        className={`flex flex-1 flex-col gap-3 rounded-[10px] px-4 pt-4 pb-3 text-ink hover:text-accent-ink ${
+        className={`flex flex-1 flex-col gap-2 rounded-[10px] px-4 pt-4 pb-1 text-ink hover:text-accent-ink ${
           deleting ? "pointer-events-none opacity-50" : ""
         }`}
       >
-        <div className="flex flex-col gap-[3px] pr-[68px]">
-          <span className="font-mono text-[10.5px] text-ink3 wrap-anywhere">{course.meta}</span>
+        <span className="pr-[68px] font-mono text-[10.5px] text-ink3 wrap-anywhere">{course.meta}</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h2 className="text-[15.5px] tracking-[-0.015em] wrap-anywhere">{course.name}</h2>
-        </div>
-        <div className="mt-auto flex flex-wrap items-center gap-2">
-          {course.importing ? (
-            <span className="rounded bg-amber-soft px-[7px] py-0.5 text-[10px] font-[650] uppercase tracking-[0.07em] text-amber">
-              Importing
-            </span>
-          ) : (
-            <span className="rounded bg-accent-soft px-[7px] py-0.5 text-[10px] font-[650] uppercase tracking-[0.07em] text-accent-ink">
-              {course.modeLabel}
-            </span>
-          )}
-          <span className="text-[12px] text-ink3">
-            {course.importing
-              ? `${course.readyCount} of ${course.totalCount} ready`
-              : `${course.readyCount} source${course.readyCount === 1 ? "" : "s"} ready`}
+          <span className="rounded bg-accent-soft px-[7px] py-0.5 text-[10px] font-[650] uppercase tracking-[0.07em] text-accent-ink">
+            {course.modeLabel}
           </span>
         </div>
       </Link>
+
+      <div className="px-4 pb-1" inert={deleting}>
+        <CourseReadiness courseId={course.id} courseName={course.name} counts={course.readiness} />
+      </div>
 
       <nav aria-label={`Open in ${course.name}`} inert={deleting}
         className="mx-3 flex flex-wrap items-center justify-between gap-x-1 border-t border-line-soft">
         {sections.map(({ label, suffix, Icon }) => (
           <Link key={label} href={`/app/courses/${course.id}${suffix}`} prefetch={false}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-[12px] font-semibold text-ink2 hover:text-accent-ink">
-            <Icon size={14} aria-hidden />{label}
+            <Icon className="hidden @min-[246px]:inline" size={14} aria-hidden />{label}
           </Link>
         ))}
       </nav>

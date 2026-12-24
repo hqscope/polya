@@ -28,6 +28,8 @@ import SourceRail from "@/components/chat/SourceRail";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import CourseHeader from "@/components/course/CourseHeader";
+import CourseReadiness from "@/components/app/CourseReadiness";
+import type { Readiness } from "@/lib/course-readiness";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
 import type { RecentConversation } from "@/lib/conversations";
 import {
@@ -44,6 +46,7 @@ interface Props {
   materialUnavailable?: boolean;
   courseId: string;
   courseName: string;
+  readiness?: Readiness | null;
   initialPolicyMode: string;
   initialConversationId?: string;
   initialAnswerId?: string;
@@ -77,6 +80,7 @@ export default function ChatView({
   initialMaterial,
   materialUnavailable,
   courseName,
+  readiness,
   initialPolicyMode,
   initialConversationId,
   initialAnswerId,
@@ -529,6 +533,9 @@ export default function ChatView({
                         ))}
                       </div>
                     </>
+                  ) : readiness !== undefined ? (
+                    <CourseReadiness courseId={courseId} courseName={courseName} counts={readiness}
+                      chat keepDraft={!!input.trim() || !!boardText.trim() || photos.items.length > 0 || !!failedTurn} />
                   ) : (
                     <>
                       <h2 className="mt-3 text-[19px]">What are you working on?</h2>

@@ -14,6 +14,7 @@ import {
   type LibraryFilters, type Material, type MaterialStatus,
 } from "@/lib/materials";
 import { sourceKindBadge, sourceStatusClass, sourceStatusLabel } from "@/lib/sources";
+import { availableMaterialStatus } from "@/lib/course-readiness";
 
 const PAGE_SIZE = 8;
 const FILTERS: [MaterialStatus, string][] = [
@@ -80,10 +81,14 @@ interface Props {
   canvasCourseId: string;
   sources: Material[];
   mode: string;
+  initialStatus: MaterialStatus;
 }
 
-export default function MaterialLibrary({ userId, courseId, canvasCourseId, sources, mode }: Props) {
-  const [filters, setFilters] = useState<LibraryFilters>(defaultFilters);
+export default function MaterialLibrary({ userId, courseId, canvasCourseId, sources, mode, initialStatus }: Props) {
+  const [chosen, setFilters] = useState<LibraryFilters>({ ...defaultFilters, status: initialStatus });
+  const filters = useMemo(() => ({
+    ...chosen, status: availableMaterialStatus(chosen.status, sources),
+  }), [chosen, sources]);
   const [expanded, setExpanded] = useState(false);
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<{ sourceId: string; unitId?: string } | null>(null);

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import ChatView from "@/components/chat/ChatView";
+import { courseReadiness } from "@/lib/course-readiness";
 import type { ChatMessage } from "@/components/chat/MessageBubble";
 import { isRecordId, materialRoles, FOCUS_TYPES, type MaterialSelection } from "../../../../../supabase/functions/_shared/material-focus.ts";
 import { canReadMaterial } from "../../../../../supabase/functions/_shared/material-access.ts";
@@ -57,7 +58,7 @@ export default async function CoursePage({
   const answerId = conversationId && isRecordId(answer) ? answer : undefined;
   const practiceId = isRecordId(practice) ? practice : undefined;
 
-  const [{ data: course, error: courseError }, { data: policy }, { data: recentRows }] = await Promise.all([
+  const [{ data: course, error: courseError }, { data: policy }, { data: recentRows }, counts] = await Promise.all([
     supabase
       .from("polya_courses")
       .select("name, code, term_name")
@@ -83,6 +84,11 @@ export default async function CoursePage({
           .not("last_message_at", "is", null)
           .order("last_message_at", { ascending: false })
           .limit(RECENT_CONVERSATION_LIMIT),
+    // Only the blank chat needs a starting point. No titles or file contents.
+    conversationId || practiceId || source !== undefined
+      ? null
+      : supabase.from("polya_course_source_counts")
+          .select("course_id, total, ready, in_progress").eq("course_id", id),
   ]);
 
   // Couldn't load it: the retry notice, not a bounce to the course list.
@@ -200,6 +206,7 @@ export default async function CoursePage({
       materialUnavailable={wantsMaterial && !material}
       courseId={id}
       courseName={course.name}
+      readiness={counts ? courseReadiness(counts)(id) : undefined}
       initialPolicyMode={mode}
       initialConversationId={conversationId}
       initialAnswerId={answerId}

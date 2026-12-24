@@ -5,6 +5,7 @@ import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import CourseHandoff from "@/components/app/CourseHandoff";
 import { courseHint } from "@/lib/course-handoff";
+import { courseReadiness } from "@/lib/course-readiness";
 import CourseGrid from "@/components/app/CourseGrid";
 import TextPolyaCard from "@/components/TextPolya";
 
@@ -39,7 +40,7 @@ export default async function AppHomePage({
 
   // Source counts come pre-aggregated, one row per course
   // (`polya_course_source_counts`, security_invoker), not every source row.
-  const [{ data: courses, error: coursesError }, { data: policies }, { data: counts }] =
+  const [{ data: courses, error: coursesError }, { data: policies }, counts] =
     await Promise.all([
       supabase
         .from("polya_courses")
@@ -47,7 +48,7 @@ export default async function AppHomePage({
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
       supabase.from("polya_course_policies").select("course_id, mode"),
-      supabase.from("polya_course_source_counts").select("course_id, total, ready, in_progress"),
+      supabase.from("polya_course_source_counts").select("course_id, total, ready, in_progress", { count: "exact" }),
     ]);
 
   // A failed load isn't an empty library: show the retry notice
@@ -104,28 +105,16 @@ export default async function AppHomePage({
   const policyByCourse = new Map(
     (policies ?? []).map((row) => [row.course_id as string, row.mode as string]),
   );
-  const statsByCourse = new Map(
-    (counts ?? []).map((row) => [
-      row.course_id as string,
-      {
-        ready: Number(row.ready) || 0,
-        total: Number(row.total) || 0,
-        importing: Number(row.in_progress) > 0,
-      },
-    ]),
-  );
+  const readiness = courseReadiness(counts);
 
   const cards = courses.map((course) => {
-    const stats = statsByCourse.get(course.id);
     const mode = policyByCourse.get(course.id) ?? "guided";
     return {
       id: course.id,
       name: course.name,
       meta: [course.code, course.term_name].filter(Boolean).join(" · ") || "Course",
-      importing: stats?.importing ?? false,
+      readiness: readiness(course.id),
       modeLabel: POLICY_LABELS[mode] ?? "Guided",
-      readyCount: stats?.ready ?? 0,
-      totalCount: stats?.total ?? 0,
     };
   });
   const account = user.email ? user.id : null;

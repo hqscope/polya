@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import { courseMaterials } from "@/lib/material-data";
+import { initialMaterialStatus } from "@/lib/course-readiness";
 import MaterialLibrary from "@/components/materials/MaterialLibrary";
 import PolicyPanel from "@/components/policy/PolicyPanel";
 import RefreshMaterials from "@/components/import/RefreshMaterials";
@@ -14,7 +15,10 @@ export const metadata = { title: "Course materials" };
 
 type Mode = "open" | "guided" | "practice" | "review";
 
-export default async function MaterialsPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MaterialsPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { user, supabase, outage } = await getAuthenticatedAppUser();
   if (outage) {
     throw new Error("auth-outage");
@@ -33,6 +37,7 @@ export default async function MaterialsPage({ params }: { params: Promise<{ id: 
     supabase
       .from("polya_courses")
       .select("name, canvas_course_id, connection_id, site_url")
+      .eq("user_id", user.id)
       .eq("id", id)
       .maybeSingle(),
     courseMaterials(supabase, user.id, id),
@@ -60,6 +65,8 @@ export default async function MaterialsPage({ params }: { params: Promise<{ id: 
 
   const total = sources.length;
   const ready = sources.filter((s) => s.status === "ready").length;
+  const { status } = await searchParams;
+  const initialStatus = initialMaterialStatus(status);
   const completedChecks = (checks ?? []).filter((c) => c.status === "completed");
   const passedChecks = completedChecks.filter((c) => c.verdict === "pass").length;
   const verdictLabel: Record<string, string> = {
@@ -86,8 +93,8 @@ export default async function MaterialsPage({ params }: { params: Promise<{ id: 
             </nav>
           </div>
 
-          <MaterialLibrary key={`${user.id}:${id}`} userId={user.id} courseId={id} canvasCourseId={canvasCourseId}
-            sources={sources} mode={policy?.mode ?? "guided"} />
+          <MaterialLibrary key={`${user.id}:${id}:${initialStatus}`} userId={user.id} courseId={id} canvasCourseId={canvasCourseId}
+            sources={sources} mode={policy?.mode ?? "guided"} initialStatus={initialStatus} />
 
           <section id="add-materials" className="flex scroll-mt-5 flex-col gap-5 border-t border-line pt-6">
             <div className="flex flex-wrap items-center justify-between gap-3">

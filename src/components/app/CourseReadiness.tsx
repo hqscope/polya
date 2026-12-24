@@ -1,0 +1,81 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+import { ArrowUpRight, ChevronRight, RotateCw } from "lucide-react";
+import type { Readiness } from "@/lib/course-readiness";
+
+function introduction(counts: Readiness | null) {
+  if (!counts) return ["What are you working on?", "We couldn’t check which materials are ready. You can still open your library."];
+  if (counts.ready) return [
+    "What are you working on?",
+    counts.working
+      ? "You can start with the materials that are ready while the rest import."
+      : "Ask about a topic below, or open a reading and choose a passage to discuss.",
+  ];
+  if (counts.working) return [
+    "Your materials are on the way",
+    "You can draft a question now. Open a reading once it’s ready.",
+  ];
+  if (counts.attention) return [
+    "No materials are ready yet",
+    "Check which items Polya couldn’t read, or upload a copy with selectable text.",
+  ];
+  return ["Start with a reading", "Add your slides, a class website, or a reading to ask questions about this course."];
+}
+
+export default function CourseReadiness({ courseId, courseName, counts, chat, keepDraft }: {
+  courseId: string;
+  courseName: string;
+  counts: Readiness | null;
+  chat?: boolean;
+  keepDraft?: boolean;
+}) {
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
+  const [title, detail] = introduction(counts);
+  const library = `/app/courses/${courseId}/materials`;
+  const Icon = keepDraft ? ArrowUpRight : ChevronRight;
+  const link = (suffix: string, label: string, color = "text-accent-ink") => (
+    <Link href={library + suffix} prefetch={false} target={keepDraft ? "_blank" : undefined}
+      rel={keepDraft ? "noopener noreferrer" : undefined}
+      className={`inline-flex items-center gap-0.5 rounded-md font-semibold tabular-nums hover:underline underline-offset-2 ${color} ${
+        chat ? "min-h-11 px-1 text-[13px]" : "min-h-10 text-[12px]"
+      }`}>
+      {label}{keepDraft && <span className="sr-only"> (opens in a new tab)</span>}
+      <Icon size={14} aria-hidden />
+    </Link>
+  );
+
+  return (
+    <>
+      {chat && (
+        <>
+          <h2 className="mt-3 text-[19px]">{title}</h2>
+          <p className="mt-2.5 max-w-sm text-[13px] leading-[1.65] text-ink2">{detail}</p>
+        </>
+      )}
+      <nav aria-label={`Material status for ${courseName}`}
+        className={`flex flex-wrap items-center gap-x-3 ${chat ? "mt-3 max-w-md justify-center" : ""}`}>
+        {counts ? (
+          <>
+            {counts.ready > 0 && link("?status=ready", `${counts.ready} ready`)}
+            {counts.working > 0 && link("?status=working", `${counts.working} in progress`, "text-ink2")}
+            {counts.attention > 0 && link("?status=attention",
+              `${counts.attention} ${counts.attention === 1 ? "needs" : "need"} attention`, "text-amber")}
+            {counts.ready + counts.working === 0 && link("#add-materials", "Add materials")}
+          </>
+        ) : (
+          <>
+            {chat ? link("", "Open materials") : <span className="text-[12px] text-ink2">Status unavailable</span>}
+            <button type="button" disabled={refreshing} onClick={() => startRefresh(() => router.refresh())}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1 text-[12.5px] font-semibold text-accent-ink hover:underline disabled:opacity-60">
+              <RotateCw size={13} aria-hidden />{refreshing ? "Checking…" : "Try again"}
+            </button>
+          </>
+        )}
+      </nav>
+    </>
+  );
+}

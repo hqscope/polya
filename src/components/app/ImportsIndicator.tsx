@@ -28,7 +28,7 @@ export default function ImportsIndicator() {
   // Courses seen importing on the last check. When one drops off the list its
   // import finished, so server-rendered pages (Materials, the course list)
   // are refreshed to show the new material.
-  const importingRef = useRef<Set<string>>(new Set());
+  const importingRef = useRef(new Map<string, boolean>());
 
   useEffect(() => {
     const check = () => setWake((n) => n + 1);
@@ -51,10 +51,13 @@ export default function ImportsIndicator() {
         });
         if (cancelled) return;
         setData(res);
-        const now = new Set(res.courses.map((course) => course.course_id));
-        const finished = [...importingRef.current].some((id) => !now.has(id));
+        const now = new Map(res.courses.map((course) => [course.course_id, course.progress.ready > 0]));
+        // Keep the completion refresh and also show a first ready file in
+        // its own course and on the home page while the rest are importing.
+        const refresh = [...importingRef.current].some(([id, hadReady]) =>
+          !now.has(id) || (!hadReady && now.get(id) && (pathname === "/app" || pathname === `/app/courses/${id}`)));
         importingRef.current = now;
-        if (finished) router.refresh();
+        if (refresh) router.refresh();
         // Revive a stalled import: work remains but no worker is alive.
         if (res.courses.length > 0 && !res.worker_alive) {
           try {
