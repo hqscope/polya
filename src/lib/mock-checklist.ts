@@ -2,6 +2,15 @@
 // It never needs the student's answers, question content or any key in the UI.
 import { isAnswered, isBlank, type MockDraft, type MockQuestion } from "./mock-exam.ts";
 
+/** Visit blank and partly answered questions, wrapping once without revisiting the current one. */
+export function nextUnfinished(questions: readonly MockQuestion[], draft: MockDraft): number | null {
+  for (let step = 1; step < questions.length; step++) {
+    const index = (draft.current + step) % questions.length;
+    if (!isAnswered(questions[index], draft)) return index;
+  }
+  return null;
+}
+
 export function mockChecklist(questions: readonly MockQuestion[], draft: MockDraft) {
   return questions.flatMap((q, index) => {
     const flagged = draft.flagged.includes(q.id);

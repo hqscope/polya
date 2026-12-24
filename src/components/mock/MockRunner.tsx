@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Keyboard } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import MathText from "@/components/MathText";
 import MockPace, { type PaceSettings } from "@/components/mock/MockPace";
@@ -10,7 +11,7 @@ import PartField from "@/components/study/PartField";
 import { AI_BUSY_POLYA_STUDY } from "@/lib/ai-busy";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import { buildMock, type BuildState } from "@/lib/mock-client";
-import { mockChecklist } from "@/lib/mock-checklist";
+import { mockChecklist, nextUnfinished } from "@/lib/mock-checklist";
 import {
   answeredCount,
   emptyMockDraft,
@@ -58,6 +59,16 @@ const FIVE_MINUTES = 5 * 60_000;
 const SUBMIT_BUSY =
   "Polya can't check your answers right now. Things are busier than usual, so try again in a little while. Your answers are saved on this device.";
 
+function plainKey(event: KeyboardEvent) {
+  return !event.defaultPrevented && !event.nativeEvent.isComposing && event.keyCode !== 229 &&
+    !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+}
+
+// A key can arrive after the deadline but before the next countdown tick.
+function stillRunning(clock: { dueAt: string; skew: number } | null) {
+  return clock !== null && remainingMs(clock.dueAt, clock.skew, Date.now()) > 0;
+}
+
 function errorText(err: unknown, busy: string): string {
   if (err instanceof FunctionError) {
     if (err.code === "busy") return busy;
@@ -98,6 +109,8 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
   const [now, setNow] = useState(0);
   const [announcement, setAnnouncement] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const [flagNotice, setFlagNotice] = useState("");
   const [pace, setPace] = useState<PaceSettings>({ open: false, reserve: 0 });
   const [handingIn, setHandingIn] = useState<"idle" | "manual" | "auto">("idle");
   const [review, setReview] = useState<MockReview | null>(initialReview);
@@ -384,11 +397,15 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
   const drafts: Draft[] = question ? draft.answers[question.id] ?? question.parts.map(() => emptyDraft()) : [];
   const flagged = question ? draft.flagged.includes(question.id) : false;
   const locked = handingIn !== "idle";
+  const canNavigate = Boolean(question) && !locked && !reviewing && left > 0;
+  const keysOn = canNavigate && shortcuts;
+  const unfinished = canNavigate ? nextUnfinished(questions, draft) : null;
   const checklist = reviewing ? mockChecklist(questions, draft) : [];
   const answered = answeredCount(questions, draft);
 
   const goTo = (i: number) => {
     if (locked || i < 0 || i >= questions.length) return;
+    setFlagNotice("");
     setReviewing(false);
     commit({ ...draftRef.current, current: i });
   };
@@ -410,8 +427,28 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
     });
   };
 
+  // Scope letter keys to the heading and exam controls. Native answer
+  // fields, the pace selector, and controls outside this runner keep their keys.
+  const onShortcut = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!keysOn || !plainKey(event) || event.repeat || handingRef.current || !stillRunning(clock)) return;
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || target.isContentEditable ||
+      (target !== heading.current && !target.matches("button[data-mock-key]") && !navigatorRef.current?.contains(target))) return;
+    switch (event.key.toLowerCase()) {
+      case "p": goTo(index - 1); break;
+      case "n": goTo(index + 1); break;
+      case "u": if (unfinished !== null) goTo(unfinished); break;
+      case "f":
+        toggleFlag();
+        setFlagNotice(`Question ${index + 1} ${flagged ? "unflagged" : "flagged for review"}.`);
+        break;
+      default: return;
+    }
+    event.preventDefault();
+  };
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onShortcut}>
       <div className="flex shrink-0 items-center gap-3 border-b border-line bg-surface px-4 py-2.5 sm:px-6">
         <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{mock.title}</span>
         <span
@@ -456,6 +493,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                 onClick={() => goTo(i)}
                 aria-label={label}
                 onKeyDown={(event) => {
+                  if (!plainKey(event)) return;
                   if (event.key === "ArrowRight" || event.key === "ArrowDown") {
                     event.preventDefault();
                     goTo(i + 1);
@@ -502,7 +540,39 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
               </div>
             ) : null}
             {!locked && questions.length > 0 ? (
-              <MockPace leftMs={left} unfinished={questions.length - answered} settings={pace} onChange={setPace} />
+              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                <MockPace leftMs={left} unfinished={questions.length - answered} settings={pace} onChange={setPace} />
+                {canNavigate ? (
+                  <button
+                    type="button"
+                    data-mock-key
+                    aria-pressed={shortcuts}
+                    aria-describedby={keysOn ? baseId + "-keys" : undefined}
+                    onClick={(event) => {
+                      // Safari leaves focus on the page after a click. Make the first key work here too.
+                      if (!shortcuts) event.currentTarget.focus({ preventScroll: true });
+                      setShortcuts(!shortcuts);
+                      setFlagNotice("");
+                    }}
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 text-[12.5px] font-medium text-ink2 hover:underline aria-pressed:text-accent-ink"
+                  >
+                    <Keyboard size={15} aria-hidden />
+                    Shortcuts{keysOn ? <span aria-hidden>on</span> : null}
+                  </button>
+                ) : null}
+                {keysOn ? (
+                  <div id={baseId + "-keys"} className="w-full rounded-lg bg-rail px-3 py-2 text-[12px] leading-relaxed text-ink2">
+                    <div className="mb-1 flex flex-wrap gap-x-3 gap-y-1 text-ink [&_kbd]:rounded [&_kbd]:border [&_kbd]:border-line [&_kbd]:bg-surface [&_kbd]:px-1 [&_kbd]:font-mono">
+                      <span><kbd>P</kbd> Previous</span>
+                      <span><kbd>N</kbd> Next</span>
+                      <span><kbd>U</kbd> Next unfinished</span>
+                      <span><kbd>F</kbd> Toggle flag</span>
+                    </div>
+                    Use these keys on the question heading or navigation buttons.
+                  </div>
+                ) : null}
+                <span role="status" className="sr-only">{keysOn ? flagNotice : ""}</span>
+              </div>
             ) : null}
             {reviewing ? (
               <section className="flex flex-col gap-4 motion-safe:animate-fade-up">
@@ -557,7 +627,9 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                   </h2>
                   <button
                     type="button"
-                    onClick={toggleFlag}
+                    onClick={() => { toggleFlag(); setFlagNotice(""); }}
+                    data-mock-key
+                    aria-keyshortcuts={keysOn ? "F" : undefined}
                     aria-pressed={flagged}
                     disabled={locked}
                     className={`ml-auto h-7 cursor-pointer rounded-md border px-2.5 text-[12px] ${
@@ -586,13 +658,17 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                   <button
                     type="button"
                     onClick={() => goTo(index - 1)}
+                    data-mock-key
+                    aria-keyshortcuts={keysOn ? "P" : undefined}
                     disabled={index === 0 || locked}
                     className="button-secondary h-9 cursor-pointer px-3.5 text-[12.5px] disabled:cursor-default disabled:opacity-40"
                   >
                     ← Previous
                   </button>
                   {index < questions.length - 1 ? (
-                    <button type="button" onClick={() => goTo(index + 1)} disabled={locked} className="button-secondary h-9 cursor-pointer px-3.5 text-[12.5px]">
+                    <button type="button" onClick={() => goTo(index + 1)} disabled={locked} data-mock-key
+                      aria-keyshortcuts={keysOn ? "N" : undefined}
+                      className="button-secondary h-9 cursor-pointer px-3.5 text-[12.5px]">
                       Next →
                     </button>
                   ) : (
@@ -605,6 +681,17 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                       Review &amp; finish
                     </button>
                   )}
+                  {unfinished !== null ? (
+                    <button
+                      type="button"
+                      data-mock-key
+                      aria-keyshortcuts={keysOn ? "U" : undefined}
+                      onClick={() => goTo(unfinished)}
+                      className="min-h-10 cursor-pointer px-1 text-[12.5px] font-medium text-accent-ink hover:underline"
+                    >
+                      Next unfinished
+                    </button>
+                  ) : null}
                   <span className="ml-auto text-[11.5px] text-ink3 lg:hidden">
                     {answered} of {questions.length} answered
                   </span>

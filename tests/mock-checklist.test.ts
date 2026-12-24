@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { emptyMockDraft, type MockQuestion } from "../src/lib/mock-exam.ts";
-import { mockChecklist } from "../src/lib/mock-checklist.ts";
+import { mockChecklist, nextUnfinished } from "../src/lib/mock-checklist.ts";
 
 const questions: MockQuestion[] = [
   { id: "one", stem: "Numbers", parts: [{ kind: "numeric", prompt: "First" }] },
@@ -37,4 +37,32 @@ test("the checklist reflects edits without grading", () => {
   assert.deepEqual(mockChecklist(questions, draft), [{ index: 0, status: "Answered", flagged: true }]);
   draft.answers.one![0]!.numeric = " ";
   assert.deepEqual(mockChecklist(questions, draft), [{ index: 0, status: "Blank", flagged: true }]);
+});
+
+test("next unfinished skips completed flags and wraps to partial work without changing answers", () => {
+  const draft = emptyMockDraft(questions);
+  draft.answers.two[0].text = "An attempt";
+  draft.answers.three[0].numeric = "5";
+  draft.flagged = ["two", "three"];
+  const saved = structuredClone(draft);
+  assert.equal(nextUnfinished(questions, draft), 2);
+  assert.equal(nextUnfinished(questions, { ...draft, current: 2 }), 3);
+  assert.equal(nextUnfinished(questions, { ...draft, current: 3 }), 0);
+  assert.deepEqual(draft, saved);
+  draft.answers.one[0].numeric = "9";
+  assert.equal(nextUnfinished(questions, { ...draft, current: 3 }), 2);
+});
+
+test("there is no jump when everything else has an answer", () => {
+  assert.equal(nextUnfinished([], emptyMockDraft([])), null);
+  assert.equal(nextUnfinished(questions.slice(0, 1), emptyMockDraft(questions)), null);
+  const draft = emptyMockDraft(questions);
+  draft.answers.one[0].numeric = " ";
+  draft.answers.two[0].text = "Done";
+  draft.answers.three.forEach((part) => { part.numeric = "4"; });
+  draft.answers.four[0].select = [0];
+  assert.equal(nextUnfinished(questions, draft), null);
+  draft.answers.one[0].numeric = "0";
+  draft.flagged = questions.map((q) => q.id);
+  assert.equal(nextUnfinished(questions, draft), null);
 });
