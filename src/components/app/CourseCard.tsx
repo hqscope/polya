@@ -159,7 +159,7 @@ export default function CourseCard({ course, pinned, onPin }: {
                   type="button"
                   disabled={deleting}
                   onClick={handleDelete}
-                  className="flex-1 cursor-pointer rounded-md bg-danger px-2 py-1.5 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                  className="flex-1 cursor-pointer rounded-md bg-danger px-2 py-1.5 text-[12px] font-semibold text-bg hover:opacity-90 disabled:opacity-60"
                 >
                   {deleting ? "Removing…" : "Delete"}
                 </button>

@@ -3,29 +3,33 @@ import SidebarNav, { type SidebarCourse } from "@/components/app/SidebarNav";
 import ImportsIndicator from "@/components/app/ImportsIndicator";
 import ActivityReporter from "@/components/app/ActivityReporter";
 import AccountBlock from "@/components/app/AccountBlock";
+import { AppAppearance } from "@/components/app/Appearance";
+import type { Appearance } from "@/lib/appearance";
 import MobileNav from "@/components/app/MobileNav";
 import { CourseSwitchButton, CourseSwitcher } from "@/components/app/CourseSwitcher";
 
 // The signed-in frame: sidebar from `md` up, a compact top bar below it, and
 // the page card. Auth and data loading stay in `app/app/layout.tsx`.
 export default function AppShell({
+  appearance,
   displayName,
   email,
   courses,
   children,
 }: {
+  appearance: Appearance;
   displayName: string;
   email: string;
   courses: SidebarCourse[];
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex h-dvh flex-col overflow-hidden md:flex-row">
+    <AppAppearance initial={appearance}>
       <ActivityReporter />
       <CourseSwitcher courses={courses}>
         <MobileNav courses={courses} displayName={displayName} email={email} />
 
-        <aside className="hidden w-[216px] shrink-0 flex-col px-3 pt-4 pb-3.5 md:flex">
+        <aside className="hidden w-[216px] shrink-0 flex-col overflow-y-auto px-3 pt-4 pb-3.5 md:flex">
           <Logo href="/app" className="px-2.5 py-0.5" />
           <CourseSwitchButton />
           <SidebarNav courses={courses} />
@@ -42,6 +46,6 @@ export default function AppShell({
           {children}
         </div>
       </main>
-    </div>
+    </AppAppearance>
   );
 }

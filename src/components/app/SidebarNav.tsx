@@ -50,7 +50,7 @@ export default function SidebarNav({ courses }: { courses: SidebarCourse[] }) {
           <p className="mt-5 mb-1 px-2.5 text-[10.5px] font-[650] uppercase tracking-[0.09em] text-ink3">
             Courses
           </p>
-          <nav className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto">
+          <nav className="flex min-h-18 flex-1 flex-col gap-px overflow-y-auto">
             {courses.map((course) => (
               <NavItem
                 key={course.id}

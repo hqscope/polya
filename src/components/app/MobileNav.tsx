@@ -77,11 +77,11 @@ export default function MobileNav({
           <div
             aria-hidden="true"
             onClick={() => setOpenOn(null)}
-            className="fixed inset-x-0 top-12 bottom-0 bg-ink/20"
+            className="fixed inset-x-0 top-12 bottom-0 bg-black/25"
           />
           <div
             id={panelId}
-            className="absolute inset-x-2 top-12 flex max-h-[calc(100dvh-4rem)] animate-fade-up flex-col rounded-[10px] border border-line bg-bg px-3 pb-3.5 shadow-[0_18px_40px_-20px_rgba(25,31,29,0.45)]"
+            className="absolute inset-x-2 top-12 flex max-h-[calc(100dvh-4rem)] animate-fade-up flex-col overflow-y-auto rounded-[10px] border border-line bg-bg px-3 pb-3.5 shadow-[0_18px_40px_-20px_rgba(25,31,29,0.45)]"
           >
             <SidebarNav courses={courses} />
             <div className="flex shrink-0 flex-col gap-3 pt-4">
