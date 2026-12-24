@@ -7,6 +7,7 @@ import Logo from "@/components/Logo";
 import SidebarNav, { type SidebarCourse } from "@/components/app/SidebarNav";
 import ImportsIndicator from "@/components/app/ImportsIndicator";
 import AccountBlock from "@/components/app/AccountBlock";
+import { CourseSwitchButton } from "@/components/app/CourseSwitcher";
 import { currentPlaceLabel } from "@/lib/app-nav";
 
 // The sidebar's stand-in below the `md` breakpoint (phones, narrow windows):
@@ -32,7 +33,7 @@ export default function MobileNav({
   useEffect(() => {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
       setOpenOn(null);
       buttonRef.current?.focus();
     }
@@ -43,6 +44,7 @@ export default function MobileNav({
   return (
     <header className="relative z-30 flex h-12 shrink-0 items-center gap-3 px-4 md:hidden">
       <Logo href="/app" />
+      <CourseSwitchButton compact onOpen={() => setOpenOn(null)} />
 
       <button
         ref={buttonRef}
@@ -50,7 +52,7 @@ export default function MobileNav({
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpenOn(open ? null : pathname)}
-        className="ml-auto flex h-9 min-w-0 max-w-[65%] cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink shadow-card"
+        className="flex h-9 min-w-0 max-w-[65%] cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink shadow-card"
       >
         <span className="truncate">{currentPlaceLabel(pathname, courses)}</span>
         <span className="sr-only">, menu</span>
