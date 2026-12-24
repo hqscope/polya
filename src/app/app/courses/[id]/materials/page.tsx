@@ -4,6 +4,7 @@ import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import { courseMaterials } from "@/lib/material-data";
 import { initialMaterialStatus } from "@/lib/course-readiness";
+import { isCanvasCourse } from "@/lib/course-setup";
 import MaterialLibrary from "@/components/materials/MaterialLibrary";
 import PolicyPanel from "@/components/policy/PolicyPanel";
 import RefreshMaterials from "@/components/import/RefreshMaterials";
@@ -58,10 +59,9 @@ export default async function MaterialsPage({ params, searchParams }: {
   if (courseError) throw new Error("materials-unavailable");
   if (!course) redirect("/app");
 
-  // Website-only courses are keyed "site:<address>" and have nothing in Canvas to re-check.
   const canvasCourseId = String(course.canvas_course_id ?? "");
-  const fromCanvas =
-    canvasCourseId !== "" && !canvasCourseId.startsWith("fixture-") && !canvasCourseId.startsWith("site:");
+  const fromCanvas = isCanvasCourse(canvasCourseId);
+  const ownFiles = canvasCourseId.startsWith("files:");
 
   const total = sources.length;
   const ready = sources.filter((s) => s.status === "ready").length;
@@ -106,8 +106,9 @@ export default async function MaterialsPage({ params, searchParams }: {
                 />
               ) : null}
             </div>
+            {ownFiles ? <MaterialUpload courseId={id} /> : null}
             <CourseSiteImport courseId={id} siteUrl={(course.site_url as string | null) ?? null} />
-            <MaterialUpload courseId={id} />
+            {ownFiles ? null : <MaterialUpload courseId={id} />}
           </section>
 
           <div id="study-mode" className="scroll-mt-5 border-t border-line pt-6">

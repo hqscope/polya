@@ -5,12 +5,18 @@ import type { CanvasConnection, CanvasCourseOption, StartedCourse } from "./type
 // polya-import caps one request at 20. The picker must never silently drop the rest.
 export const COURSE_BATCH_SIZE = 20;
 
-export type SetupMethod = "canvas" | "extension" | "website" | null;
+export type SetupMethod = "canvas" | "extension" | "website" | "files" | null;
 
 export function setupMethod(value: string | string[] | undefined, hint: CourseHint | null): SetupMethod {
   // An incoming Canvas link only chooses a school and course, never a connection method.
   if (hint) return null;
-  return value === "canvas" || value === "extension" || value === "website" ? value : null;
+  return value === "canvas" || value === "extension" || value === "website" || value === "files" ? value : null;
+}
+
+/** Website, files-only and demo courses use a prefixed id and have nothing in
+ * Canvas to check again. */
+export function isCanvasCourse(canvasCourseId: string): boolean {
+  return canvasCourseId !== "" && !/^(?:site:|files:|fixture-)/.test(canvasCourseId);
 }
 
 export interface LibraryCourse {

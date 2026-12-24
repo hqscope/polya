@@ -44,6 +44,7 @@ const START_ACTIONS = new Set([
   "delete_course",
   "seed_fixture",
   "site_start",
+  "files_start",
 ]);
 
 export function importActionClass(action: unknown): ImportActionClass {

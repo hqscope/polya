@@ -26,7 +26,7 @@ test("only a complete school and course pair selects the Canvas handoff", () => 
 });
 
 test("course setup and feedback follow the exact destination, ignoring unrelated text", () => {
-  for (const method of ["canvas", "website", "extension"]) {
+  for (const method of ["canvas", "website", "extension", "files"]) {
     assert.equal(loginDestination(`/app/connect?method=${method}`), method);
   }
   assert.equal(loginDestination("/app/connect?method=website&method=canvas"), "setup");

@@ -26,6 +26,10 @@ const destinations = {
     label: "Add a course website",
     detail: "Next, paste a public course website link to bring its materials into Polya.",
   },
+  files: {
+    label: "Upload your own files",
+    detail: "Next, name your course and add your PDFs, photos of notes or lecture transcripts.",
+  },
   feedback: {
     label: "Send feedback",
     detail: "You’ll go straight to the feedback form. You choose what to send.",

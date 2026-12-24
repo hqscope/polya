@@ -6,6 +6,7 @@ import {
   courseSearch,
   extensionArrivals,
   importOutcome,
+  isCanvasCourse,
   libraryDestination,
   matchingCourses,
   savedSchools,
@@ -34,7 +35,7 @@ const started = (id: string): StartedCourse => ({
 });
 
 test("entry points accept a single known method and honor the Canvas link first", () => {
-  for (const method of ["extension", "canvas", "website"]) {
+  for (const method of ["extension", "canvas", "website", "files"]) {
     assert.equal(setupMethod(method, null), method);
     assert.equal(setupMethod(method, hint), null);
   }
@@ -146,4 +147,11 @@ test("extension checks ignore sites, failures, preexisting imports and unrelated
   assert.deepEqual(extensionArrivals(previous, current, null), [restarted, arrived]);
   assert.deepEqual(extensionArrivals(previous, current, hint), [arrived]);
   assert.deepEqual(extensionArrivals(previous, current, { ...hint, canvasCourseId: "1" }), []);
+});
+
+test("only a real Canvas course offers a Canvas re-check", () => {
+  for (const id of ["1", "9007199254740999", "1234~567"]) assert.equal(isCanvasCourse(id), true);
+  for (const id of ["", "fixture-demo", "site:https://ds100.org/", "files:0f8fad5b-d9cb-469f-a165-70867728950e"]) {
+    assert.equal(isCanvasCourse(id), false, id);
+  }
 });

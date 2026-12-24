@@ -21,6 +21,7 @@ import {
 import { classifyContentRole } from "../_shared/content-roles.ts";
 import { imagesFromMeta, isChatImagePath, PHOTOS_NEED_ACCOUNT_MESSAGE } from "../_shared/chat-images.ts";
 import {
+  cleanCourseName,
   cleanUploadTitle,
   IMAGE_TOO_LARGE_MESSAGE,
   isValidUploadPath,
@@ -254,6 +255,14 @@ interface SiteStartBody {
   course_id?: string;
   force?: boolean;
 }
+// A course the student names and fills with their own files: no Canvas, no
+// website. `request_id` is a UUID the page keeps while it retries, so a lost
+// reply can't leave two copies of the course.
+interface FilesStartBody {
+  action: "files_start";
+  name: string;
+  request_id: string;
+}
 // Internal: the scheduled re-check of one course's website (pg_cron →
 // polya_refresh_course_sites). Authenticated like the pump, not by a user.
 interface SiteRefreshBody {
@@ -275,6 +284,7 @@ type Body =
   | ExtensionImportStartBody
   | ExtensionRegisterSourceBody
   | SiteStartBody
+  | FilesStartBody
   | SiteRefreshBody;
 
 Deno.serve(async (request: Request): Promise<Response> => {
@@ -350,6 +360,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
         return await handleExtensionRegisterSource(user.id, body);
       case "site_start":
         return await handleSiteStart(user.id, body);
+      case "files_start":
+        return await handleFilesStart(user.id, body);
       default:
         return json({ error: "Unknown action", code: "bad_request" }, 400);
     }
@@ -1038,6 +1050,32 @@ async function handleStatus(userId: string, courseId: string): Promise<Response>
     .order("created_at", { ascending: true });
 
   return json({ course_id: courseId, progress, sources: sources ?? [] });
+}
+
+// Files-only courses are keyed `files:<request id>` in canvas_course_id, so they
+// can't collide with a Canvas id or a website course.
+const FILES_COURSE_PREFIX = "files:";
+const REQUEST_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+async function handleFilesStart(userId: string, body: FilesStartBody): Promise<Response> {
+  const name = cleanCourseName(body.name);
+  if (!name) return json({ error: "Give your course a name.", code: "bad_request" }, 400);
+  if (typeof body.request_id !== "string" || !REQUEST_ID_RE.test(body.request_id)) {
+    return json({ error: "Invalid request body.", code: "bad_request" }, 400);
+  }
+  const { data, error } = await service
+    .from("polya_courses")
+    .upsert(
+      { user_id: userId, canvas_course_id: `${FILES_COURSE_PREFIX}${body.request_id}`, name },
+      { onConflict: "user_id,canvas_course_id" },
+    )
+    .select("id")
+    .single();
+  if (error || !data) {
+    console.error("[polya-import] files_start failed:", error?.message);
+    return json({ error: "We couldn't create your course. Try again.", code: "internal" }, 500);
+  }
+  return json({ course_id: data.id });
 }
 
 async function handleAddUpload(userId: string, body: UploadBody, isAnonymous: boolean): Promise<Response> {

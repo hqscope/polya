@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Globe2, GraduationCap, Puzzle } from "lucide-react";
+import { ChevronRight, FileUp, Globe2, GraduationCap, Puzzle } from "lucide-react";
 
 import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
@@ -17,6 +17,8 @@ const firstCourseOptions = [
     detail: "Bring in a course from a Canvas tab in your desktop browser." },
   { method: "website", title: "Add a course website", Icon: Globe2,
     detail: "Start with a public class page that links to readings or slides." },
+  { method: "files", title: "Upload your own files", Icon: FileUp,
+    detail: "Name a course and add your PDFs, photos of notes or lecture transcripts." },
 ];
 
 const POLICY_LABELS: Record<string, string> = {
@@ -99,7 +101,7 @@ export default async function AppHomePage({
             ))}
           </nav>
           <p className="m-0 text-[12.5px] leading-[1.55] text-ink2">
-            Have both Canvas and a class website? Start with Canvas, then add the site under Materials.
+            Have both Canvas and a class website? Start with Canvas, then add the site under Materials. You can add your own files to any course.
           </p>
         </div>
       </div>
@@ -137,9 +139,9 @@ export default async function AppHomePage({
 
         {handoff}
         {account && params.canvasHost === undefined && params.canvasCourseId === undefined && (
-          <ResumeDraft key={account} userId={account} courses={cards} />
+          <ResumeDraft key={`draft/${account}`} userId={account} courses={cards} />
         )}
-        <CourseGrid key={user.id} courses={cards} userId={account} handoff={Boolean(hint)} />
+        <CourseGrid key={`courses/${user.id}`} courses={cards} userId={account} handoff={Boolean(hint)} />
 
         <TextPolyaCard />
       </div>

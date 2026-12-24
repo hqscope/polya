@@ -67,6 +67,15 @@ export function cleanUploadTitle(raw: unknown): string | null {
   return title || null;
 }
 
+export const MAX_COURSE_NAME_CHARS = 120;
+
+/** The name a student gives a course they fill themselves: one line, capped. */
+export function cleanCourseName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw.replace(/[\p{Cc}\s]+/gu, " ").trim();
+  return Array.from(name).slice(0, MAX_COURSE_NAME_CHARS).join("").trim() || null;
+}
+
 /** PDF readers accept the `%PDF-` header anywhere in the first 1 KB. */
 export function looksLikePdf(bytes: Uint8Array): boolean {
   const end = Math.min(bytes.length, 1024) - 5;

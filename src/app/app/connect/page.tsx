@@ -4,6 +4,7 @@ import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import { courseHint } from "@/lib/course-handoff";
 import ConnectFlow from "@/components/import/ConnectFlow";
+import FilesCourseStart from "@/components/import/FilesCourseStart";
 import CourseSiteImport from "@/components/import/CourseSiteImport";
 import type { SiteCourseOption } from "@/lib/course-site-match";
 
@@ -52,7 +53,7 @@ export default async function ConnectPage({
               {courses.length ? "My courses" : "Back to welcome"}
             </Link>
           </div>
-          {method === "website" ? (
+          {method === "website" || method === "files" ? (
             <p className="m-0 text-[13px] leading-[1.65] text-ink2">
               Already using Canvas? <Link href="/app/connect" className="font-semibold text-accent-ink underline">Connect Canvas instead</Link>
             </p>
@@ -60,11 +61,14 @@ export default async function ConnectPage({
             <p className="m-0 text-[13px] leading-[1.65] text-ink2">
               Bring in readings, slides and assignments from Canvas or{" "}
               <Link href="/app/connect?method=website" className="font-semibold text-accent-ink underline">add a course website</Link>.
+              No Canvas? <Link href="/app/connect?method=files" className="font-semibold text-accent-ink underline">Upload your own files</Link>.
             </p>
           )}
         </div>
 
-        {method !== "website" ? (
+        {method === "files" ? <FilesCourseStart hasCourses={courses.length > 0} /> : null}
+
+        {method !== "website" && method !== "files" ? (
           <ConnectFlow
             key={hint ? `${hint.canvasHost}/${hint.canvasCourseId}` : method ?? "new"}
             hint={hint}
@@ -74,9 +78,11 @@ export default async function ConnectPage({
           />
         ) : null}
 
-        <div id="course-website" className={method === "website" ? "" : "scroll-mt-6 border-t border-line pt-6"}>
-          <CourseSiteImport courses={courses} />
-        </div>
+        {method !== "files" ? (
+          <div id="course-website" className={method === "website" ? "" : "scroll-mt-6 border-t border-line pt-6"}>
+            <CourseSiteImport courses={courses} />
+          </div>
+        ) : null}
       </div>
     </div>
   );
