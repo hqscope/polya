@@ -1,4 +1,5 @@
-import { matchesSchool, type CourseHint } from "./course-handoff.ts";
+import { courseHint, matchesSchool, type CourseHint } from "./course-handoff.ts";
+import { courseMatches, courseWords } from "./course-search.ts";
 import type { CanvasConnection, CanvasCourseOption, StartedCourse } from "./types.ts";
 
 // polya-import caps one request at 20. The picker must never silently drop the rest.
@@ -41,6 +42,45 @@ export function libraryDestination(course: LibraryCourse, connectionId: string):
 
 export function uniqueCourses(courses: CanvasCourseOption[]) {
   return [...new Map(courses.map((course) => [course.canvas_course_id, course])).values()];
+}
+
+export type CourseSearch =
+  | { kind: "text"; value: string }
+  | { kind: "course"; value: string; id: string }
+  | { kind: "school" | "invalid"; value: "" };
+
+// A pasted link is only an exact filter over the active list. Never navigate
+// to it or keep assignment paths, query strings or fragments in component state.
+export function courseSearch(input: string, school: string): CourseSearch {
+  const value = input.trim();
+  if (/^#\d*$/.test(value)) return { kind: "course", value, id: value.slice(1) };
+  if (!value.includes("://") && !value.includes("/courses/") && !value.startsWith("//")) {
+    return { kind: "text", value: input };
+  }
+
+  const invalid = { kind: "invalid", value: "" } as const;
+  if (/[\s\\]/.test(value)) return invalid;
+  const match = /^https:\/\/([a-z0-9.-]+)(?::443)?\/courses\/(\d+)(?=\/|[?#]|$)/i.exec(value);
+  if (!match) return invalid;
+  const hint = courseHint({ canvasHost: match[1], canvasCourseId: match[2] });
+  if (!hint) return invalid;
+  // URL normalization must not lead to a different course via dot segments.
+  try {
+    const url = new URL(value);
+    if (url.pathname.split("/")[2] !== hint.canvasCourseId || !url.pathname.startsWith("/courses/")) return invalid;
+  } catch {
+    return invalid;
+  }
+  if (!matchesSchool(school, hint)) return { kind: "school", value: "" };
+  return { kind: "course", value: "#" + hint.canvasCourseId, id: hint.canvasCourseId };
+}
+
+export function matchingCourses(courses: CanvasCourseOption[], search: CourseSearch, term: string) {
+  if (search.kind === "course") return courses.filter((course) => course.canvas_course_id === search.id);
+  if (search.kind !== "text") return [];
+  const words = courseWords(search.value);
+  return courses.filter((course) => (!term || course.term_name === term) &&
+    courseMatches(words, course.name, course.code, course.term_name));
 }
 
 /** Only offer newly received courses and real transitions into importing.

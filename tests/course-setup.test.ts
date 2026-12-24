@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   COURSE_BATCH_SIZE,
+  courseSearch,
   extensionArrivals,
   importOutcome,
   libraryDestination,
+  matchingCourses,
   savedSchools,
   schoolName,
   selectedCourses,
@@ -68,6 +70,51 @@ test("the full selection survives a search and excludes existing numbers, even f
   assert.deepEqual(selectedCourses(courses, selected, imported), ["1", "4"]);
   imported.set("1", row("1", "importing"));
   assert.deepEqual(selectedCourses(courses, selected, imported), ["4"]);
+});
+
+test("a pasted Canvas address keeps only the exact course number and distinguishes same-name sections", () => {
+  const id = hint.canvasCourseId;
+  const courses = [course("999"), { ...course("999"), canvas_course_id: id }];
+  for (const input of [
+    `https://CANVAS.campus.edu/courses/${id}`,
+    ` https://canvas.campus.edu/courses/${id}/assignments/1234?course=999&private=discard#details `,
+    `https://canvas.campus.edu:443/courses/${id}/pages/week-5`,
+    `https://canvas.campus.edu/courses/${id}#grades`,
+    "#" + id,
+  ]) {
+    const search = courseSearch(input, school.base_url);
+    assert.deepEqual(search, { kind: "course", id, value: "#" + id });
+    assert.deepEqual(matchingCourses(courses, search, "Earlier filter"), [courses[1]]);
+  }
+  for (const input of ["#99", "#0999", "#", "#9999", `https://canvas.campus.edu/courses/1234/files/999`]) {
+    assert.deepEqual(matchingCourses(courses, courseSearch(input, school.base_url), ""), []);
+  }
+});
+
+test("mismatched or malformed links never fall back to a course name or a number in the query", () => {
+  const link = "https://canvas.campus.edu/courses/999";
+  for (const schoolUrl of [other.base_url, "http://canvas.campus.edu", "https://canvas.campus.edu.example", "bad"]) {
+    const result = courseSearch(link, schoolUrl);
+    assert.deepEqual(result, { kind: "school", value: "" });
+    assert.deepEqual(matchingCourses([course("999")], result, ""), []);
+  }
+  for (const input of [
+    "//canvas.campus.edu/courses/999", "http://canvas.campus.edu/courses/999",
+    "https://name@canvas.campus.edu/courses/999", "https://canvas.campus.edu:9021/courses/999",
+    "https://canvas.campus.edu?url=/courses/999", "https://canvas.campus.edu/courses/0999",
+    "https://canvas.campus.edu/courses/123456789012345678901", "https://canvas.campus.edu/courses/999x",
+    link + "/../888", link + "/%2e%2e/888", link + "\\files/6789", link + "\n" + link,
+  ]) {
+    const result = courseSearch(input, school.base_url);
+    assert.deepEqual(result, { kind: "invalid", value: "" });
+    assert.deepEqual(matchingCourses([course("999")], result, ""), []);
+  }
+});
+
+test("regular course searches keep term filtering and number-aware matches", () => {
+  const courses = [course("5"), course("15"), { ...course("5"), term_name: "Week 03" }];
+  assert.deepEqual(matchingCourses(courses, courseSearch("lab 05", school.base_url), "Week 03"), [courses[2]]);
+  assert.deepEqual(matchingCourses(courses, courseSearch("wk 3", school.base_url), ""), [courses[2]]);
 });
 
 test("the picker batch cap matches the import endpoint", () => {

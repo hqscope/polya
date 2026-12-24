@@ -371,7 +371,7 @@ export default function ConnectFlow({ hint, method, library, userId }: Props) {
               Use a different Canvas
             </button>
           </div>
-          <CoursePicker key={connection.id} connectionId={connection.id} linkedCourse={hint?.canvasCourseId}
+          <CoursePicker key={connection.id} connection={connection} linkedCourse={hint?.canvasCourseId}
             courses={courses} onImport={handleImport} busy={starting} imported={imported}
             onSelectionChange={() => setError(null)}
             onReload={() => {
