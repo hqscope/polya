@@ -1,14 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { Bookmark, History, Search, X } from "lucide-react";
+import { Bookmark, ExternalLink, History, Pin, Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
-import { conversationTitle, relativeTime, type ConversationRow } from "@/lib/conversations";
-import { courseMatches, courseWords } from "@/lib/course-search";
+import {
+  conversationPinsKey, historyRow, matchingThreads, pinnedThreads, setThreadPin, type HistoryRow,
+} from "@/lib/conversation-history";
 import type { SavedAnswer } from "@/lib/saved-answers";
 import type { SavedAnswers } from "./useSavedAnswers";
 import SavedAnswerResults from "./SavedAnswerResults";
+
+// Search all loaded titles, but keep the number of links and buttons in
+// the initial tab order bounded for courses spanning several semesters.
+const PAGE_SIZE = 50;
 
 interface Props {
   courseId: string;
@@ -31,7 +36,7 @@ export default function ConversationHistory(props: Props) {
         <History size={15} aria-hidden />
         <span className="hidden xl:inline">History</span>
       </button>
-      {open && <HistoryDialog {...props} onDismiss={() => setOpen(false)} />}
+      {open && <HistoryDialog key={`${props.userId}.${props.courseId}`} {...props} onDismiss={() => setOpen(false)} />}
     </>
   );
 }
@@ -41,10 +46,49 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
   const [text, setText] = useState("");
   const [showSaved, setShowSaved] = useState(false);
   const [answerText, setAnswerText] = useState("");
-  const [rows, setRows] = useState<ConversationRow[]>([]);
+  const [rows, setRows] = useState<HistoryRow[]>([]);
+  const [filter, setFilter] = useState("");
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  const list = useRef<HTMLUListElement>(null);
+  const key = conversationPinsKey(userId, courseId);
+  const [pins, setPins] = useState(() => {
+    try { return pinnedThreads(key && window.localStorage.getItem(key)); } catch { return new Set<string>(); }
+  });
+  const [pinError, setPinError] = useState(false);
   const [progress, setProgress] = useState<"loading" | "ready" | "failed">("loading");
   const [version, setVersion] = useState(0);
   const [now] = useState(() => new Date());
+  useEffect(() => {
+    function sync(e: StorageEvent) {
+      if (e.key === key || e.key === null) setPins(pinnedThreads(e.newValue));
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [key]);
+
+  function pin(id: string, active: boolean, button: HTMLButtonElement) {
+    try {
+      if (!key) throw new Error("invalid-scope");
+      setPins(setThreadPin(window.localStorage, key, id, active));
+      setPinError(false);
+      // Reordering the list can move the focused button out of view. In
+      // Pinned, removing a row should leave keyboard focus on the next row.
+      const hadFocus = document.activeElement === button;
+      const next = button.closest("li")?.nextElementSibling?.querySelector("button[aria-pressed]");
+      requestAnimationFrame(() => {
+        if (!hadFocus || !list.current) return;
+        const target = button.isConnected ? button : next instanceof HTMLElement && next.isConnected ? next :
+          dialog.current?.querySelector("select");
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: "nearest" });
+      });
+    } catch { setPinError(true); }
+  }
+
+  function restartList() {
+    setVisible(PAGE_SIZE);
+    list.current?.scrollTo(0, 0);
+  }
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
@@ -72,11 +116,11 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
     const abort = new AbortController();
     async function load() {
       const db = createBrowserSupabaseClient();
-      const seen = new Map<string, ConversationRow>();
+      const seen = new Map<string, HistoryRow>();
       let offset = 0;
       for (;;) {
         const { data, error, count } = await db.from("polya_conversations")
-          .select("id, title, last_message_at", { count: "exact" })
+          .select("id, user_id, course_id, exam_id, title, last_message_at", { count: "exact" })
           .eq("user_id", userId).eq("course_id", courseId)
           .is("exam_id", null).not("last_message_at", "is", null)
           .order("last_message_at", { ascending: false }).order("id")
@@ -84,7 +128,10 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
         if (abort.signal.aborted) return;
         if (error || !data) throw new Error("history-unavailable");
         const priorCount = seen.size;
-        for (const row of data) seen.set(row.id, row);
+        for (const row of data) {
+          const entry = historyRow(row, userId, courseId, now);
+          if (entry) seen.set(entry.id, entry);
+        }
         offset += data.length;
         setRows([...seen.values()]);
         if (!data.length || (count !== null && offset >= count)) break;
@@ -94,16 +141,17 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
     }
     load().catch(() => { if (!abort.signal.aborted) setProgress("failed"); });
     return () => abort.abort();
-  }, [courseId, userId, version]);
+  }, [courseId, userId, version, now]);
 
-  const words = courseWords(text);
-  const matches = rows.filter((row) => courseMatches(words, row.title || "Conversation"));
+  const months = [...new Set(rows.map((row) => row.month))];
+  const matches = matchingThreads(rows, text, filter, pins);
+  const group = (row: HistoryRow) => pins.has(row.id) ? "Pinned in this browser" : row.section;
   return (
     <dialog ref={dialog} onCancel={(e) => { e.preventDefault(); onDismiss(); }}
       onClick={(e) => { if (e.target === e.currentTarget) onDismiss(); }}
       aria-labelledby="chat-history-title"
       className="m-auto w-[min(520px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/25">
-      <div className="flex max-h-[min(var(--history-height,70dvh),620px)] flex-col">
+      <div className="flex max-h-[min(var(--history-height,70dvh),620px)] flex-col overflow-y-auto">
         <div className="flex items-center justify-between gap-3 px-5 pt-3 pb-2">
           <h2 className="m-0 text-[17px] font-[650]" id="chat-history-title">Conversation history</h2>
           <button type="button" aria-label="Close conversation history" onClick={onDismiss}
@@ -121,32 +169,76 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
         <label className="mx-5 flex shrink-0 items-center gap-2 rounded-lg border border-line px-3 focus-within:border-accent">
           <Search className="shrink-0 text-ink3" size={16} aria-hidden />
           <input type="search" value={showSaved ? answerText : text}
-            onChange={(e) => showSaved ? setAnswerText(e.target.value) : setText(e.target.value)}
+            onChange={(e) => {
+              if (showSaved) setAnswerText(e.target.value);
+              else { setText(e.target.value); restartList(); }
+            }}
             aria-label={showSaved ? "Search saved answers" : "Search conversation titles"}
-            placeholder={showSaved ? "Search answers or titles" : "Search titles in this course"}
+            placeholder={showSaved ? "Search answers or titles" : "Search titles"}
             className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
         </label>
         {showSaved ? <SavedAnswerResults courseId={courseId} userId={userId} now={now} saved={saved}
           keepDraft={keepDraft} canJump={canJump} onJump={onJump} text={answerText} onDismiss={onDismiss} /> : <>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs text-ink2" role="status">
-            {progress === "loading" ? "Loading conversations…" : progress === "failed" ? "Couldn’t load all conversations." :
-              rows.length === 0 ? "Your first conversation will appear here after Polya replies." :
-              matches.length === 0 ? "No matching titles. Try a shorter search." :
-              `${matches.length} ${matches.length === 1 ? "conversation" : "conversations"}`}
-            {progress === "failed" && <button type="button" className="font-medium text-accent-ink underline"
-              onClick={() => { setProgress("loading"); setVersion((v) => v + 1); }}>Try again</button>}
+          <div className="mx-5 my-1 flex shrink-0 items-center justify-between gap-2 text-xs text-ink2">
+            <span role="status">
+              {progress === "loading" ? "Loading…" : progress === "failed" ? "Couldn’t load all chats. " :
+                `${matches.length} ${matches.length === 1 ? "conversation" : "conversations"}`}
+              {progress === "failed" && <button type="button" className="font-medium text-accent-ink underline"
+                onClick={() => { setProgress("loading"); setVersion((v) => v + 1); }}>Try again</button>}
+            </span>
+            <select aria-label="Filter conversations" className="min-h-10 max-w-[54%] cursor-pointer rounded-md bg-transparent px-1 font-medium hover:bg-rail"
+              value={filter} onChange={(e) => { setFilter(e.target.value); restartList(); }}>
+              <option value="">All dates</option>
+              <option value="pinned">Pinned</option>
+              <option value="today">Today</option>
+              <option value="week">Last 7 days</option>
+              <option value="month">Last 30 days</option>
+              <optgroup label="By month">{months.map((month) => <option key={month}>{month}</option>)}</optgroup>
+            </select>
           </div>
-          <ul className="m-0 min-h-0 list-none overflow-y-auto overscroll-contain px-2 pb-3">
-            {matches.map((row) => (
+          {pinError && <p role="alert" className="m-0 px-5 pb-2 text-xs text-amber">Couldn’t update pins. Check this browser’s storage and try again.</p>}
+          {keepDraft && matches.some((row) => row.id !== current) &&
+            <p className="m-0 px-5 pb-2 text-xs text-ink2">Other chats open in a new tab to keep your draft here.</p>}
+          {progress === "ready" && !matches.length && <p className="m-0 px-5 pb-5 text-sm text-ink2">
+            {!rows.length ? "Your first conversation will appear here after Polya replies." :
+              filter === "pinned" && !text.trim() ? "Pin a conversation to find it here in this browser." :
+              !text.trim() ? "No conversations in this period. Choose a different date." :
+              "No matching titles. Try a shorter search or a different filter."}
+          </p>}
+          <ul ref={list} className="m-0 min-h-16 list-none overflow-y-auto overscroll-contain px-2 pb-3 empty:hidden">
+            {matches.slice(0, visible).map((row, index) => (
               <li key={row.id}>
-                <Link prefetch={false} aria-current={row.id === current ? "page" : undefined}
-                  href={`/app/courses/${courseId}?c=${row.id}`} onClick={onDismiss}
-                  className="flex items-baseline gap-4 rounded-lg px-3 py-3 hover:bg-rail focus-visible:bg-rail aria-[current=page]:bg-accent-soft">
-                  <span className="min-w-0 flex-1 text-sm leading-5 font-medium break-words">{conversationTitle(row.title)}</span>
-                  <span className="shrink-0 text-xs text-ink2">{row.id === current ? "Current" : row.last_message_at && relativeTime(row.last_message_at, now)}</span>
-                </Link>
+                {(!index || group(row) !== group(matches[index - 1])) &&
+                  <h3 className="m-0 px-3 py-1.5 text-[12px] font-semibold text-ink2">{group(row)}</h3>}
+                <div className={`flex items-center rounded-lg ${row.id === current ? "bg-accent-soft" : "hover:bg-rail focus-within:bg-rail"}`}>
+                  <Link prefetch={false} aria-current={row.id === current ? "page" : undefined}
+                    href={`/app/courses/${courseId}?c=${row.id}`}
+                    target={keepDraft && row.id !== current ? "_blank" : undefined}
+                    rel={keepDraft && row.id !== current ? "noopener noreferrer" : undefined}
+                    onClick={(event) => { if (row.id === current) event.preventDefault(); onDismiss(); }}
+                    className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-lg py-2 pl-3 sm:flex-row sm:items-baseline sm:gap-3">
+                    <span className="min-w-0 flex-1 text-sm leading-5 font-medium break-words">{row.title}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-ink2">
+                      {row.id === current ? "Current" : pins.has(row.id) ? row.pinDate : row.when}
+                      {keepDraft && row.id !== current && <><ExternalLink size={12} aria-hidden /><span className="sr-only">Opens in a new tab</span></>}
+                    </span>
+                  </Link>
+                  <button type="button" className="mx-0.5 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink3 hover:bg-line aria-pressed:text-accent-ink"
+                    title={pins.has(row.id) ? "Unpin conversation" : "Pin in this browser"}
+                    aria-pressed={pins.has(row.id)} aria-label={`Pin ${row.title}`}
+                    onClick={(e) => pin(row.id, !pins.has(row.id), e.currentTarget)}>
+                    <Pin size={15} fill={pins.has(row.id) ? "currentColor" : "none"} aria-hidden />
+                  </button>
+                </div>
               </li>
             ))}
+            {matches.length > visible && <li>
+              <button type="button" className="button-secondary my-2 min-h-10 w-full rounded-lg"
+                onClick={() => {
+                  setVisible(visible + PAGE_SIZE);
+                  requestAnimationFrame(() => list.current?.children[visible]?.querySelector("a")?.focus());
+                }}>Show more conversations</button>
+            </li>}
           </ul>
         </>}
       </div>
