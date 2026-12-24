@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { BookOpen, Files, MessagesSquare, Pin } from "lucide-react";
 
 import { invokeFunction } from "@/lib/functions";
 
@@ -16,7 +17,17 @@ export interface CourseCardData {
   totalCount: number;
 }
 
-export default function CourseCard({ course }: { course: CourseCardData }) {
+const sections = [
+  { label: "Chat", suffix: "", Icon: MessagesSquare },
+  { label: "Study", suffix: "/study", Icon: BookOpen },
+  { label: "Materials", suffix: "/materials", Icon: Files },
+];
+
+export default function CourseCard({ course, pinned, onPin }: {
+  course: CourseCardData;
+  pinned: boolean;
+  onPin?: (pin: boolean) => void;
+}) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -63,19 +74,21 @@ export default function CourseCard({ course }: { course: CourseCardData }) {
   }
 
   return (
-    <div ref={wrapRef} className="relative min-w-0">
+    <div ref={wrapRef} className="relative flex min-w-0 flex-col rounded-[10px] border border-line bg-surface shadow-card hover:border-ink3">
       <Link
         href={`/app/courses/${course.id}`}
+        prefetch={false}
         aria-hidden={deleting}
-        className={`flex flex-col gap-3.5 rounded-[10px] border border-line bg-surface p-5 text-ink shadow-card hover:border-ink3 hover:text-ink ${
+        tabIndex={deleting ? -1 : undefined}
+        className={`flex flex-1 flex-col gap-3 rounded-[10px] px-4 pt-4 pb-3 text-ink hover:text-accent-ink ${
           deleting ? "pointer-events-none opacity-50" : ""
         }`}
       >
-        <div className="flex flex-col gap-[3px] pr-7">
+        <div className="flex flex-col gap-[3px] pr-[68px]">
           <span className="font-mono text-[10.5px] text-ink3 wrap-anywhere">{course.meta}</span>
           <h2 className="text-[15.5px] tracking-[-0.015em] wrap-anywhere">{course.name}</h2>
         </div>
-        <div className="mt-auto flex items-center gap-2.5 border-t border-line-soft pt-3">
+        <div className="mt-auto flex flex-wrap items-center gap-2">
           {course.importing ? (
             <span className="rounded bg-amber-soft px-[7px] py-0.5 text-[10px] font-[650] uppercase tracking-[0.07em] text-amber">
               Importing
@@ -90,20 +103,35 @@ export default function CourseCard({ course }: { course: CourseCardData }) {
               ? `${course.readyCount} of ${course.totalCount} ready`
               : `${course.readyCount} source${course.readyCount === 1 ? "" : "s"} ready`}
           </span>
-          <span className="ml-auto text-[12px] font-semibold text-accent-ink">
-            Study →
-          </span>
         </div>
       </Link>
 
+      <nav aria-label={`Open in ${course.name}`} inert={deleting}
+        className="mx-3 flex flex-wrap items-center justify-between gap-x-1 border-t border-line-soft">
+        {sections.map(({ label, suffix, Icon }) => (
+          <Link key={label} href={`/app/courses/${course.id}${suffix}`} prefetch={false}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-[12px] font-semibold text-ink2 hover:text-accent-ink">
+            <Icon size={14} aria-hidden />{label}
+          </Link>
+        ))}
+      </nav>
+
+      {onPin && (
+        <button type="button" aria-label={`Pin ${course.name}`} aria-pressed={pinned} disabled={deleting}
+          title={pinned ? "Unpin course" : "Pin course on this device"}
+          onClick={() => onPin(!pinned)}
+          className={`absolute top-1 right-10 flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-line-soft ${pinned ? "text-accent-ink" : "text-ink2"}`}>
+          <Pin aria-hidden size={15} fill={pinned ? "currentColor" : "none"} />
+        </button>
+      )}
       <button
         type="button"
-        aria-label="Course options"
+        aria-label={`Course options for ${course.name}`}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
         disabled={deleting}
         onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
-        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md text-ink3 hover:bg-line-soft hover:text-ink disabled:opacity-50"
+        className="absolute right-1 top-1 flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink2 hover:bg-line-soft hover:text-ink disabled:opacity-50"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
           <circle cx="8" cy="3" r="1.4" />

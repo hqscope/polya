@@ -5,7 +5,7 @@ import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import CourseHandoff from "@/components/app/CourseHandoff";
 import { courseHint } from "@/lib/course-handoff";
-import CourseCard from "@/components/app/CourseCard";
+import CourseGrid from "@/components/app/CourseGrid";
 import TextPolyaCard from "@/components/TextPolya";
 
 const firstCourseOptions = [
@@ -115,16 +115,26 @@ export default async function AppHomePage({
     ]),
   );
 
+  const cards = courses.map((course) => {
+    const stats = statsByCourse.get(course.id);
+    const mode = policyByCourse.get(course.id) ?? "guided";
+    return {
+      id: course.id,
+      name: course.name,
+      meta: [course.code, course.term_name].filter(Boolean).join(" · ") || "Course",
+      importing: stats?.importing ?? false,
+      modeLabel: POLICY_LABELS[mode] ?? "Guided",
+      readyCount: stats?.ready ?? 0,
+      totalCount: stats?.total ?? 0,
+    };
+  });
+  const account = user.email ? user.id : null;
+
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto flex max-w-[860px] flex-col gap-[22px] px-5 pt-9 pb-12 sm:px-9">
-        <div className="flex flex-wrap items-end gap-3 border-b border-line pb-[18px]">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-[21px]">Your courses</h1>
-            <p className="m-0 text-[13px] text-ink2">
-              Pick up where you left off.
-            </p>
-          </div>
+      <div className="mx-auto flex max-w-[860px] flex-col gap-4 px-5 pt-5 pb-12 sm:gap-[22px] sm:px-9 sm:pt-9">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3 sm:pb-[18px]">
+          <h1 className="text-[21px]">Your courses</h1>
           <Link
             href="/app/connect"
             className="button-primary ml-auto h-8 rounded-[7px] px-[13px] text-[12.5px]"
@@ -134,41 +144,7 @@ export default async function AppHomePage({
         </div>
 
         {handoff}
-        <div className="grid gap-3.5 sm:grid-cols-2">
-          {courses.map((course) => {
-            const stats = statsByCourse.get(course.id);
-            const mode = policyByCourse.get(course.id) ?? "guided";
-            const importing = stats?.importing ?? false;
-            const meta =
-              [course.code, course.term_name].filter(Boolean).join(" · ") ||
-              "Course";
-
-            return (
-              <CourseCard
-                key={course.id}
-                course={{
-                  id: course.id,
-                  name: course.name,
-                  meta,
-                  importing,
-                  modeLabel: POLICY_LABELS[mode] ?? "Guided",
-                  readyCount: stats?.ready ?? 0,
-                  totalCount: stats?.total ?? 0,
-                }}
-              />
-            );
-          })}
-
-          <Link
-            href="/app/connect"
-            className="flex min-h-[120px] flex-col items-center justify-center gap-[5px] rounded-[10px] border border-dashed border-line p-5 text-ink3 hover:border-ink3 hover:text-ink"
-          >
-            <span className="text-[17px] leading-none font-medium">+</span>
-            <span className="text-[12.5px] font-semibold">
-              Add another course
-            </span>
-          </Link>
-        </div>
+        <CourseGrid key={user.id} courses={cards} userId={account} handoff={Boolean(hint)} />
 
         <TextPolyaCard />
       </div>
