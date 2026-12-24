@@ -9,6 +9,10 @@ export const DRAFT_MAX_AGE = 60 * 60 * 1000;
 const DRAFT_LIMIT = 12;
 type TabStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 type Entry = { key: string; text: string; at: number };
+// When even a shorter write fails, hide just the obsolete version for the
+// lifetime of this page. Do not keep a second copy of the student's text.
+const obsolete = new WeakMap<TabStore, Set<string>>();
+const version = (owner: string, key: string, at: number) => JSON.stringify([owner, key, at]);
 
 export function draftKey(course: string, thread?: string, material?: MaterialFocus, practice?: string) {
   return JSON.stringify([course, thread, material?.source_id, material?.unit_id, thread ? undefined : practice]);
@@ -23,17 +27,26 @@ function browserStore(): TabStore | null {
   }
 }
 
-function canSave(text: string) {
-  if (!text.trim() || text.length > TUTOR_MESSAGE_MAX_CHARS) return false;
-  // Skip obvious credentials accidentally pasted into the composer.
-  return !/(?:-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:password|api[_ -]?key|access[_ -]?token)\s*[:=]\s*\S|\bBearer\s+\S{12,})/i.test(text);
+export function draftRestriction(text: string): "sensitive" | "too_long" | null {
+  if (/(?:-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:password|api[_ -]?key|access[_ -]?token)\s*[:=]\s*\S|\bBearer\s+\S{12,})/i.test(text)) return "sensitive";
+  if (text.length > TUTOR_MESSAGE_MAX_CHARS) return "too_long";
+  return null;
 }
 
-function records(store: TabStore | null, owner: string, now: number): Entry[] {
+function canSave(text: string) {
+  return !!text.trim() && !draftRestriction(text);
+}
+
+function loadRecords(store: TabStore, owner: string, now: number,
+  options: { retry?: boolean; edit?: string } = {}): Entry[] | null {
+  let raw: string | null;
+  // A failed read is different from an empty tab. Never overwrite a list
+  // we could not read.
+  try { raw = store.getItem(DRAFT_STORAGE); } catch { return null; }
   try {
-    const raw = store?.getItem(DRAFT_STORAGE);
     if (!raw) return [];
     const data: unknown = JSON.parse(raw);
+    if (options.retry && data && typeof data === "object" && "owner" in data && data.owner !== owner) return null;
     if (!data || typeof data !== "object" || !("owner" in data) || data.owner !== owner ||
         !("entries" in data) || !Array.isArray(data.entries)) return [];
     const items: Entry[] = [];
@@ -42,12 +55,20 @@ function records(store: TabStore | null, owner: string, now: number): Entry[] {
           !("text" in row) || typeof row.text !== "string" || !canSave(row.text) ||
           !("at" in row) || typeof row.at !== "number" || !Number.isSafeInteger(row.at) ||
           row.at > now || now - row.at >= DRAFT_MAX_AGE) continue;
-      items.push({ key: row.key, text: row.text, at: row.at });
+      // An edit (including clearing the field) can now remove a previously
+      // blocked version. Reads and retries never present it as current.
+      if (options.edit === row.key || !obsolete.get(store)?.has(version(owner, row.key, row.at))) {
+        items.push({ key: row.key, text: row.text, at: row.at });
+      }
     }
     return items;
   } catch {
     return [];
   }
+}
+
+function records(store: TabStore | null, owner: string, now: number) {
+  return store ? loadRecords(store, owner, now) ?? [] : [];
 }
 
 export function readDraft(owner: string, key: string, store = browserStore(), now = Date.now()): string | null {
@@ -99,12 +120,7 @@ export function leaveReadingDraft(
   // One storage write avoids a delete-first gap and preserves both on quota errors.
   const replace = course ?? reading;
   const updated = [{ key, text, at: now }, ...entries.filter((item) => item.key !== replace.key)];
-  try {
-    store.setItem(DRAFT_STORAGE, JSON.stringify({ owner, entries: updated }));
-    return { kind: "open", key, text };
-  } catch {
-    return { kind: "unsaved" };
-  }
+  return writeRecords(store, owner, updated) ? { kind: "open", key, text } : { kind: "unsaved" };
 }
 
 export type CourseDraft = Entry & { label: string; href: string };
@@ -142,25 +158,48 @@ export function courseDrafts(owner: string, course: string, store = browserStore
   return drafts;
 }
 
-export function saveDraft(owner: string, key: string, text: string, store = browserStore(), now = Date.now()): boolean {
-  if (!store) return false;
-  const entries = records(store, owner, now).filter((row) => row.key !== key);
-  const remember = canSave(text);
-  if (remember) entries.unshift({ key, text, at: now });
+function writeRecords(store: TabStore, owner: string, entries: Entry[]) {
   try {
     if (entries.length) store.setItem(DRAFT_STORAGE, JSON.stringify({ owner, entries: entries.slice(0, DRAFT_LIMIT) }));
     else store.removeItem(DRAFT_STORAGE);
-    return remember;
+    obsolete.delete(store);
+    return true;
   } catch {
-    // Never interrupt typing. Clear an older copy rather than restoring stale text.
-    clearDrafts(store);
     return false;
   }
+}
+
+export function saveDraft(owner: string, key: string, text: string, store = browserStore(), now = Date.now()): boolean {
+  if (!store) return false;
+  const entries = loadRecords(store, owner, now, { edit: key });
+  if (!entries) return false;
+  const others = entries.filter((row) => row.key !== key);
+  if (canSave(text) && writeRecords(store, owner, [{ key, text, at: now }, ...others])) return true;
+  // A quota may still permit a smaller write. Drop only the stale version
+  // of this question, keeping the full set of other drafts and their ages.
+  if (entries.length > others.length && !writeRecords(store, owner, others)) {
+    const hidden = obsolete.get(store) ?? new Set<string>();
+    for (const row of entries) if (row.key === key) hidden.add(version(owner, key, row.at));
+    obsolete.set(store, hidden);
+  }
+  return false;
+}
+
+/** A retry can come after another tab-local edit or an account change.
+ * It never replaces a recovered question or deletes the previous version. */
+export function retryDraft(owner: string, key: string, text: string, store = browserStore(), now = Date.now()): boolean {
+  if (!store || !canSave(text)) return false;
+  const entries = loadRecords(store, owner, now, { retry: true });
+  if (!entries) return false;
+  const current = entries.find((entry) => entry.key === key);
+  if (current) return current.text === text;
+  return writeRecords(store, owner, [{ key, text, at: now }, ...entries]);
 }
 
 export function clearDrafts(store = browserStore()) {
   try {
     store?.removeItem(DRAFT_STORAGE);
+    if (store) obsolete.delete(store);
   } catch {
     // Storage being unavailable must never interfere with sign-out.
   }

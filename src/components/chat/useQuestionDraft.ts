@@ -1,7 +1,17 @@
 "use client";
 
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { DRAFT_STORAGE, leaveReadingDraft, readDraft, saveDraft, type ReadingDraftChoice } from "@/lib/question-draft";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  DRAFT_STORAGE, draftRestriction, leaveReadingDraft, readDraft, retryDraft, saveDraft, type ReadingDraftChoice,
+} from "@/lib/question-draft";
+
+export type DraftNotice = NonNullable<ReturnType<typeof draftRestriction>> |
+  "unavailable" | "retry_failed" | "saved" | "missing_reading";
+
+function unsaved(text: string, key: string | null): DraftNotice | null {
+  if (!text.trim()) return null;
+  return draftRestriction(text) ?? (key ? "unavailable" : "missing_reading");
+}
 
 function subscribe(notify: () => void) {
   const listen = (event: StorageEvent) => {
@@ -19,6 +29,12 @@ export function useQuestionDraft(owner: string, initialKey: string | null, initi
   const key = useRef(initialKey);
   const latest = useRef<string | null>(null);
   const [edit, setEdit] = useState<string | null>(null);
+  const [notice, setNotice] = useState<DraftNotice | null>(null);
+  useEffect(() => {
+    if (notice !== "saved") return;
+    const timer = window.setTimeout(() => setNotice((status) => status === "saved" ? null : status), 3000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const restored = useSyncExternalStore(subscribe,
     () => edit === null && initialKey ? readDraft(owner, initialKey) : null,
     noStoredDraft,
@@ -28,8 +44,14 @@ export function useQuestionDraft(owner: string, initialKey: string | null, initi
   const change = useCallback((text: string) => {
     latest.current = text;
     setEdit(text);
-    if (key.current) saveDraft(owner, key.current, text);
+    const saved = key.current && saveDraft(owner, key.current, text);
+    setNotice(saved ? null : unsaved(text, key.current));
   }, [owner]);
+
+  function retrySaving() {
+    if (!key.current || !latest.current || (notice !== "unavailable" && notice !== "retry_failed")) return;
+    setNotice(retryDraft(owner, key.current, latest.current) ? "saved" : "retry_failed");
+  }
 
   const consume = useCallback((sent: string) => {
     // A retry can be for a different message from the one now in the box.
@@ -51,6 +73,7 @@ export function useQuestionDraft(owner: string, initialKey: string | null, initi
     else {
       latest.current = destination ?? "";
       setEdit(latest.current);
+      setNotice(null);
     }
   }, [owner, change, value]);
 
@@ -58,6 +81,7 @@ export function useQuestionDraft(owner: string, initialKey: string | null, initi
     key.current = target;
     latest.current = null;
     setEdit(null);
+    setNotice(null);
   }, []);
 
   // Check on the click, including changes to the expiry or storage permissions
@@ -77,8 +101,10 @@ export function useQuestionDraft(owner: string, initialKey: string | null, initi
       key.current = result.key;
       latest.current = result.text;
       setEdit(result.text);
+      setNotice(readDraft(owner, result.key) === result.text ? null : unsaved(result.text, result.key));
     }
     return result;
   }
-  return { value, pristine, restored: restored !== null, change, consume, returnIfEmpty, move, startFresh, resumeStatus, removeReading };
+  return { value, pristine, restored: restored !== null, change, consume, returnIfEmpty, move, startFresh,
+    resumeStatus, removeReading, notice, retrySaving };
 }

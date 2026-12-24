@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  clearDrafts, courseDrafts, draftKey, DRAFT_MAX_AGE, DRAFT_STORAGE, leaveReadingDraft, readDraft, saveDraft, threadLocation,
+  clearDrafts, courseDrafts, draftKey, draftRestriction, DRAFT_MAX_AGE, DRAFT_STORAGE, leaveReadingDraft,
+  readDraft, retryDraft, saveDraft, threadLocation,
 } from "../src/lib/question-draft.ts";
 
 const now = Date.parse("2026-12-24T09:00:00.000Z");
@@ -237,6 +238,76 @@ test("storage denial and quota errors leave composer and sign-out working", () =
   saveDraft("a", key, "initial", store, now);
   assert.equal(saveDraft("a", key, text, { ...store, setItem: denied }, now), false);
   assert.equal(readDraft("a", key, store, now), null);
+});
+
+test("a quota error drops only the superseded draft and keeps other drafts until their original expiry", () => {
+  const { store } = conflictingDrafts();
+  const size = store.getItem(DRAFT_STORAGE)!.length;
+  const full = { ...store, setItem(key: string, value: string) {
+    if (value.length > size) throw new Error("quota");
+    store.setItem(key, value);
+  } };
+  const edit = "Math ".repeat(50);
+  assert.equal(saveDraft(user, courseKey, edit, full, now + 1), false);
+  assert.equal(readDraft(user, courseKey, store, now + 1), null);
+  assert.equal(readDraft(user, passageKey, store, now + 1), text);
+  const before = store.getItem(DRAFT_STORAGE);
+  assert.equal(retryDraft(user, courseKey, edit, full, now + 2), false);
+  assert.equal(store.getItem(DRAFT_STORAGE), before);
+  assert.equal(retryDraft(user, courseKey, edit, store, now + 3), true);
+  assert.equal(readDraft(user, courseKey, store, now + DRAFT_MAX_AGE), edit);
+  assert.equal(readDraft(user, passageKey, store, now + DRAFT_MAX_AGE), null);
+});
+
+test("denied writes keep other drafts and hide stale versions for this page, including history", () => {
+  const { store } = conflictingDrafts();
+  const before = store.getItem(DRAFT_STORAGE);
+  const write = store.setItem;
+  store.setItem = () => { throw new Error("blocked"); };
+  assert.equal(saveDraft(user, courseKey, "A newer draft", store, now), false);
+  assert.equal(store.getItem(DRAFT_STORAGE), before);
+  assert.deepEqual(courseDrafts(user, course, store, now).map((item) => item.key), [passageKey]);
+  assert.equal(readDraft(user, courseKey, store, now), null);
+  assert.equal(readDraft(user, passageKey, store, now), text);
+  store.setItem = write;
+  assert.equal(retryDraft(user, courseKey, "Latest edit", store, now), true);
+  assert.equal(readDraft(user, courseKey, store, now), "Latest edit");
+  assert.equal(readDraft(user, passageKey, store, now), text);
+});
+
+test("an unreadable tab, a different owner and a newer edit prevent retries from clobbering drafts", () => {
+  const { store } = conflictingDrafts();
+  const before = store.getItem(DRAFT_STORAGE);
+  const blocked = { ...store, getItem() { throw new Error("denied"); } };
+  assert.equal(saveDraft(user, courseKey, "Update", blocked, now), false);
+  assert.equal(retryDraft(user, courseKey, "Update", blocked, now), false);
+  assert.equal(retryDraft(user, courseKey, "Update", store, now), false);
+  assert.equal(retryDraft(uuid(54), courseKey, "Update", store, now), false);
+  assert.equal(retryDraft(user, courseKey, previous, store, now), true);
+  assert.equal(store.getItem(DRAFT_STORAGE), before);
+});
+
+test("clearing the question after writes resume removes its blocked version across page reloads", () => {
+  const { store } = conflictingDrafts();
+  const write = store.setItem;
+  store.setItem = () => { throw new Error("blocked"); };
+  saveDraft(user, courseKey, "Unsaved edit", store, now);
+  store.setItem = write;
+  saveDraft(user, courseKey, "", store, now + 1);
+  const reload = { ...store };
+  assert.equal(readDraft(user, courseKey, reload, now + 1), null);
+  assert.equal(readDraft(user, passageKey, reload, now + 1), text);
+});
+
+test("retry uses the same privacy and size filters and never stores rejected text", () => {
+  const store = tab();
+  assert.equal(draftRestriction("x".repeat(8000)), null);
+  assert.equal(draftRestriction("x".repeat(8001)), "too_long");
+  assert.equal(draftRestriction("password: [omitted]"), "sensitive");
+  for (const value of [" ", "x".repeat(8001), "password: [omitted]", "access_token = [omitted]"]) {
+    assert.equal(retryDraft(user, courseKey, value, store, now), false);
+    assert.equal(store.getItem(DRAFT_STORAGE), null);
+  }
 });
 
 test("a saved chat URL contains only the thread and an optional verified material identity", () => {

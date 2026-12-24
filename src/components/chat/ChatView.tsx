@@ -13,7 +13,8 @@ import RemoveReading from "./RemoveReading";
 import findStyles from "./FindInChat.module.css";
 import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
 import { draftKey, threadLocation } from "@/lib/question-draft";
-import { useQuestionDraft } from "./useQuestionDraft";
+import { TUTOR_MESSAGE_MAX_CHARS } from "../../../supabase/functions/_shared/tutor-limits.ts";
+import { useQuestionDraft, type DraftNotice } from "./useQuestionDraft";
 import { useSavedAnswers, type SavedAnswers } from "./useSavedAnswers";
 import { answerIndex } from "@/lib/saved-answers";
 import { streamTutor, type MasteryVerdict, type TutorSource } from "@/lib/sse";
@@ -74,6 +75,15 @@ const VERDICT_BADGE: Record<MasteryVerdict, { label: string; className: string }
   pass: { label: "You've got it", className: "bg-accent-soft text-accent-ink" },
   partial: { label: "Close — one gap", className: "bg-amber-soft text-amber" },
   fail: { label: "Not yet — keep going", className: "bg-amber-soft text-amber" },
+};
+
+const draftNotices: Record<DraftNotice, string> = {
+  unavailable: "This tab couldn’t save your draft. Copy it before leaving.",
+  retry_failed: "Still unsaved. Copy your question before leaving.",
+  saved: "Draft saved in this tab.",
+  too_long: `Shorten your question to ${TUTOR_MESSAGE_MAX_CHARS.toLocaleString("en-US")} characters to save a draft.`,
+  sensitive: "Draft not saved. Check for passwords or other private details.",
+  missing_reading: "Draft not saved. This reading is unavailable.",
 };
 
 export default function ChatView({
@@ -721,6 +731,17 @@ export default function ChatView({
                 </div>
               ) : null}
               <PhotoTray photos={photos} />
+              {!answeringCheck && draft.notice && (
+                <div className="flex items-center justify-between gap-2 rounded-md bg-rail px-2 py-1 text-[12px] text-ink2">
+                  <span role="status">{draftNotices[draft.notice]}</span>
+                  {(draft.notice === "unavailable" || draft.notice === "retry_failed") && (
+                    <button type="button" className="min-h-11 shrink-0 cursor-pointer px-1 font-semibold text-ink underline"
+                      onClick={() => { draft.retrySaving(); inputRef.current?.focus(); }}>
+                      Retry saving
+                    </button>
+                  )}
+                </div>
+              )}
               {!answeringCheck && draft.restored ? (
                 <div className="flex items-center justify-between gap-2 rounded-md bg-rail px-2 text-[12px] text-ink2">
                   <span role="status">Draft restored from this tab</span>
@@ -802,7 +823,7 @@ export default function ChatView({
                     >
                       Check yourself
                     </button>
-                    <span className="hidden min-w-0 flex-1 truncate text-[11px] text-ink3 sm:block">
+                    <span className="hidden min-w-0 flex-1 truncate text-[11px] text-ink2 sm:block">
                       Hint → step → worked example. Polya won&apos;t just hand
                       you the answer.
                     </span>
