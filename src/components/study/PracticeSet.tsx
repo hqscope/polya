@@ -4,12 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import PracticeClock from "@/components/study/PracticeClock";
 import { ConfidencePicker, ConfidenceRecap, ConfidenceReflection } from "@/components/study/PracticeConfidence";
+import PracticeRetry from "@/components/study/PracticeRetry";
 import QuestionCard from "@/components/study/QuestionCard";
 import ReviewSheet, { ReviewNoteButton, useReviewSheet } from "@/components/study/ReviewSheet";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import type { PracticeMinutes } from "@/lib/practice-clock";
 import { confidenceSummary, type Confidence } from "@/lib/practice-confidence";
+import { retryIds } from "@/lib/practice-retry";
 import type { PracticeItem } from "@/lib/practice-set";
 import { reviewScore } from "@/lib/review-queue";
 import type { TutorSource } from "@/lib/sse";
@@ -39,6 +41,8 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   const [predictions, setPredictions] = useState<ReadonlyMap<string, Confidence>>(new Map());
   const [filter, setFilter] = useState<"all" | "missed" | "confidence">("all");
   const [answers, setAnswers] = useState<ReadonlyMap<string, { graded: GradedAttempt; responses: PartResponse[] }>>(new Map());
+  const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
+  const [retryId, setRetryId] = useState<string | null>(null);
   const sheet = useReviewSheet();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
@@ -55,13 +59,17 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
     ? [{ id: q.id, number: i + 1, topic: topicTitle(q.topic_id) }] : []);
   const right = answers.size - missed.length;
   const confidence = confidenceSummary(items, predictions, answers);
+  const retries = retryIds(items, predictions, answers, reported);
+  const retryIndex = retryId ? retries.indexOf(retryId) : -1;
+  const retry = retryIndex < 0 ? null : items.find((item) => item.id === retryId);
+  const retryKeys = retry && answers.get(retry.id)?.graded.answers;
   const backLabel = previousScores ? "Back to review queue" : from === "mock" ? "Back to your report" : "Back to your coach";
   const previous = previousScores?.get(question?.id);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
     heading.current?.focus({ preventScroll: true });
-  }, [question]);
+  }, [question, retry]);
 
   useEffect(() => {
     if (filter === "confidence") firstReflection.current?.focus();
@@ -70,6 +78,11 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   function advance() {
     setViewing(null);
     setIndex((i) => i + 1);
+  }
+
+  function report(id: string) {
+    setReported((current) => new Set(current).add(id));
+    onReported(id);
   }
 
   function revisit(first: PracticeItem) {
@@ -105,6 +118,20 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
       all_correct: result.all_correct,
       created_at: result.created_at ?? new Date().toISOString(),
     });
+  }
+
+  if (retry && retryKeys) {
+    return (
+      <PracticeRetry
+        key={retry.id}
+        question={retry}
+        keys={retryKeys}
+        number={retryIndex + 1}
+        count={retries.length}
+        onBack={() => setRetryId(null)}
+        onNext={() => setRetryId(retries[retryIndex + 1] ?? null)}
+      />
+    );
   }
 
   return (
@@ -171,7 +198,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                 onGraded={onGraded}
                 onSubmittingChange={setChecking}
                 onCite={(n) => setViewing(graded?.sources.find((s) => s.n === n) ?? null)}
-                onReported={() => onReported(question.id)}
+                onReported={() => report(question.id)}
                 talkThrough={false}
                 beforeCheck={
                   <ConfidencePicker value={predictions.get(question.id)} disabled={checking}
@@ -213,6 +240,21 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
               </p>
               {drafts.size ? (
                 <p className="m-0 text-[13px] text-ink2">Unfinished answers stay here until you leave this set or reload.</p>
+              ) : null}
+              {retries.length ? (
+                <div className="flex flex-col items-start gap-2">
+                  <button type="button" className="button-primary min-h-10 cursor-pointer" onClick={() => {
+                    setViewing(null);
+                    setExpanded(null);
+                    setFilter("all");
+                    setRetryId(retries[0]);
+                  }}>
+                    Retry from memory ({retries.length})
+                  </button>
+                  <p className="m-0 text-[12.5px] leading-relaxed text-ink2">
+                    Revisit questions you missed or marked Unsure. Your score and review dates stay the same.
+                  </p>
+                </div>
               ) : null}
               {missed.length ? (
                 <button type="button" className="button-secondary cursor-pointer self-start"
@@ -270,7 +312,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                               initialResponses={answer.responses}
                               onGraded={() => undefined}
                               onCite={(n) => setViewing(answer.graded.sources.find((s) => s.n === n) ?? null)}
-                              onReported={() => onReported(q.id)}
+                              onReported={() => report(q.id)}
                             />
                             {answer.graded.all_correct === false ? <ReviewNoteButton sheet={sheet} id={q.id} /> : null}
                           </ConfidenceReflection>

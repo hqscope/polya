@@ -49,13 +49,15 @@ interface Props {
   /** Set once graded: the card shows results instead of inputs. */
   result?: PartResult | null;
   partKey?: PartKey | null;
+  /** Written work in a local retry is for the student to compare. */
+  selfCheck?: boolean;
 }
 
 // One part of a practice question: its prompt, the answer input for its kind,
 // and once graded, whether it was right and what the key was.
-export default function PartField({ part, index, count, name, draft, onChange, disabled, result, partKey }: Props) {
+export default function PartField({ part, index, count, name, draft, onChange, disabled, result, partKey, selfCheck = false }: Props) {
   const [preview, setPreview] = useState(false);
-  const graded = Boolean(result);
+  const graded = Boolean(result) || (selfCheck && Boolean(partKey));
   const mark = result ? verdict(result) : null;
   const label = count > 1 ? `part ${String.fromCharCode(97 + index)}` : "";
 
@@ -67,7 +69,7 @@ export default function PartField({ part, index, count, name, draft, onChange, d
         ) : null}
         <div className="min-w-0 flex-1 text-[13.5px] leading-[1.7] whitespace-pre-line">
           <MathText text={part.prompt} />
-          {part.kind === "free_response" && !graded ? (
+          {part.kind === "free_response" && !graded && !selfCheck ? (
             <span className="ml-1.5 text-[11.5px] text-ink3">({part.points} points)</span>
           ) : null}
         </div>
@@ -119,7 +121,9 @@ export default function PartField({ part, index, count, name, draft, onChange, d
               rows={5}
               maxLength={3000}
               aria-label={`Written answer${label ? ` to ${label}` : ""}`}
-              placeholder="Write out your reasoning. Polya reads the whole thing, not just the last line."
+              placeholder={selfCheck
+                ? "Write out your reasoning. You can compare it with an example afterward."
+                : "Write out your reasoning. Polya reads the whole thing, not just the last line."}
               className="w-full resize-y rounded-lg border border-line bg-surface px-3 py-[9px] text-[13px] leading-[1.6] outline-none placeholder:text-ink3 focus:border-accent disabled:bg-rail"
             />
           )}
@@ -148,7 +152,9 @@ export default function PartField({ part, index, count, name, draft, onChange, d
           ) : null}
           {partKey?.kind === "free_response" ? (
             <details className="rounded-lg border border-line-soft px-3 py-2 text-[13px]">
-              <summary className="cursor-pointer text-[12.5px] font-semibold text-ink2">A full-marks answer</summary>
+              <summary className="cursor-pointer text-[12.5px] font-semibold text-ink2">
+                {selfCheck ? "Compare with a sample answer" : "A full-marks answer"}
+              </summary>
               <div className="mt-2 leading-[1.7]">
                 <RichText text={partKey.model_answer} />
               </div>
@@ -156,7 +162,7 @@ export default function PartField({ part, index, count, name, draft, onChange, d
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-col gap-1.5" role={part.kind === "mc" ? "radiogroup" : "group"} aria-label={label || undefined}>
+        <div className="flex flex-col gap-1.5" role={part.kind === "mc" ? "radiogroup" : "group"} aria-label={label || part.prompt}>
           {part.options.map((option, j) => {
             const chosen = part.kind === "mc" ? draft.mc === j : draft.select.includes(j);
             const isKey =
