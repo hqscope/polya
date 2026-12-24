@@ -26,6 +26,8 @@ interface Props {
   /** Set once graded; the card then shows results instead of inputs. */
   graded: GradedAttempt | null;
   onGraded: (graded: GradedAttempt, responses: PartResponse[]) => void;
+  /** Keep navigation from advancing while this answer is being checked. */
+  onSubmittingChange?: (pending: boolean) => void;
   onCite: (n: number) => void;
   onReported: () => void;
   /** What was submitted, for a card shown again after a reload. */
@@ -41,6 +43,7 @@ export default function QuestionCard({
   question,
   graded,
   onGraded,
+  onSubmittingChange,
   onCite,
   onReported,
   initialResponses,
@@ -63,6 +66,7 @@ export default function QuestionCard({
 
   async function submit() {
     setSubmitting(true);
+    onSubmittingChange?.(true);
     setError(null);
     const responses = responsesFromDrafts(question.parts, drafts);
     try {
@@ -83,6 +87,7 @@ export default function QuestionCard({
       );
     } finally {
       setSubmitting(false);
+      onSubmittingChange?.(false);
     }
   }
 

@@ -9,6 +9,7 @@ import PartField from "@/components/study/PartField";
 import { AI_BUSY_POLYA_STUDY } from "@/lib/ai-busy";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import { buildMock, type BuildState } from "@/lib/mock-client";
+import { mockChecklist } from "@/lib/mock-checklist";
 import {
   answeredCount,
   emptyMockDraft,
@@ -95,11 +96,14 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
   const [clock, setClock] = useState<{ dueAt: string; skew: number } | null>(null);
   const [now, setNow] = useState(0);
   const [announcement, setAnnouncement] = useState("");
-  const [confirming, setConfirming] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [handingIn, setHandingIn] = useState<"idle" | "manual" | "auto">("idle");
   const [review, setReview] = useState<MockReview | null>(initialReview);
 
   // Read only in handlers and timers, never while rendering.
+  const scroller = useRef<HTMLDivElement>(null);
+  const navigatorRef = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const draftRef = useRef(draft);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevLeft = useRef(Number.POSITIVE_INFINITY);
@@ -188,7 +192,6 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
       if (handingRef.current) return;
       handingRef.current = true;
       setHandingIn(auto ? "auto" : "manual");
-      setConfirming(false);
       setNotice(null);
       if (saveTimer.current) clearTimeout(saveTimer.current);
       const current = draftRef.current;
@@ -217,6 +220,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
         handingRef.current = false;
         setHandingIn("idle");
         setNotice(errorText(err, SUBMIT_BUSY));
+        scroller.current?.scrollTo({ top: 0 });
       }
     },
     [mock.id, questions, storageKey],
@@ -247,6 +251,19 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [phase.kind, clock, handIn]);
+
+  const index = Math.min(draft.current, Math.max(0, questions.length - 1));
+
+  // Keep focus in the question navigator on arrow keys. Moving from the
+  // checklist or the foot of a long question should land at the next title.
+  useEffect(() => {
+    if (phase.kind !== "running") return;
+    scroller.current?.scrollTo({ top: 0 });
+    const active = navigatorRef.current?.querySelector<HTMLButtonElement>('[aria-current="step"]');
+    active?.scrollIntoView({ inline: "nearest", block: "nearest" });
+    if (active && navigatorRef.current?.contains(document.activeElement)) active.focus();
+    else heading.current?.focus({ preventScroll: true });
+  }, [index, reviewing, phase.kind]);
 
   // --- report -------------------------------------------------------------------
   if (phase.kind === "report") {
@@ -357,15 +374,16 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
 
   // --- running ------------------------------------------------------------------
   const left = clock ? remainingMs(clock.dueAt, clock.skew, now) : 0;
-  const index = Math.min(draft.current, Math.max(0, questions.length - 1));
   const question = questions[index];
   const drafts: Draft[] = question ? draft.answers[question.id] ?? question.parts.map(() => emptyDraft()) : [];
   const flagged = question ? draft.flagged.includes(question.id) : false;
   const locked = handingIn !== "idle";
-  const unfinished = unfinishedNotice(questions, draft);
+  const checklist = reviewing ? mockChecklist(questions, draft) : [];
+  const answered = answeredCount(questions, draft);
 
   const goTo = (i: number) => {
-    if (i < 0 || i >= questions.length) return;
+    if (locked || i < 0 || i >= questions.length) return;
+    setReviewing(false);
     commit({ ...draftRef.current, current: i });
   };
   const updatePart = (partIndex: number, patch: Partial<Draft>) => {
@@ -385,10 +403,6 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
       flagged: base.flagged.includes(question.id) ? base.flagged.filter((id) => id !== question.id) : [...base.flagged, question.id],
     });
   };
-  const requestHandIn = () => {
-    if (unfinishedNotice(questions, draftRef.current)) setConfirming(true);
-    else void handIn(false);
-  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -405,11 +419,11 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
         </span>
         <button
           type="button"
-          onClick={requestHandIn}
+          onClick={() => setReviewing((open) => !open)}
           disabled={locked}
-          className="button-primary h-8 shrink-0 cursor-pointer px-3.5 text-[12.5px] disabled:opacity-60"
+          className={`${reviewing ? "button-secondary" : "button-primary"} h-8 shrink-0 cursor-pointer px-3.5 text-[12.5px] disabled:opacity-60`}
         >
-          {handingIn === "manual" ? "Handing in…" : "Hand it in"}
+          {reviewing ? `Question ${index + 1}` : "Review & finish"}
         </button>
       </div>
       <p aria-live="polite" className="sr-only">
@@ -418,42 +432,44 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <nav
+          ref={navigatorRef}
           aria-label="Questions"
-          onKeyDown={(event) => {
-            if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-              event.preventDefault();
-              goTo(index + 1);
-            } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-              event.preventDefault();
-              goTo(index - 1);
-            }
-          }}
           className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-line-soft bg-rail px-4 py-2.5 lg:w-[200px] lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-3 lg:py-4"
         >
           <span className="hidden px-1 pb-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3 lg:block">
-            {answeredCount(questions, draft)} of {questions.length} answered
+            {answered} of {questions.length} answered
           </span>
           {questions.map((q, i) => {
-            const answered = isAnswered(q, draft);
+            const complete = isAnswered(q, draft);
             const isFlagged = draft.flagged.includes(q.id);
-            const label = `Question ${i + 1}${answered ? ", answered" : ""}${isFlagged ? ", flagged" : ""}`;
+            const label = `Question ${i + 1}${complete ? ", answered" : ""}${isFlagged ? ", flagged" : ""}`;
             return (
               <button
                 key={q.id}
                 type="button"
                 onClick={() => goTo(i)}
                 aria-label={label}
-                aria-current={i === index ? "step" : undefined}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+                    event.preventDefault();
+                    goTo(i + 1);
+                  } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    goTo(i - 1);
+                  }
+                }}
+                disabled={locked}
+                aria-current={!reviewing && i === index ? "step" : undefined}
                 className={`flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2 text-[12.5px] lg:justify-start lg:px-2.5 ${
-                  i === index
+                  !reviewing && i === index
                     ? "border-accent bg-accent-soft font-semibold text-accent-ink"
-                    : answered
+                    : complete
                     ? "border-line bg-surface text-ink"
                     : "border-line-soft text-ink3 hover:border-ink3"
                 }`}
               >
                 <span className="font-mono">{i + 1}</span>
-                <span className="hidden lg:inline">{answered ? "Answered" : "Not yet"}</span>
+                <span className="hidden lg:inline">{complete ? "Answered" : "Not yet"}</span>
                 {isFlagged ? (
                   <span aria-hidden className="text-amber">
                     ⚑
@@ -464,7 +480,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
           })}
         </nav>
 
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <div ref={scroller} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-[680px] flex-col gap-5 px-5 pt-6 pb-14 sm:px-8">
             {handingIn === "auto" ? (
               <p role="status" className="m-0 rounded-lg bg-amber-soft px-3.5 py-3 text-[12.5px] text-amber">
@@ -479,26 +495,57 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                 </button>
               </div>
             ) : null}
-            {confirming && unfinished ? (
-              <div role="alertdialog" aria-label="Hand it in?" className="flex flex-col gap-3 rounded-[10px] border border-line bg-surface px-4 py-3.5 shadow-card">
-                <p className="m-0 text-[13.5px]">{unfinished} Hand it in anyway?</p>
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => void handIn(false)} className="button-primary h-8 cursor-pointer px-3.5 text-[12.5px]">
-                    Hand it in
+            {reviewing ? (
+              <section className="flex flex-col gap-4 motion-safe:animate-fade-up">
+                <div className="flex flex-col gap-1.5">
+                  <h2 ref={heading} tabIndex={-1} className="text-[19px] outline-none">Before you hand it in</h2>
+                  <p className="m-0 text-[13px] leading-relaxed text-ink2">
+                    {answered} of {questions.length} answered. {unfinishedNotice(questions, draft)} The clock is still running.
+                  </p>
+                </div>
+                {checklist.length ? (
+                  <ol className="m-0 flex list-none flex-col rounded-[10px] border border-line bg-surface p-1.5 shadow-card">
+                    {checklist.map((item) => (
+                      <li key={item.index} className="border-b border-line-soft last:border-b-0">
+                        <button
+                          type="button"
+                          onClick={() => goTo(item.index)}
+                          disabled={locked}
+                          className="flex min-h-11 w-full cursor-pointer flex-wrap items-center gap-2 rounded-md px-2.5 py-2 text-left text-[13px] hover:bg-rail"
+                        >
+                          <span className="font-medium">Question {item.index + 1}</span>
+                          {item.flagged ? <span className="rounded bg-amber-soft px-1.5 py-0.5 text-[11px] font-semibold text-amber">Flagged</span> : null}
+                          <span className="ml-auto text-ink2">{item.status}</span>
+                          <span aria-hidden className="text-accent-ink">→</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="m-0 rounded-md bg-accent-soft px-3.5 py-3 text-[13px] text-accent-ink">
+                    Every question has an answer and none are flagged.
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handIn(false)}
+                    disabled={locked}
+                    className="button-primary cursor-pointer disabled:opacity-60"
+                  >
+                    {locked ? "Handing in…" : "Hand it in"}
                   </button>
-                  <button type="button" onClick={() => setConfirming(false)} className="button-secondary h-8 cursor-pointer px-3.5 text-[12.5px]">
+                  <button type="button" onClick={() => setReviewing(false)} disabled={locked} className="button-secondary cursor-pointer">
                     Keep working
                   </button>
                 </div>
-              </div>
-            ) : null}
-
-            {question ? (
+              </section>
+            ) : question ? (
               <article className="flex flex-col gap-5">
-                <div className="flex items-center gap-3">
-                  <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <h2 ref={heading} tabIndex={-1} className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink2 outline-none">
                     Question {index + 1} of {questions.length}
-                  </span>
+                  </h2>
                   <button
                     type="button"
                     onClick={toggleFlag}
@@ -526,31 +573,31 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                     disabled={locked}
                   />
                 ))}
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => goTo(index - 1)}
-                    disabled={index === 0}
+                    disabled={index === 0 || locked}
                     className="button-secondary h-9 cursor-pointer px-3.5 text-[12.5px] disabled:cursor-default disabled:opacity-40"
                   >
                     ← Previous
                   </button>
                   {index < questions.length - 1 ? (
-                    <button type="button" onClick={() => goTo(index + 1)} className="button-secondary h-9 cursor-pointer px-3.5 text-[12.5px]">
+                    <button type="button" onClick={() => goTo(index + 1)} disabled={locked} className="button-secondary h-9 cursor-pointer px-3.5 text-[12.5px]">
                       Next →
                     </button>
                   ) : (
                     <button
                       type="button"
-                      onClick={requestHandIn}
+                      onClick={() => setReviewing(true)}
                       disabled={locked}
                       className="button-primary h-9 cursor-pointer px-3.5 text-[12.5px] disabled:opacity-60"
                     >
-                      Hand it in
+                      Review &amp; finish
                     </button>
                   )}
                   <span className="ml-auto text-[11.5px] text-ink3 lg:hidden">
-                    {answeredCount(questions, draft)} of {questions.length} answered
+                    {answered} of {questions.length} answered
                   </span>
                 </div>
               </article>

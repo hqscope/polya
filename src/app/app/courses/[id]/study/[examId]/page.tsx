@@ -84,6 +84,8 @@ export default async function ExamPage({
       .from("polya_mock_exams")
       .select("id, title, minutes, status, question_ids, started_at, due_at, submitted_at, score, created_at")
       .eq("exam_id", examId)
+      // Keep open mocks in view even after many newer reports.
+      .order("submitted_at", { ascending: false, nullsFirst: true })
       .order("created_at", { ascending: false })
       .limit(20),
   ]);
@@ -146,6 +148,7 @@ export default async function ExamPage({
         files={(files.data ?? []) as CourseFile[]}
         errors={(errors.data ?? []) as StudyErrorRow[]}
         mocks={(mocks.data ?? []) as MockRow[]}
+        mocksAvailable={!mocks.error}
         conversationId={conversationId}
         initialMessages={initialMessages}
         initialCards={initialCards}

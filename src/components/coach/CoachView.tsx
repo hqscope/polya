@@ -17,6 +17,8 @@ import {
 import ExamFiles from "@/components/study/ExamFiles";
 import ExamForm from "@/components/study/ExamForm";
 import PracticeSession from "@/components/study/PracticeSession";
+import PracticeSet from "@/components/study/PracticeSet";
+import QuickPractice from "@/components/study/QuickPractice";
 import TopicMap from "@/components/study/TopicMap";
 import MaterialUpload from "@/components/import/MaterialUpload";
 import BottomSheet from "@/components/ui/BottomSheet";
@@ -40,6 +42,7 @@ import {
 import { streamCoach, type CoachEvent, type CoachStatus } from "@/lib/coach-stream";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { BuildState } from "@/lib/mock-client";
+import type { PracticeItem } from "@/lib/practice-set";
 import type { TutorSource } from "@/lib/sse";
 import {
   examDateLabel,
@@ -71,6 +74,7 @@ interface Props {
   files: CourseFile[];
   errors: StudyErrorRow[];
   mocks: MockRow[];
+  mocksAvailable: boolean;
   conversationId: string | null;
   initialMessages: CoachMessage[];
   initialCards: Record<string, CardState>;
@@ -119,6 +123,7 @@ export default function CoachView(props: Props) {
     errors: props.errors,
     mocks: props.mocks,
   });
+  const [mocksAvailable, setMocksAvailable] = useState(props.mocksAvailable);
   const [questions, setQuestions] = useState(props.questions);
   const [attempts, setAttempts] = useState(props.attempts);
   const [marks, setMarks] = useState(props.marks);
@@ -138,6 +143,7 @@ export default function CoachView(props: Props) {
   const [sheet, setSheet] = useState<"rail" | "details" | null>(null);
   const [sheetSource, setSheetSource] = useState<TutorSource | null>(null);
   const [drill, setDrill] = useState<{ topicId: string | null } | null>(null);
+  const [practiceItems, setPracticeItems] = useState<PracticeItem[] | null>(null);
   const [editingExam, setEditingExam] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [activeCitation, setActiveCitation] = useState<{ messageId: string; n: number } | null>(null);
@@ -174,9 +180,11 @@ export default function CoachView(props: Props) {
         .from("polya_mock_exams")
         .select("id, title, minutes, status, question_ids, started_at, due_at, submitted_at, score, created_at")
         .eq("exam_id", exam.id)
+        .order("submitted_at", { ascending: false, nullsFirst: true })
         .order("created_at", { ascending: false })
         .limit(20),
     ]);
+    setMocksAvailable(!mocks.error);
     setRail((current) => ({
       plan: examRow.error ? current.plan : ((examRow.data?.plan as RailState["plan"]) ?? null),
       topics: topics.error ? current.topics : ((topics.data ?? []) as TopicRow[]),
@@ -453,7 +461,13 @@ export default function CoachView(props: Props) {
       ...current,
       mocks: current.mocks.map((m) => (m.id === mockId ? { ...m, status: state.status } : m)),
     }));
-  }, []);
+    // A completed build only returns the count. Wait for the full list of
+    // reserved questions before offering a set from the bank again.
+    if (state.status === "ready") {
+      setMocksAvailable(false);
+      void resync();
+    }
+  }, [resync]);
 
   const onClearError = useCallback(
     async (id: string) => {
@@ -515,7 +529,11 @@ export default function CoachView(props: Props) {
     () => new Set(rail.mocks.filter((m) => m.status !== "submitted").flatMap((m) => m.question_ids)),
     [rail.mocks],
   );
-  const openMock = rail.mocks.find((m) => m.status === "ready" || m.status === "in_progress" || m.status === "building");
+  const openMock = rail.mocks.find((m) => m.status !== "submitted");
+  const canStartMock = openMock && openMock.status !== "building";
+  const reservationsKnown = mocksAvailable && rail.mocks.every(
+    (m) => m.status === "submitted" || (m.status !== "building" && m.question_ids.length > 0),
+  );
   const replies = busy ? [] : latestReplies(messages);
   const planKey = latestPlanKey(messages);
   const when = examDateLabel(exam.exam_date);
@@ -605,9 +623,22 @@ export default function CoachView(props: Props) {
     onTab: setTab,
     details,
     courseId,
-    examId: exam.id,
+    exam: { id: exam.id, title: exam.title, exam_date: exam.exam_date, plan: rail.plan },
     today,
-    plan: rail.plan,
+    quickPractice: reservationsKnown ? (
+      <QuickPractice
+        topics={rail.topics}
+        questions={questions}
+        attempts={attempts}
+        reservedIds={reserved}
+        now={now}
+        busy={busy}
+        onStart={(items) => {
+          setSheet(null);
+          setPracticeItems(items);
+        }}
+      />
+    ) : null,
     onTogglePlan,
     onAsk: send,
     busy,
@@ -624,6 +655,29 @@ export default function CoachView(props: Props) {
     activeCitation: activeCitation?.messageId === sourcesMessage?.localId ? activeCitation?.n ?? null : null,
     onSelectSource: (n: number) => sourcesMessage && onCite(sourcesMessage.localId, n),
   };
+
+  function recordPractice(attempt: AttemptRow) {
+    setAttempts((current) => [attempt, ...current]);
+    setNow(Date.now());
+  }
+
+  function flagPractice(questionId: string) {
+    setQuestions((current) => current.map((q) => (q.id === questionId ? { ...q, status: "flagged" } : q)));
+  }
+
+  if (practiceItems) {
+    return (
+      <PracticeSet
+        courseId={courseId}
+        items={practiceItems}
+        topicTitle={topicTitle}
+        from="coach"
+        onBack={() => setPracticeItems(null)}
+        onAttempt={recordPractice}
+        onReported={flagPractice}
+      />
+    );
+  }
 
   if (drill) {
     return (
@@ -643,13 +697,8 @@ export default function CoachView(props: Props) {
           reservedIds={reserved}
           onBack={() => setDrill(null)}
           onQuestionsAdded={(added) => setQuestions((current) => [...added, ...current])}
-          onAttempt={(attempt) => {
-            setAttempts((current) => [attempt, ...current]);
-            setNow(Date.now());
-          }}
-          onReported={(questionId) =>
-            setQuestions((current) => current.map((q) => (q.id === questionId ? { ...q, status: "flagged" } : q)))
-          }
+          onAttempt={recordPractice}
+          onReported={flagPractice}
         />
       </div>
     );
@@ -674,16 +723,17 @@ export default function CoachView(props: Props) {
             {ready} of {tracker.length} topics exam-ready
           </span>
         ) : null}
-        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <div className="ml-auto flex max-w-full flex-wrap items-center gap-1.5">
           <button
             type="button"
+            aria-label="Drill weak spots"
             onClick={() => setDrill({ topicId: null })}
             disabled={rail.topics.length === 0}
             className="button-secondary h-7 cursor-pointer rounded-md px-2.5 text-[12px] disabled:opacity-50"
           >
-            Drill weak spots
+            <span>Drill<span className={canStartMock ? "max-[400px]:hidden" : undefined}> weak spots</span></span>
           </button>
-          {openMock && openMock.status !== "building" ? (
+          {canStartMock ? (
             <Link href={`/app/courses/${courseId}/study/${exam.id}/mock/${openMock.id}`} className="button-secondary h-7 rounded-md px-2.5 text-[12px]">
               {openMock.status === "in_progress" ? "Resume mock" : "Start mock"}
             </Link>

@@ -5,8 +5,9 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import SourceRail from "@/components/chat/SourceRail";
 import SourcePanel from "@/components/viewer/SourcePanel";
+import StudyCalendar from "@/components/study/StudyCalendar";
 import { MasteryTracker, MistakeCard, StudyPlanView, type TrackerTopic } from "@/components/coach/blocks";
-import type { StudyPlan } from "@/lib/coach";
+import type { CalendarExam } from "@/lib/study-calendar";
 import type { TutorSource } from "@/lib/sse";
 import type { MockRow, StudyErrorRow } from "@/lib/study";
 
@@ -28,9 +29,9 @@ interface Props {
   /** The exam's details panel (edit, files, topics, uploads). */
   details: ReactNode;
   courseId: string;
-  examId: string;
+  exam: CalendarExam;
   today: string;
-  plan: StudyPlan | null;
+  quickPractice: ReactNode;
   onTogglePlan: (itemId: string, done: boolean) => void;
   onAsk: (text: string) => void;
   busy: boolean;
@@ -110,7 +111,7 @@ export default function CoachRail(props: Props) {
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => onTab(t.id)}
             onKeyDown={(e) => onTabKey(e, i)}
-            className={`cursor-pointer border-b-2 px-2.5 text-[12px] font-semibold ${
+            className={`cursor-pointer border-b-2 px-1.5 text-[12px] font-semibold min-[380px]:px-2.5 ${
               tab === t.id ? "border-accent text-ink" : "border-transparent text-ink3 hover:text-ink"
             }`}
           >
@@ -119,7 +120,7 @@ export default function CoachRail(props: Props) {
           </button>
         ))}
         {props.onClose ? (
-          <button type="button" onClick={props.onClose} className="ml-auto cursor-pointer px-2 text-[12px] font-medium text-ink3 hover:text-ink">
+          <button type="button" onClick={props.onClose} className="ml-auto cursor-pointer px-1.5 text-[12px] font-medium text-ink2 hover:text-ink">
             Close
           </button>
         ) : null}
@@ -132,11 +133,17 @@ export default function CoachRail(props: Props) {
         className="min-h-0 flex-1 overflow-y-auto px-3.5 pt-3 pb-6"
       >
         {tab === "plan" ? (
-          props.plan ? (
-            <StudyPlanView plan={props.plan} today={props.today} live onToggle={props.onTogglePlan} />
+          <>
+            {props.quickPractice}
+            <StudyCalendar courseId={props.courseId} exams={[props.exam]} />
+          </>
+        ) : null}
+        {tab === "plan" ? (
+          props.exam.plan ? (
+            <StudyPlanView plan={props.exam.plan} today={props.today} live onToggle={props.onTogglePlan} />
           ) : (
             <div className="flex flex-col gap-2.5">
-              <p className="m-0 text-[12.5px] leading-[1.6] text-ink2">No plan yet.</p>
+              <p className="m-0 text-[12.5px] leading-[1.6] text-ink2">Plan your study days.</p>
               <button
                 type="button"
                 disabled={props.busy}
@@ -164,7 +171,7 @@ export default function CoachRail(props: Props) {
                   {props.mocks.map((mock) => (
                     <li key={mock.id}>
                       <Link
-                        href={`/app/courses/${props.courseId}/study/${props.examId}/mock/${mock.id}`}
+                        href={`/app/courses/${props.courseId}/study/${props.exam.id}/mock/${mock.id}`}
                         className="flex items-baseline gap-2 rounded-md px-1 py-1 text-[12.5px] hover:bg-line-soft"
                       >
                         <span className="min-w-0 flex-1 truncate font-medium">{mock.title}</span>

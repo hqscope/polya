@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import PracticeSet from "@/components/study/PracticeSet";
 import QuestionCard from "@/components/study/QuestionCard";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import { formatPoints, topicAdvice, type MockReview, type ReviewQuestion } from "@/lib/mock-exam";
+import { mockPractice, type PracticeItem } from "@/lib/practice-set";
 import type { TutorSource } from "@/lib/sse";
 import type { GradedAttempt } from "@/lib/study";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
@@ -47,11 +49,30 @@ function outcome(question: ReviewQuestion): { label: string; good: boolean } {
 export default function MockReport({ courseId, examId, mockId, title, minutes, review, topics }: Props) {
   const { report } = review;
   const [viewing, setViewing] = useState<TutorSource | null>(null);
+  const [missedOnly, setMissedOnly] = useState(false);
+  const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
+  const [retry, setRetry] = useState<PracticeItem[] | null>(null);
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
   const topicTitle = new Map(topics.map((t) => [t.id, t.title]));
   const examHref = `/app/courses/${courseId}/study/${examId}`;
   const closeViewer = useCallback(() => setViewing(null), []);
   const overtimeMinutes = Math.ceil(report.overtime_seconds / 60);
+  const missed = review.questions.filter((q) => q.attempt?.all_correct === false);
+  const available = mockPractice(missed, reported);
+  const markReported = (id: string) => setReported((current) => new Set(current).add(id));
+
+  if (retry) {
+    return (
+      <PracticeSet
+        courseId={courseId}
+        items={retry}
+        topicTitle={(id) => topicTitle.get(id) ?? null}
+        from="mock"
+        onBack={() => setRetry(null)}
+        onReported={markReported}
+      />
+    );
+  }
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -70,11 +91,23 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
               Used {report.minutes_used} of {minutes} minutes
               {overtimeMinutes > 0 ? ` · handed in ${overtimeMinutes} minute${overtimeMinutes === 1 ? "" : "s"} late` : ""}
             </p>
-            <div className="flex flex-wrap gap-2 pt-2">
-              <Link href={`${examHref}?review=${mockId}`} className="button-primary h-9 px-4 text-[13px]">
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              <Link href={`${examHref}?review=${mockId}`} className="button-primary h-9 grow px-3 text-[13px] sm:grow-0">
                 Review with Polya
               </Link>
-              <Link href={examHref} className="button-secondary h-9 px-4 text-[13px]">
+              {available.length > 0 ? (
+                <button
+                  type="button"
+                  className="button-secondary h-9 grow cursor-pointer px-3 text-[13px] sm:grow-0"
+                  onClick={() => {
+                    closeViewer();
+                    setRetry(available);
+                  }}
+                >
+                  Retry missed questions ({available.length})
+                </button>
+              ) : null}
+              <Link href={examHref} className="inline-flex min-h-8 grow items-center justify-center px-2 text-[13px] font-medium hover:underline sm:grow-0">
                 Back to the exam
               </Link>
             </div>
@@ -118,9 +151,29 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
           ) : null}
 
           <section className="flex flex-col gap-2.5">
-            <h3 className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">Every question</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">
+                {missedOnly ? "Missed questions" : "Every question"}
+              </h3>
+              {missed.length > 0 && missed.length < review.questions.length ? (
+                <button
+                  type="button"
+                  aria-pressed={missedOnly}
+                  onClick={() => {
+                    closeViewer();
+                    setMissedOnly((on) => !on);
+                  }}
+                  className={`min-h-8 cursor-pointer rounded-md border px-3 text-[12px] font-medium ${
+                    missedOnly ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-ink2 hover:text-ink"
+                  }`}
+                >
+                  Missed only ({missed.length})
+                </button>
+              ) : null}
+            </div>
             <ol className="m-0 flex list-none flex-col gap-2 p-0">
               {review.questions.map((question, i) => {
+                if (missedOnly && question.attempt?.all_correct !== false) return null;
                 const graded = gradedFor(question);
                 const mark = outcome(question);
                 const topicNames = [question.topic_id, ...(question.topic_ids ?? [])]
@@ -151,7 +204,7 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
                             initialResponses={question.attempt?.responses ?? null}
                             onGraded={() => undefined}
                             onCite={(n) => setViewing(question.sources?.find((s) => s.n === n) ?? null)}
-                            onReported={() => undefined}
+                            onReported={() => markReported(question.id)}
                             talkThrough={false}
                           />
                         ) : (

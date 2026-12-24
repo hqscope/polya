@@ -1,0 +1,76 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+import { quickPractice, type PracticeItem } from "@/lib/practice-set";
+import type { AttemptRow, QuestionRow, TopicRow } from "@/lib/study";
+
+interface Props {
+  topics: readonly TopicRow[];
+  questions: readonly QuestionRow[];
+  attempts: readonly AttemptRow[];
+  reservedIds: ReadonlySet<string>;
+  now: number;
+  busy: boolean;
+  onStart: (items: PracticeItem[]) => void;
+}
+
+export default function QuickPractice({ topics, questions, attempts, reservedIds, now, busy, onStart }: Props) {
+  const [minutes, setMinutes] = useState(15);
+  const plan = useMemo(
+    () => quickPractice({ topics, questions, attempts, reservedIds, now, minutes }),
+    [topics, questions, attempts, reservedIds, now, minutes],
+  );
+  const count = plan.items.length;
+  const retries = plan.items.filter((q) => q.retry).length;
+  const titles = new Set(plan.items.map((q) => q.hide_topic ? "Mixed practice" : topics.find((t) => t.id === q.topic_id)?.title));
+  const focus = [...titles].filter(Boolean);
+
+  // A new exam has no checked questions yet. The coach and open-ended drill
+  // can create them. Don't take space from the plan until one is available.
+  if (count === 0 && minutes >= 15) return null;
+
+  return (
+    <section aria-label="Quick practice" className="mb-4 flex flex-col gap-2.5 border-b border-line pb-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[14px]">Quick practice</h3>
+        {count ? <span className="text-[11.5px] text-ink2">About {plan.minutes} min</span> : null}
+      </div>
+      <div role="group" aria-label="Time available" className="flex gap-1 rounded-lg border border-line-soft bg-surface p-1">
+        {[5, 15, 30].map((budget) => (
+          <button
+            key={budget}
+            type="button"
+            aria-pressed={budget === minutes}
+            onClick={() => setMinutes(budget)}
+            className={`min-h-8 flex-1 cursor-pointer rounded-md text-[12px] font-semibold motion-safe:transition-colors ${
+              budget === minutes ? "bg-accent-soft text-accent-ink" : "text-ink2 hover:bg-rail hover:text-ink"
+            }`}
+          >
+            {budget} min
+          </button>
+        ))}
+      </div>
+      <p role="status" className="m-0 text-[12.5px] leading-relaxed wrap-anywhere text-ink2">
+        {count ? (
+          <>
+            {focus.slice(0, 2).join(" · ")}{focus.length > 2 ? ` + ${focus.length - 2} more` : ""}
+            {retries ? (
+              <span className="block text-amber">{retries} question{retries === 1 ? "" : "s"} due for review</span>
+            ) : null}
+          </>
+        ) : "The next question needs a little longer. Try 15 minutes."}
+      </p>
+      {count > 0 ? (
+        <button
+          type="button"
+          onClick={() => onStart(plan.items)}
+          disabled={busy}
+          className="button-primary h-9 cursor-pointer text-[12.5px] disabled:opacity-50"
+        >
+          Start {count} question{count === 1 ? "" : "s"}
+        </button>
+      ) : null}
+    </section>
+  );
+}

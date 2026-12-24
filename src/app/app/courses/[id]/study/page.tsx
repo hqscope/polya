@@ -5,6 +5,7 @@ import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import CourseHeader from "@/components/course/CourseHeader";
 import ExamForm from "@/components/study/ExamForm";
+import StudyCalendar from "@/components/study/StudyCalendar";
 import { examDateLabel, type CourseFile } from "@/lib/study";
 
 export const metadata = { title: "Study" };
@@ -76,6 +77,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
                   );
                 })}
               </div>
+              <StudyCalendar courseId={id} exams={examRows} />
             </section>
           ) : null}
 

@@ -29,7 +29,7 @@ async function loadReview(
 ): Promise<MockReview | null> {
   if (!mock.report || mock.question_ids.length === 0) return null;
   const [questions, attempts, keys] = await Promise.all([
-    supabase.from("polya_practice_questions").select("id, topic_id, topic_ids, stem, parts, sources").in("id", mock.question_ids),
+    supabase.from("polya_practice_questions").select("id, topic_id, topic_ids, stem, parts, sources, status").in("id", mock.question_ids),
     supabase
       .from("polya_practice_attempts")
       .select("id, question_id, responses, results, score, all_correct")

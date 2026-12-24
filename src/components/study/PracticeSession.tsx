@@ -50,6 +50,7 @@ export default function PracticeSession({
 }: Props) {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [graded, setGraded] = useState<GradedAttempt | null>(null);
+  const [checking, setChecking] = useState(false);
   const [writing, setWriting] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [viewing, setViewing] = useState<TutorSource | null>(null);
@@ -168,6 +169,7 @@ export default function PracticeSession({
               question={question}
               graded={graded}
               onGraded={handleGraded}
+              onSubmittingChange={setChecking}
               onCite={openCitation}
               onReported={() => onReported(question.id)}
             />
@@ -208,7 +210,7 @@ export default function PracticeSession({
               Next question
             </button>
           ) : question && !writing ? (
-            <button type="button" onClick={next} className="cursor-pointer self-start text-[12.5px] text-ink3 underline hover:text-ink">
+            <button type="button" onClick={next} disabled={checking} className="cursor-pointer self-start text-[12.5px] text-ink3 underline hover:text-ink disabled:opacity-50">
               Skip for now
             </button>
           ) : null}
