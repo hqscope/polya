@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { BookOpen, X } from "lucide-react";
+import { BookOpen, Bookmark, X } from "lucide-react";
 import ConversationHistory from "@/components/chat/ConversationHistory";
 import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
 import { draftKey, threadLocation } from "@/lib/question-draft";
 import { useQuestionDraft } from "./useQuestionDraft";
+import { useSavedAnswers, type SavedAnswers } from "./useSavedAnswers";
+import { answerIndex } from "@/lib/saved-answers";
 import { streamTutor, type MasteryVerdict, type TutorSource } from "@/lib/sse";
 import { track } from "@/lib/track";
 import MessageBubble, { type ChatMessage, type ChatVisual } from "@/components/chat/MessageBubble";
@@ -42,6 +44,7 @@ interface Props {
   courseName: string;
   initialPolicyMode: string;
   initialConversationId?: string;
+  initialAnswerId?: string;
   initialMessages?: ChatMessage[];
   /** Shown on a fresh visit so a returning student can pick one back up. */
   recentConversations?: RecentConversation[];
@@ -74,11 +77,17 @@ export default function ChatView({
   courseName,
   initialPolicyMode,
   initialConversationId,
+  initialAnswerId,
   initialMessages = [],
   recentConversations = [],
   initialInput = "",
 }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
+  const saved = useSavedAnswers(userId, courseId);
+  // Target only a persisted assistant reply within the authorized thread.
+  const [target, setTarget] = useState(() => initialAnswerId ? { id: initialAnswerId } : null);
+  const targetIndex = answerIndex(messages, target?.id);
+  const targetRef = useRef<HTMLDivElement>(null);
   const [streaming, setStreaming] = useState("");
   const [streamingVisuals, setStreamingVisuals] = useState<ChatVisual[]>([]);
   // Sources for the answer currently streaming in (they arrive first).
@@ -92,7 +101,7 @@ export default function ChatView({
     n: number;
   } | null>(null);
   // Which message's sources the rail shows; null = the latest answer.
-  const [railIndex, setRailIndex] = useState<number | null>(null);
+  const [railIndex, setRailIndex] = useState<number | null>(targetIndex);
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const [busy, setBusy] = useState(false);
   const [material, setMaterial] = useState(initialMaterial);
@@ -177,8 +186,20 @@ export default function ChatView({
   }, [input]);
 
   useEffect(() => {
+    if (target && targetIndex !== null) {
+      // Wait until the modal has closed and the draft box has its final height.
+      // Move only this conversation's scroller, never the page or source rail.
+      const frame = requestAnimationFrame(() => {
+        const item = targetRef.current;
+        const pane = scrollRef.current;
+        if (!item || !pane) return;
+        item.focus({ preventScroll: true });
+        pane.scrollTop += item.getBoundingClientRect().top - pane.getBoundingClientRect().top - 16;
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, streaming, failedTurn]);
+  }, [messages, streaming, failedTurn, target, targetIndex]);
 
   const send = useCallback(
     async (text: string, attempt = false, mastery?: MasteryTurn, attached: ChatPhoto[] = []) => {
@@ -198,6 +219,7 @@ export default function ChatView({
       setStreaming("");
       setStreamingVisuals([]);
       setBusy(true);
+      setTarget(null);
       setPendingSources([]);
       setRailIndex(null);
       let assembled = "";
@@ -356,6 +378,7 @@ export default function ChatView({
       return;
     }
     setMessages([]);
+    setTarget(null);
     setStreaming("");
     setStreamingVisuals([]);
     setPendingSources([]);
@@ -415,7 +438,17 @@ export default function ChatView({
         courseName={courseName}
         policyMode={policyMode}
         actions={<>
-          <ConversationHistory courseId={courseId} userId={userId} current={conversationId} disabled={busy} />
+          <ConversationHistory courseId={courseId} userId={userId} current={conversationId} disabled={busy}
+            saved={saved} keepDraft={!!input.trim() || !!boardText.trim() || answeringCheck || photos.items.length > 0 || !!failedTurn}
+            canJump={(answer) => answer.thread === conversationId && answerIndex(messages, answer.id) !== null}
+            onJump={(answer) => {
+              closeViewer();
+              setRailIndex(answerIndex(messages, answer.id));
+              setTarget({ id: answer.id });
+              const url = new URL(window.location.href);
+              url.searchParams.set("answer", answer.id);
+              window.history.replaceState(null, "", url);
+            }} />
           {messages.length > 0 ? (
             <button
               type="button"
@@ -507,7 +540,11 @@ export default function ChatView({
               ) : null}
 
               {messages.map((message, i) => (
-                <div key={i} className="flex flex-col gap-2">
+                <div key={i} ref={targetIndex === i ? targetRef : null}
+                  tabIndex={targetIndex === i ? -1 : undefined}
+                  role={targetIndex === i ? "group" : undefined}
+                  aria-label={targetIndex === i ? "Selected answer" : undefined}
+                  className={`flex flex-col gap-2 ${targetIndex === i ? "rounded-lg ring-1 ring-accent/50 ring-offset-4 outline-none" : ""}`}>
                   {verdicts[i] ? (
                     <span
                       className={`self-start rounded-md px-2 py-[3px] text-[11px] font-bold uppercase tracking-[0.06em] ${VERDICT_BADGE[verdicts[i]!].className}`}
@@ -522,8 +559,16 @@ export default function ChatView({
                     onCiteClick={openCitation}
                     activeCitation={activeCitation?.messageIndex === i ? activeCitation.n : null}
                   />
+                  {message.role === "assistant" && isRecordId(message.id) && conversationId ? (
+                    <SaveAnswer id={message.id} saved={saved} />
+                  ) : null}
                 </div>
               ))}
+              {target && targetIndex === null && (
+                <p role="status" className="m-0 rounded-lg bg-rail p-3 text-[13px] text-ink2">
+                  That answer isn’t available in this conversation.
+                </p>
+              )}
 
               {busy && !streaming && streamingVisuals.length === 0 ? (
                 <div className="flex items-center gap-[9px] text-[12.5px] text-ink3">
@@ -766,6 +811,22 @@ export default function ChatView({
       </div>
 
       {viewing && !wide ? <SourceSheet source={viewing} onClose={closeViewer} /> : null}
+    </div>
+  );
+}
+
+function SaveAnswer({ id, saved }: { id: string; saved: SavedAnswers }) {
+  const active = saved.ids.includes(id);
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 text-xs">
+      <button type="button" aria-label="Save answer" aria-pressed={active}
+        className="-ml-1.5 flex min-h-8 items-center gap-1.5 rounded-md px-1.5 font-medium text-ink2 hover:bg-rail aria-pressed:text-accent-ink"
+        title={active ? "Remove from saved answers" : "Save to History in this browser"}
+        onClick={() => saved.change(id, !active)}>
+        <Bookmark size={14} fill={active ? "currentColor" : "none"} aria-hidden />
+        {active ? "Saved in History" : "Save answer"}
+      </button>
+      {saved.error?.id === id && <span role="status" className="text-amber">{saved.error.message}</span>}
     </div>
   );
 }

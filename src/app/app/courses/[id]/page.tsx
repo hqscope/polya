@@ -51,9 +51,10 @@ export default async function CoursePage({
     return redirectToLogin();
   }
   const { id } = await params;
-  const { c, practice, source, unit } = await searchParams;
+  const { c, practice, source, unit, answer } = await searchParams;
   if (c !== undefined && !isRecordId(c)) redirect(`/app/courses/${id}`);
   const conversationId = isRecordId(c) ? c : undefined;
+  const answerId = conversationId && isRecordId(answer) ? answer : undefined;
   const practiceId = isRecordId(practice) ? practice : undefined;
 
   const [{ data: course, error: courseError }, { data: policy }, { data: recentRows }] = await Promise.all([
@@ -192,7 +193,7 @@ export default async function CoursePage({
     // Keyed by conversation: the chat's state starts from these props, so
     // moving between conversations (or back to a new one) must remount it.
     <ChatView
-      key={[user.id, id, conversationId, practiceId, material?.source_id, material?.unit_id, wantsMaterial].join(":")}
+      key={[user.id, id, conversationId, answerId, practiceId, material?.source_id, material?.unit_id, wantsMaterial].join(":")}
       userId={user.id}
       practiceId={practiceId}
       initialMaterial={material}
@@ -201,6 +202,7 @@ export default async function CoursePage({
       courseName={course.name}
       initialPolicyMode={mode}
       initialConversationId={conversationId}
+      initialAnswerId={answerId}
       initialMessages={initialMessages}
       recentConversations={recentConversations}
       initialInput={initialInput}
