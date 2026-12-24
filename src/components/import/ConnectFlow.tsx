@@ -1,7 +1,18 @@
 "use client";
 
+import Link from "next/link";
+import type { CourseHint } from "@/lib/course-handoff";
+import {
+  COURSE_BATCH_SIZE,
+  importOutcome,
+  savedSchools,
+  schoolName,
+  uniqueCourses,
+  type LibraryCourse,
+  type SetupMethod,
+} from "@/lib/course-setup";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { StorageFull } from "@/lib/storage-full";
@@ -19,23 +30,12 @@ import {
   writeConnectionChoice,
 } from "@/lib/canvas-connection";
 import type { CanvasConnection, CanvasCourseOption, StartedCourse } from "@/lib/types";
+import ExtensionWait from "@/components/import/ExtensionWait";
 import TokenForm from "@/components/import/TokenForm";
 import CoursePicker from "@/components/import/CoursePicker";
 import StorageFullNotice from "@/components/import/StorageFullNotice";
 
 type Stage = "checking" | "choose" | "extension" | "token" | "pick";
-
-// How long to wait for a course from the extension before offering another way.
-const EXTENSION_WAIT_HINT_MS = 3 * 60 * 1000;
-
-// `polya.connect.stillWaiting`, split around the inline link to the token form.
-const STILL_WAITING_BEFORE =
-  "Nothing has arrived yet. Make sure Scope is signed in with this Google account, or ";
-const STILL_WAITING_LINK = "paste a Canvas access token";
-const STILL_WAITING_AFTER = " instead.";
-
-const EXTENSION_STORE_URL =
-  "https://chromewebstore.google.com/detail/scope/bamoelobnoepklagbcokjnlipfhcfdbb";
 
 const STEPS = [
   { n: 1, label: "Connect" },
@@ -53,6 +53,7 @@ function StepIndicator({ current }: { current: number }) {
           // The named step keeps room for its label; the others give way.
           <div
             key={step.n}
+            aria-current={active ? "step" : undefined}
             className={`flex flex-1 items-center gap-[9px] ${active ? "min-w-fit" : "min-w-0"}`}
           >
             <span
@@ -82,311 +83,302 @@ function StepIndicator({ current }: { current: number }) {
   );
 }
 
-export default function ConnectFlow() {
+interface Props {
+  userId: string;
+  method: SetupMethod;
+  hint: CourseHint | null;
+  library: LibraryCourse[];
+}
+
+async function fetchSchools() {
+  const result = await invokeFunction<{ connections: CanvasConnection[] }>("polya-canvas", { action: "status" });
+  return result.connections;
+}
+
+// A request started in the form can finish after switching to another
+// method. Ignore its result instead of replacing the newly selected method.
+function TokenEntry({ onConnected }: { onConnected: (id: string, list: CanvasCourseOption[]) => void }) {
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  return <TokenForm onConnected={(id, list) => { if (active.current) onConnected(id, list); }} />;
+}
+
+export default function ConnectFlow({ hint, method, library, userId }: Props) {
   const router = useRouter();
-  const [stage, setStage] = useState<Stage>("checking");
-  const [connectionId, setConnectionId] = useState<string | null>(null);
-  const [connectionName, setConnectionName] = useState<string | null>(null);
+  const [stage, setStage] = useState<Stage>(method === "extension" ? "extension" : "checking");
+  const [schools, setSchools] = useState<CanvasConnection[]>([]);
+  const [connection, setConnection] = useState<CanvasConnection | null>(null);
   const [courses, setCourses] = useState<CanvasCourseOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [storageFull, setStorageFull] = useState<StorageFull | null>(null);
   const [starting, setStarting] = useState(false);
-  // The extension wait has run long enough to suggest the token route.
-  const [stillWaiting, setStillWaiting] = useState(false);
-  // canvas_course_id -> import_status, for courses already in the library.
-  const [importedStatus, setImportedStatus] = useState<Map<string, string>>(new Map());
+  const [addedCourses, setAddedCourses] = useState(new Map<string, LibraryCourse>());
+  const imported = new Map(addedCourses);
+  for (const row of library) imported.set(row.canvas_course_id, row);
+  const request = useRef(0);
+  const importing = useRef(false);
+  const cancelPending = useCallback(() => { request.current++; }, []);
+  const canvasHost = hint?.canvasHost;
+  const canvasCourseId = hint?.canvasCourseId;
 
-  const handleConnected = useCallback(
-    (id: string, courseList: CanvasCourseOption[]) => {
-      // Use this Canvas from now on, even if it was set aside before.
-      writeConnectionChoice(chooseConnection(readConnectionChoice(), id));
-      setConnectionId(id);
-      setCourses(courseList);
+  const loadCourses = useCallback(async (school: CanvasConnection, attempt: number, remember: boolean) => {
+    try {
+      const list = await invokeFunction<{ courses: CanvasCourseOption[] }>("polya-canvas", {
+        action: "list_courses", connection_id: school.id,
+      });
+      if (request.current !== attempt) return;
+      if (remember) writeConnectionChoice(chooseConnection(readConnectionChoice(), school.id));
+      setConnection(school);
+      setCourses(uniqueCourses(list.courses));
       setStage("pick");
-    },
-    [],
-  );
-
-  // On load, reuse a saved Canvas connection if there is one — connect once,
-  // then jump straight to picking courses. Only re-prompt when there's no
-  // connection, the saved token has stopped working, or the student set every
-  // saved one aside with "Use a different Canvas" (see lib/canvas-connection).
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { connections } = await invokeFunction<{ connections: CanvasConnection[] }>(
-          "polya-canvas",
-          { action: "status" },
-        );
-        const active = pickConnection(connections, readConnectionChoice());
-        if (!active) {
-          if (!cancelled) setStage("choose");
-          return;
-        }
-        const { courses: courseList } = await invokeFunction<{ courses: CanvasCourseOption[] }>(
-          "polya-canvas",
-          { action: "list_courses", connection_id: active.id },
-        );
-        if (cancelled) return;
-        setConnectionId(active.id);
-        setConnectionName(active.canvas_user_name);
-        setCourses(courseList);
-        setStage("pick");
-      } catch {
-        // Saved token missing/rejected, or offline — fall back to connecting.
-        if (!cancelled) setStage("choose");
+    } catch (err) {
+      if (request.current !== attempt) return;
+      if (err instanceof FunctionError && err.code === "canvas_auth") {
+        setSchools((current) => current.filter((entry) => entry.id !== school.id));
+        setError("Your Canvas connection expired. Connect again to see your courses.");
+      } else {
+        setError("We couldn’t load courses from that school. Try it again or choose another way to connect.");
       }
-    })();
-    return () => {
-      cancelled = true;
-    };
+      setStage("choose");
+    }
   }, []);
 
-  // Learn which of the student's Canvas courses are already in their library so
-  // the picker can mark them ("Imported" / "Importing…") instead of offering to
-  // bring them in again.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const supabase = createBrowserSupabaseClient();
-      const { data } = await supabase
-        .from("polya_courses")
-        .select("canvas_course_id, import_status");
-      if (cancelled || !data) return;
-      setImportedStatus(
-        new Map(data.map((row) => [String(row.canvas_course_id), String(row.import_status)])),
-      );
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Kick off the import for the chosen courses and hand off to the background
-  // worker — no client pump loop. The student goes straight to studying; the
-  // sidebar indicator tracks progress and imports keep running if they leave.
-  const handleImport = useCallback(
-    async (canvasCourseIds: string[]) => {
-      if (canvasCourseIds.length === 0) return;
-      setError(null);
-      setStorageFull(null);
-      setStarting(true);
-      try {
-        const result = await invokeFunction<{ courses: StartedCourse[]; course_id?: string }>(
-          "polya-import",
-          {
-            action: "start",
-            connection_id: connectionId,
-            canvas_course_ids: canvasCourseIds,
-          },
-        );
-        for (const course of result.courses ?? []) {
-          track("course_connected", course.course_id);
-          track("import_started", course.course_id);
-        }
-        announceImportStarted();
-        const first = result.courses?.[0];
-        if (canvasCourseIds.length === 1 && first) {
-          router.push(`/app/courses/${first.course_id}`);
-        } else {
-          router.push("/app");
-        }
-      } catch (err) {
-        setStarting(false);
-        const full = await detectStorageFull(err);
-        if (full) {
-          setStorageFull(full);
-        } else if (err instanceof FunctionError && err.code === "busy") {
-          setError(AI_BUSY_POLYA_IMPORT_DETAIL);
-        } else {
-          console.error("[polya] import start failed:", err);
-          setError(userMessage(err));
-        }
+  // A deliberate school switch lists all saved options, including ones the
+  // student set aside. Only an explicit choice can make such a school active.
+  const checkSaved = useCallback((auto: boolean) => {
+    const attempt = ++request.current;
+    return fetchSchools().then((all) => {
+      if (request.current !== attempt) return;
+      const available = savedSchools(all, canvasHost && canvasCourseId ? { canvasHost, canvasCourseId } : null);
+      setSchools(available);
+      const saved = auto && pickConnection(available, readConnectionChoice());
+      if (saved) {
+        return loadCourses(saved, attempt, false);
+      } else if (auto && method === "canvas" && available.length === 0) {
+        setStage("token");
+      } else {
+        setStage("choose");
       }
-    },
-    [connectionId, router],
-  );
+    }).catch(() => {
+      if (request.current !== attempt) return;
+      setError("Couldn’t check your saved schools. You can try again or connect another way.");
+      setStage("choose");
+    });
+  }, [canvasHost, canvasCourseId, method, loadCourses]);
 
-  // While waiting for the extension, watch for a course arriving (a new row, or
-  // an existing one flipping to "importing") and jump into it — the extension
-  // already kicks the background worker server-side.
   useEffect(() => {
-    if (stage !== "extension") return;
-    const supabase = createBrowserSupabaseClient();
-    let cancelled = false;
-    const hintTimer = setTimeout(() => setStillWaiting(true), EXTENSION_WAIT_HINT_MS);
+    if (method !== "extension") void checkSaved(true);
+    return cancelPending;
+  }, [cancelPending, checkSaved, method]);
 
-    (async () => {
-      const baseline = new Set<string>(
-        ((await supabase.from("polya_courses").select("id")).data ?? []).map((c) => c.id as string),
-      );
-      while (!cancelled) {
-        await new Promise((resolve) => setTimeout(resolve, 4000));
-        if (cancelled) return;
-        const { data: rows } = await supabase
-          .from("polya_courses")
-          .select("id, import_status")
-          .order("created_at", { ascending: false });
-        const arrived = (rows ?? []).find(
-          (row) => !baseline.has(row.id as string) || row.import_status === "importing",
-        );
-        if (arrived && !cancelled) {
-          track("course_connected", arrived.id as string, { via: "extension" });
-          router.push(`/app/courses/${arrived.id as string}`);
-          return;
-        }
+  function chooseMethod(next: "choose" | "extension" | "token") {
+    cancelPending();
+    setError(null);
+    setStorageFull(null);
+    setConnection(null);
+    setCourses([]);
+    if (next === "choose") {
+      setStage("checking");
+      void checkSaved(false);
+    } else {
+      setStage(next);
+    }
+  }
+
+  async function handleConnected(id: string, courseList: CanvasCourseOption[]) {
+    const attempt = ++request.current;
+    setStage("checking");
+    try {
+      // The form may be used with an entirely different school. Resolve the
+      // saved connection first, before applying the incoming course number.
+      const all = await fetchSchools();
+      if (request.current !== attempt) return;
+      const available = savedSchools(all, hint);
+      setSchools(available);
+      const school = available.find((entry) => entry.id === id);
+      if (!school) {
+        setError(hint ? "This connection doesn’t match the school in your Canvas link. You can still use it from all options."
+          : "We couldn’t confirm that school. Try checking your saved connections again.");
+        setStage("choose");
+        return;
       }
-    })();
+      writeConnectionChoice(chooseConnection(readConnectionChoice(), id));
+      setConnection(school);
+      setCourses(uniqueCourses(courseList));
+      setStage("pick");
+    } catch {
+      if (request.current !== attempt) return;
+      setError("Canvas connected, but we couldn’t check the school. Try again without reentering your token.");
+      setStage("choose");
+    }
+  }
 
-    return () => {
-      cancelled = true;
-      clearTimeout(hintTimer);
-    };
-  }, [stage, router]);
+  function includeImported(rows: LibraryCourse[]) {
+    setAddedCourses((previous) => {
+      const next = new Map(previous);
+      for (const row of rows) next.set(row.canvas_course_id, row);
+      return next;
+    });
+  }
 
-  const currentStep = stage === "pick" ? 2 : 1;
+  async function handleImport(selected: string[]) {
+    if (importing.current || !connection || !selected.length || selected.length > COURSE_BATCH_SIZE) return;
+    importing.current = true;
+    const attempt = ++request.current;
+    setError(null);
+    setStorageFull(null);
+    setStarting(true);
+    try {
+      // Another tab, the extension, or a lost response may already have
+      // started this request. Recheck the exact selected IDs before sending.
+      const { data, error } = await createBrowserSupabaseClient()
+        .from("polya_courses").select("id, canvas_course_id, connection_id, import_status")
+        .eq("user_id", userId).in("canvas_course_id", selected);
+      if (request.current !== attempt) return;
+      if (error || !data) {
+        setError("We couldn’t check which courses you already have. Your choices are still here. Try again.");
+        return;
+      }
+      if (data.length) {
+        includeImported(data);
+        setError("Your library changed. Check the updated selection before continuing.");
+        return;
+      }
+      const result = await invokeFunction<{ courses: StartedCourse[] }>("polya-import", {
+        action: "start", connection_id: connection.id, canvas_course_ids: selected,
+      });
+      if (request.current !== attempt) return;
+      const { added, remaining } = importOutcome(selected, result.courses ?? [], connection.id);
+      includeImported(added);
+      for (const row of added) {
+        track("course_connected", row.id);
+        track("import_started", row.id);
+      }
+      if (added.length) announceImportStarted();
+      if (remaining.length) {
+        setError(added.length
+          ? `Started ${added.length} of ${selected.length} courses. The rest are still selected. Try those again.`
+          : "We couldn’t start the import. Your courses are still selected. Try again.");
+        return;
+      }
+      router.push(added.length === 1 ? `/app/courses/${added[0].id}` : "/app");
+    } catch (err) {
+      const full = await detectStorageFull(err);
+      if (full) setStorageFull(full);
+      else if (err instanceof FunctionError && err.code === "busy") setError(AI_BUSY_POLYA_IMPORT_DETAIL);
+      else setError(userMessage(err));
+    } finally {
+      importing.current = false;
+      setStarting(false);
+    }
+  }
 
   return (
-    <div className="flex flex-col gap-6">
-      <StepIndicator current={currentStep} />
+    <div className="flex flex-col gap-5">
+      <StepIndicator current={stage === "pick" ? 2 : 1} />
 
-      {storageFull ? (
-        <StorageFullNotice state={storageFull} />
-      ) : error ? (
-        <p className="m-0 rounded-lg bg-amber-soft px-3 py-2.5 text-[12.5px] text-amber">
-          {error}
-        </p>
+      {hint ? (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-accent-soft px-3 py-2.5 text-[12.5px] text-accent-ink">
+          <span className="min-w-0 wrap-anywhere">Canvas link · <strong>
+            {stage === "pick" ? `Course ${hint.canvasCourseId}` : hint.canvasHost}
+          </strong></span>
+          <Link className="ml-auto shrink-0 font-semibold underline" href="/app/connect" replace>See all options</Link>
+          {stage === "choose" && schools.length === 0 && !error ? (
+            <span>Connect this school to find the course from your link.</span>
+          ) : null}
+        </div>
       ) : null}
 
       {stage === "checking" ? (
-        <div className="flex items-center gap-2.5 py-2 text-[12.5px] text-ink3">
-          <span className="h-[15px] w-[15px] shrink-0 animate-spin rounded-full border-[2px] border-accent-soft border-t-accent" />
+        <div role="status" className="flex items-center gap-2.5 py-2 text-[12.5px] text-ink2">
+          <span className="size-4 shrink-0 rounded-full border-2 border-accent-soft border-t-accent motion-safe:animate-spin" />
           Checking your Canvas connection…
         </div>
       ) : null}
 
       {stage === "choose" ? (
-        <div className="flex animate-fade-up flex-col gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setStillWaiting(false);
-              setStage("extension");
-            }}
-            className="flex cursor-pointer flex-col gap-1 rounded-[10px] border border-line bg-surface px-4 py-3.5 text-left shadow-card hover:border-accent"
-          >
-            <span className="text-[13.5px] font-[650]">
-              Use the Scope extension{" "}
-              <span className="ml-1 rounded bg-accent-soft px-1.5 py-px text-[10px] font-bold uppercase tracking-[0.06em] text-accent-ink">
-                Easiest
-              </span>
-            </span>
+        <div className="flex flex-col gap-3 motion-safe:animate-fade-up">
+          {error ? (
+            <p role="status" className="m-0 rounded-lg bg-amber-soft px-3 py-2.5 text-[12.5px] text-amber">
+              {error}{" "}
+              <button type="button" className="font-semibold underline" onClick={() => chooseMethod("choose")}>Check again</button>
+            </p>
+          ) : null}
+          {schools.length ? (
+            <div className="flex flex-col gap-2">
+              <h2 className="text-[15.5px]">Use a saved school</h2>
+              {schools.map((school) => (
+                <button type="button" key={school.id}
+                  className="card flex min-w-0 flex-col gap-0.5 px-4 py-3 text-left wrap-anywhere hover:border-accent"
+                  onClick={() => {
+                    setError(null);
+                    setStage("checking");
+                    void loadCourses(school, ++request.current, true);
+                  }}>
+                  <span className="text-[13.5px] font-[650]">{schoolName(school)}</span>
+                  {school.canvas_user_name ? <span className="text-[12.5px] text-ink2">{school.canvas_user_name}</span> : null}
+                </button>
+              ))}
+              <h2 className="mt-2 text-[15.5px]">Other ways to connect</h2>
+            </div>
+          ) : null}
+          <button type="button" onClick={() => chooseMethod("extension")}
+            className="card flex flex-col gap-1 px-4 py-3.5 text-left hover:border-accent">
+            <span className="text-[13.5px] font-[650]">Use the Scope extension</span>
             <span className="text-[12.5px] leading-[1.6] text-ink2">
-              Already signed in to Canvas in your browser? The extension brings
-              your course straight in — nothing to copy or paste.
+              Bring in a course from a Canvas tab in your desktop browser.
             </span>
           </button>
-          <button
-            type="button"
-            onClick={() => setStage("token")}
-            className="flex cursor-pointer flex-col gap-1 rounded-[10px] border border-line bg-surface px-4 py-3.5 text-left shadow-card hover:border-accent"
-          >
+          <button type="button" onClick={() => chooseMethod("token")}
+            className="card flex flex-col gap-1 px-4 py-3.5 text-left hover:border-accent">
             <span className="text-[13.5px] font-[650]">Paste a Canvas access token</span>
             <span className="text-[12.5px] leading-[1.6] text-ink2">
-              Works everywhere, takes about a minute — we&apos;ll show you where
-              to find the token in Canvas.
+              Connect your school directly. We’ll show you where to find the Canvas access token.
             </span>
           </button>
         </div>
       ) : null}
 
       {stage === "extension" ? (
-        <div className="flex animate-fade-up flex-col gap-3.5 rounded-[10px] border border-line bg-surface px-4 py-4 shadow-card">
-          <ol className="m-0 flex list-decimal flex-col gap-1.5 pl-5 text-[13px] leading-[1.65] text-ink2">
-            <li>
-              <a
-                href={EXTENSION_STORE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="font-semibold text-accent-ink underline"
-              >
-                Install the Scope extension
-              </a>{" "}
-              if you don&apos;t have it yet, and sign in with the same Google
-              account you use here.
-            </li>
-            <li>Open your course on Canvas.</li>
-            <li>
-              In Scope, open the search bar and choose{" "}
-              <strong>Study in Polya</strong>.
-            </li>
-          </ol>
-          <div className="flex items-center gap-[9px] text-[12.5px] text-ink3">
-            <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent" />
-            Waiting for your course to arrive — this page updates by itself.
-          </div>
-          {stillWaiting ? (
-            <p role="status" className="m-0 rounded-lg bg-rail px-3 py-2.5 text-[12.5px] leading-[1.6] text-ink2">
-              {STILL_WAITING_BEFORE}
-              <button
-                type="button"
-                onClick={() => setStage("token")}
-                className="cursor-pointer font-semibold text-accent-ink underline hover:text-accent"
-              >
-                {STILL_WAITING_LINK}
-              </button>
-              {STILL_WAITING_AFTER}
-            </p>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => setStage("choose")}
-            className="self-start text-[12px] text-ink3 underline hover:text-ink"
-          >
-            ← Back
-          </button>
-        </div>
+        <ExtensionWait userId={userId} baseline={[...imported.values()]} hint={hint}
+          onToken={() => chooseMethod("token")} onBack={() => chooseMethod("choose")} />
       ) : null}
 
       {stage === "token" ? (
-        <div className="flex animate-fade-up flex-col gap-3">
-          <TokenForm onConnected={handleConnected} />
-          <button
-            type="button"
-            onClick={() => setStage("choose")}
-            className="self-start text-[12px] text-ink3 underline hover:text-ink"
-          >
-            ← Back
+        <div className="flex flex-col gap-3 motion-safe:animate-fade-up">
+          <TokenEntry onConnected={handleConnected} />
+          <button type="button" onClick={() => chooseMethod("choose")} className="min-h-9 self-start text-[12.5px] text-ink2 underline">
+            Other ways to connect
           </button>
         </div>
       ) : null}
 
-      {stage === "pick" ? (
-        <div className="flex animate-fade-up flex-col gap-3">
-          <CoursePicker
-            courses={courses}
-            onImport={handleImport}
-            busy={starting}
-            importedStatus={importedStatus}
-          />
-          <button
-            type="button"
-            onClick={() => {
-              // Set this one aside so a reload doesn't pick it again. Nothing
-              // is deleted: it's the same connection Scope and Lectra use.
-              if (connectionId) {
-                writeConnectionChoice(setConnectionAside(readConnectionChoice(), connectionId));
-              }
-              setConnectionId(null);
-              setConnectionName(null);
-              setCourses([]);
-              setStage("choose");
+      {stage === "pick" && connection ? (
+        <div className="flex flex-col gap-4 motion-safe:animate-fade-up">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-rail px-3 py-2 text-[12.5px]">
+            <div className="flex min-w-0 flex-1 flex-col wrap-anywhere">
+              <span className="font-semibold">{schoolName(connection)}</span>
+              {connection.canvas_user_name ? <span className="text-ink2">{connection.canvas_user_name}</span> : null}
+            </div>
+            <button type="button" disabled={starting} className="min-h-9 font-medium text-accent-ink underline disabled:opacity-60"
+              onClick={() => {
+                writeConnectionChoice(setConnectionAside(readConnectionChoice(), connection.id));
+                chooseMethod("choose");
+              }}>
+              Use a different Canvas
+            </button>
+          </div>
+          <CoursePicker key={connection.id} connectionId={connection.id} linkedCourse={hint?.canvasCourseId}
+            courses={courses} onImport={handleImport} busy={starting} imported={imported}
+            onSelectionChange={() => setError(null)}
+            onReload={() => {
+              setStage("checking");
+              void loadCourses(connection, ++request.current, false);
             }}
-            className="self-start text-[12px] text-ink3 underline hover:text-ink"
-          >
-            {connectionName ? `Not ${connectionName}? ` : ""}Use a different Canvas
-          </button>
+            notice={storageFull ? <StorageFullNotice state={storageFull} /> : error} />
         </div>
       ) : null}
     </div>
