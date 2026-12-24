@@ -45,7 +45,9 @@ import {
   photoSearchInputChars,
   transcribePhotosForSearch,
 } from "../_shared/image-query.ts";
-import { retrieve } from "../_shared/retrieval.ts";
+import { retrieve, type RetrievedUnit } from "../_shared/retrieval.ts";
+import { retrieveMaterial } from "../_shared/focused-retrieval.ts";
+import { parseFocus } from "../_shared/material-focus.ts";
 import { historyFetchLimit, historyWindowSize, withHistoryBreakpoint } from "../_shared/history-cache.ts";
 import {
   buildSources,
@@ -91,6 +93,8 @@ const GEMINI_KEY = env("GEMINI_API_KEY") ?? "";
 interface TutorBody {
   conversation_id?: string;
   course_id: string;
+  // Only IDs are accepted. Read the material through this student's session.
+  material?: unknown;
   message?: string;
   // Paths of photos the student attached (`<uid>/chat/<uuid>.jpg`); checked by parseChatImages.
   images?: unknown;
@@ -134,6 +138,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
     body = (await request.json()) as TutorBody;
   } catch {
     return json({ error: "Something went wrong sending that. Please try again.", code: "bad_request" }, 400);
+  }
+  const focus = parseFocus(body?.material);
+  if (body?.material !== undefined && !focus) {
+    return json({ error: "Choose a reading from Materials again.", code: "material_unavailable" }, 400);
   }
   const photoCheck = parseChatImages(user.id, body?.images);
   if (!photoCheck.ok) {
@@ -213,6 +221,33 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const lectureContext = normalizeLectureContext(body.context);
   const effectiveLecture = mastery?.phase === "answer" ? null : lectureContext;
 
+  // A stale reading link must not cost a turn or change to searching the entire course.
+  const [{ data: course }, { data: policy, error: policyError }] = await Promise.all([
+    userClient.from("polya_courses").select("name").eq("id", body.course_id).maybeSingle(),
+    userClient
+      .from("polya_course_policies")
+      .select("mode, instructor_note")
+      .eq("course_id", body.course_id)
+      .maybeSingle(),
+  ]);
+  const mode = (policy?.mode ?? "guided") as PolicyMode;
+  const studyNote = policy?.instructor_note ?? null; // column name is historical
+  const courseName = course?.name ?? "your course";
+
+  let focused: RetrievedUnit[] | null = null;
+  if (focus) {
+    if (policyError) return json({ error: "Couldn’t check the study mode. Try again.", code: "unavailable" }, 503);
+    try {
+      focused = await retrieveMaterial(userClient, user.id, body.course_id, focus,
+        mastery?.phase === "answer" ? mastery.question : message, mode);
+    } catch {
+      return json({ error: "Couldn’t open that reading. Try again.", code: "unavailable" }, 503);
+    }
+    if (!focused.length) {
+      return json({ error: "That reading is unavailable in this study mode. Choose another in Materials or remove it.", code: "material_unavailable" }, 404);
+    }
+  }
+
   const meter = await checkAndCountTutorUsage(user.id);
   if (meter.unavailable) {
     return json(
@@ -260,22 +295,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const claimFallback = async (fallbackModel: string) =>
     (await claimAiBudget(service, "anthropic", user.id, estimateModelUnits(fallbackModel, turnInputChars, maxTokens))) === "ok";
 
-  // Policy (default guided) + course name, and what this turn's photos say
-  // (for the course search only; the answer reads the photos themselves).
-  const transcriptPromise = transcribePhotosForSearch(photos.current);
-  const [{ data: course }, { data: policy }] = await Promise.all([
-    userClient.from("polya_courses").select("name").eq("id", body.course_id).maybeSingle(),
-    userClient
-      .from("polya_course_policies")
-      .select("mode, instructor_note")
-      .eq("course_id", body.course_id)
-      .maybeSingle(),
-  ]);
-  const mode = (policy?.mode ?? "guided") as PolicyMode;
-  const studyNote = policy?.instructor_note ?? null; // column name is historical
-  const courseName = course?.name ?? "your course";
-
-  const transcript = await transcriptPromise;
+  // Read photos for the course search and thread title. The answer sees the photos themselves.
+  const transcript = await transcribePhotosForSearch(photos.current);
 
   // Conversation (create if new) + recent history (oldest first for the
   // model). Stored rows never change, so the history renders byte-identically
@@ -296,7 +317,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const excludeRoles = mode === "practice" ? ["solution_key"] : [];
   // A photo with no text that couldn't be read still needs something to search on.
   const retrievalQuery = mastery?.phase === "answer" ? mastery.question : searchText(message, transcript) || courseName;
-  const units = await retrieve(userClient, body.course_id, retrievalQuery, excludeRoles);
+  const units = focused ?? await retrieve(userClient, body.course_id, retrievalQuery, excludeRoles);
   const sources = buildSources(units);
 
   // Prompt assembly.

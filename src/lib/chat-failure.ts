@@ -42,6 +42,9 @@ export function describeChatFailure(input: {
     };
   }
   if (input.offline) return { message: POLYA_ERROR_OFFLINE, canRetry: true };
+  if (input.code === "material_unavailable") {
+    return { message: "That reading isn’t available here. Remove it or choose another in Materials.", canRetry: false };
+  }
   const serverMessage = input.message?.trim();
   if (input.code && PASSTHROUGH_CODES.has(input.code) && serverMessage) {
     return { message: serverMessage, canRetry: input.code !== "too_long" };
