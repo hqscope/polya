@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import MathText from "@/components/MathText";
+import MockPace, { type PaceSettings } from "@/components/mock/MockPace";
 import MockReport from "@/components/mock/MockReport";
 import PartField from "@/components/study/PartField";
 import { AI_BUSY_POLYA_STUDY } from "@/lib/ai-busy";
@@ -97,6 +98,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
   const [now, setNow] = useState(0);
   const [announcement, setAnnouncement] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  const [pace, setPace] = useState<PaceSettings>({ open: false, reserve: 0 });
   const [handingIn, setHandingIn] = useState<"idle" | "manual" | "auto">("idle");
   const [review, setReview] = useState<MockReview | null>(initialReview);
 
@@ -321,6 +323,9 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
               No hints, no answers, no checking until you hand it in, like the real thing. The clock keeps running if
               you leave this page.
             </p>
+            {phase.count > 0 ? (
+              <MockPace planning leftMs={mock.minutes * 60_000} unfinished={phase.count} settings={pace} onChange={setPace} />
+            ) : null}
             <button
               type="button"
               onClick={() => void begin()}
@@ -495,6 +500,9 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                   Try again
                 </button>
               </div>
+            ) : null}
+            {!locked && questions.length > 0 ? (
+              <MockPace leftMs={left} unfinished={questions.length - answered} settings={pace} onChange={setPace} />
             ) : null}
             {reviewing ? (
               <section className="flex flex-col gap-4 motion-safe:animate-fade-up">
