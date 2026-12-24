@@ -5,9 +5,10 @@ import { useState } from "react";
 
 import { SESSION_MINUTES, studySession, type PrepStep, type SessionMinutes } from "@/lib/study-session";
 import PartnerQuestion from "./PartnerQuestion";
+import StudyTimeRequest from "./StudyTimeRequest";
 
-// The checklist is local to this page. Even the optional time planner needs
-// no course, exam, identity, selected duration or checklist data.
+// The checklist stays on this page. Only the optional Perch request uses
+// the selected duration. The study partner link always opens a blank planner.
 export default function StudySession() {
   const [minutes, setMinutes] = useState<SessionMinutes>(30);
   const [done, setDone] = useState<ReadonlySet<PrepStep>>(new Set());
@@ -64,6 +65,7 @@ export default function StudySession() {
             </button>
           )}
         </div>
+        <StudyTimeRequest minutes={minutes} />
         <div className="border-t border-line pt-2">
           <p className="m-0 text-[12.5px] leading-relaxed text-ink2">
             If your course allows it, compare times or plan how to study together. Your course details and checklist stay here.

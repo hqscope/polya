@@ -2,6 +2,16 @@ export const SESSION_MINUTES = [15, 30, 60] as const;
 export type SessionMinutes = (typeof SESSION_MINUTES)[number];
 export type PrepStep = "recall" | "practice" | "check";
 
+export const STUDY_WINDOWS = ["9 am to 5 pm", "5 pm to 9 pm"] as const;
+export type StudyWindow = (typeof STUDY_WINDOWS)[number];
+
+// Use the whole session budget. Remaining step estimates can be shorter
+// than the 15-minute minimum for a Perch focus block.
+export function studyTimeRequest(minutes: SessionMinutes, hours: StudyWindow) {
+  return `Find up to three ${minutes}-minute study blocks in the next seven days, one per day from ${hours}. ` +
+    "Check only Google Calendar free/busy times. Don’t book anything.";
+}
+
 // Both drafts are fixed. The previewed method, solo plan and course stay local.
 export const PARTNER_QUESTION = {
   purpose: "How should we study?",

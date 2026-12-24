@@ -2,7 +2,29 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { PARTNER_DRAFTS, SESSION_MINUTES, studySession, type PrepStep } from "../src/lib/study-session.ts";
+import {
+  PARTNER_DRAFTS, SESSION_MINUTES, STUDY_WINDOWS, studySession, studyTimeRequest, type PrepStep,
+} from "../src/lib/study-session.ts";
+
+test("a private Perch prompt uses the full selected session and fixed hours without booking", () => {
+  assert.deepEqual(STUDY_WINDOWS, ["9 am to 5 pm", "5 pm to 9 pm"]);
+  for (const minutes of SESSION_MINUTES) {
+    for (const hours of STUDY_WINDOWS) {
+      assert.equal(studyTimeRequest(minutes, hours),
+        `Find up to three ${minutes}-minute study blocks in the next seven days, one per day from ${hours}. ` +
+        "Check only Google Calendar free/busy times. Don’t book anything.");
+    }
+  }
+});
+
+test("the optional time request can only write the preview to the clipboard", () => {
+  const file = new URL("../src/components/study/StudyTimeRequest.tsx", import.meta.url);
+  const source = readFileSync(file, "utf8");
+  assert.match(source, /onClick=\{copyRequest\}/);
+  assert.match(source, /navigator\.clipboard\.writeText\(text\)/);
+  assert.match(source, /readOnly aria-label="Study time request" value=\{text\}/);
+  assert.doesNotMatch(source, /readText\(|href=|fetch\(|window\.|localStorage|sessionStorage|userId|courseId/);
+});
 
 test("every solo agenda fits the selected time and reserves most of it for practice", () => {
   for (const minutes of SESSION_MINUTES) {
