@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { BookmarkMinus, ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { conversationTitle, relativeTime } from "@/lib/conversations";
 import { courseMatches, courseWords } from "@/lib/course-search";
 import { matchSavedAnswer, type SavedAnswer } from "@/lib/saved-answers";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import SavedAnswerRecall from "./SavedAnswerRecall";
 import type { SavedAnswers } from "./useSavedAnswers";
 
 interface Props {
@@ -42,7 +43,12 @@ async function readAnswers(userId: string, courseId: string, ids: string[], sign
   return rows;
 }
 
-export default function SavedAnswerResults({
+export default function SavedAnswerResults(props: Props) {
+  // Never reuse loaded explanations or recall progress across account or course switches.
+  return <CourseAnswers key={`${props.userId}.${props.courseId}`} {...props} />;
+}
+
+function CourseAnswers({
   userId, courseId, saved, text, now, keepDraft, canJump, onJump, onDismiss,
 }: Props) {
   const [version, setVersion] = useState(0);
@@ -74,21 +80,45 @@ export default function SavedAnswerResults({
     return answer && !canJump(answer);
   });
 
-  return (
+  function openAnswer(answer: SavedAnswer, children: ReactNode, className: string) {
+    return canJump(answer) ? (
+      <button type="button" className={className}
+        onClick={() => { onDismiss(); onJump(answer); }}>{children}</button>
+    ) : (
+      <Link prefetch={false} scroll={false} className={className}
+        href={`/app/courses/${courseId}?c=${answer.thread}&answer=${answer.id}`}
+        target={keepDraft ? "_blank" : undefined} rel={keepDraft ? "noopener noreferrer" : undefined}
+        onClick={onDismiss}>
+        {children}
+        {keepDraft && <span className="sr-only">Opens in a new tab</span>}
+      </Link>
+    );
+  }
+
+  if (!rows) return (
+    <div role="status" className="px-5 py-3 text-xs leading-relaxed text-ink2">
+      {saved.unavailable ? "This browser is blocking storage. Allow it to save answers." :
+        !ids.length ? "Choose Save answer below a reply to find it here in this browser." :
+        rows === undefined ? "Loading saved answers…" :
+        <>Couldn’t load saved answers.{" "}
+          <button type="button" className="font-medium text-accent-ink underline"
+            onClick={() => setVersion((v) => v + 1)}>Try again</button></>}
+    </div>
+  );
+  const status = (
     <>
-      <div role="status" className="px-5 py-3 text-xs leading-relaxed text-ink2">
-        {saved.unavailable ? "This browser is blocking storage. Allow it to save answers." :
-          !ids.length ? "Choose Save answer below a reply to find it here in this browser." :
-          rows === undefined ? "Loading saved answers…" :
-          rows === null ? <>Couldn’t load saved answers.{" "}
-            <button type="button" className="font-medium text-accent-ink underline"
-              onClick={() => setVersion((v) => v + 1)}>Try again</button></> :
-          !matches.length ? "No matching answers. Try a shorter search." :
-          anotherTab ? "Other conversations open in a new tab to keep your draft here." :
-          `${matches.length} saved in this browser`}
-        {saved.error && <p className="m-0 mt-1 text-amber">{saved.error.message}</p>}
-      </div>
-      {rows && <ul className="m-0 min-h-0 list-none overflow-y-auto overscroll-contain px-2 pb-3">
+      {!matches.length ? "No matching answers. Try a shorter search." :
+        anotherTab ? "Other conversations open in a new tab to keep your draft here." :
+        `${matches.length} saved in this browser`}
+      {saved.error && <p className="m-0 mt-1 text-amber">{saved.error.message}</p>}
+    </>
+  );
+  return (
+    <SavedAnswerRecall key={text} status={status} matches={matches} answers={rows}
+      openOriginal={(answer) => openAnswer(answer, <>
+        Open conversation {keepDraft && !canJump(answer) && <ExternalLink size={13} aria-hidden />}
+      </>, "inline-flex min-h-9 items-center gap-1 font-semibold hover:underline")}>
+      <ul className="m-0 min-h-0 list-none overflow-y-auto overscroll-contain px-2 pb-3">
         {matches.map((id) => {
           const answer = rows.get(id);
           const title = answer ? conversationTitle(answer.title) : "Unavailable answer";
@@ -106,22 +136,14 @@ export default function SavedAnswerResults({
           return (
             <li key={id} className="flex items-center gap-1">
               {!answer ? <span className="min-w-0 flex-1 px-3 py-3 text-sm text-ink2">This answer is no longer available.</span> :
-                canJump(answer) ? <button type="button" className={style}
-                  onClick={() => { onDismiss(); onJump(answer); }}>{summary}</button> :
-                <Link prefetch={false} scroll={false} className={style}
-                  href={`/app/courses/${courseId}?c=${answer.thread}&answer=${answer.id}`}
-                  target={keepDraft ? "_blank" : undefined} rel={keepDraft ? "noopener noreferrer" : undefined}
-                  onClick={onDismiss}>
-                  {summary}
-                  {keepDraft && <span className="sr-only">Opens in a new tab</span>}
-                </Link>}
+                openAnswer(answer, summary, style)}
               <button type="button" className="mr-1 flex size-10 shrink-0 items-center justify-center rounded-lg text-ink2 hover:bg-rail"
                 title="Remove saved answer" aria-label={`Remove saved answer · ${title}`}
                 onClick={() => saved.change(id, false)}><BookmarkMinus size={17} aria-hidden /></button>
             </li>
           );
         })}
-      </ul>}
-    </>
+      </ul>
+    </SavedAnswerRecall>
   );
 }
