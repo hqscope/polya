@@ -1,6 +1,6 @@
 // Optional pacing for quick practice only. The clock has no submission
 // authority. Measure elapsed time instead of counting browser callbacks.
-export const PRACTICE_MINUTES = [5, 15, 30] as const;
+export const PRACTICE_MINUTES = [5, 10, 15, 30] as const;
 export type PracticeMinutes = typeof PRACTICE_MINUTES[number];
 
 interface Clock {

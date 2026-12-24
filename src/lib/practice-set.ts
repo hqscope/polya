@@ -8,6 +8,7 @@ import {
   type StageTopic,
 } from "../../supabase/functions/_shared/study-progress.ts";
 import type { ReviewQuestion } from "./mock-exam.ts";
+import { PRACTICE_MINUTES, type PracticeMinutes } from "./practice-clock.ts";
 import type { PublicPart, QuestionRow } from "./study.ts";
 
 export type PracticeItem = Pick<QuestionRow, "id" | "stem" | "parts" | "topic_id" | "hide_topic"> & {
@@ -26,6 +27,14 @@ function estimatedMinutes(parts: readonly PublicPart[]): number {
   return parts.reduce((total, part) => total + (part.kind === "free_response" ? 5 : part.kind === "mc" ? 1 : 2), 1);
 }
 
+interface PracticePlan {
+  items: PracticeItem[];
+  minutes: number;
+  // Smallest selectable time that fits at least one eligible question.
+  reviewBudget?: PracticeMinutes;
+  newBudget?: PracticeMinutes;
+}
+
 export function quickPractice(input: {
   topics: readonly StageTopic[];
   questions: readonly QuestionRow[];
@@ -33,7 +42,8 @@ export function quickPractice(input: {
   reservedIds: ReadonlySet<string>;
   now: number;
   minutes: number;
-}): { items: PracticeItem[]; minutes: number } {
+  reviewOnly?: boolean;
+}): PracticePlan {
   const { topics, questions, attempts, reservedIds, now, minutes } = input;
   const items: PracticeItem[] = [];
   if (!Number.isFinite(minutes) || minutes <= 0) return { items, minutes: 0 };
@@ -65,13 +75,27 @@ export function quickPractice(input: {
   candidates.sort((a, b) => Number(b.retry) - Number(a.retry) || a.round - b.round);
 
   let used = 0;
+  let shortestReview = Infinity;
+  let shortestNew = Infinity;
   for (const { q, retry } of candidates) {
     const cost = estimatedMinutes(q.parts);
+    // Use the same screened questions for the time suggestion as for the set.
+    // A reserved mock or a miss that's still cooling down can't affect either.
+    if (retry) shortestReview = Math.min(shortestReview, cost);
+    else {
+      shortestNew = Math.min(shortestNew, cost);
+      if (input.reviewOnly) continue;
+    }
     if (used + cost > minutes) continue;
     items.push({ ...promptFor(q, retry), hide_topic: q.hide_topic });
     used += cost;
   }
-  return { items, minutes: used };
+  return {
+    items,
+    minutes: used,
+    reviewBudget: PRACTICE_MINUTES.find((budget) => budget >= shortestReview),
+    newBudget: PRACTICE_MINUTES.find((budget) => budget >= shortestNew),
+  };
 }
 
 /** Explicit retries are available only from an already graded mock report. */

@@ -77,8 +77,82 @@ test("the time estimate includes all parts and skips anything that won't fit", (
   assert.deepEqual(small.items.map((q) => q.id), ["short"]);
   assert.equal(quickPractice({ ...defaults, questions, minutes: 10 }).minutes, 10);
   for (const minutes of [0, 1, -5, NaN]) {
-    assert.deepEqual(quickPractice({ ...defaults, questions, minutes }), { items: [], minutes: 0 });
+    const plan = quickPractice({ ...defaults, questions, minutes });
+    assert.deepEqual(plan.items, []);
+    assert.equal(plan.minutes, 0);
   }
+});
+
+test("review only leaves spare time free instead of adding new questions", () => {
+  const due = question("due", "a", { hide_topic: true });
+  const input = {
+    ...defaults, minutes: 5, questions: [question("new"), due],
+    attempts: [attempt("due", RETRY_AFTER_MS)],
+  };
+  const set = quickPractice({ ...input, reviewOnly: true });
+  assert.deepEqual(set.items.map((q) => q.id), ["due"]);
+  assert.equal(set.items[0]?.retry, true);
+  assert.equal(set.items[0]?.hide_topic, true);
+  assert.equal(set.minutes, 2);
+  assert.equal(set.reviewBudget, 5);
+  assert.equal(set.newBudget, 5);
+  assert.deepEqual(quickPractice(input).items.map((q) => q.id), ["due", "new"]);
+});
+
+test("suggest the smallest fitting budget for a missed question, even with a shorter new one", () => {
+  const input = {
+    ...defaults, minutes: 5,
+    questions: [
+      question("new"),
+      question("due", "b", { parts: [{ kind: "free_response", points: 1, prompt: "Explain." }] }),
+    ],
+    attempts: [attempt("due", RETRY_AFTER_MS, false, "b")],
+  };
+  const mixed = quickPractice(input);
+  assert.deepEqual(mixed.items.map((q) => q.id), ["new"]);
+  assert.equal(mixed.reviewBudget, 10);
+  const short = quickPractice({ ...input, reviewOnly: true });
+  assert.deepEqual(short.items, []);
+  assert.equal(short.reviewBudget, 10);
+  const extended = quickPractice({ ...input, reviewOnly: true, minutes: 10 });
+  assert.deepEqual(extended.items.map((q) => q.id), ["due"]);
+  assert.equal(extended.minutes, 6);
+});
+
+test("neither the review filter nor a suggested time can reveal unavailable questions", () => {
+  const questions = [
+    question("reserved"), question("flagged", "a", { status: "flagged" }), question("deleted", "z"),
+    question("coach", "a", { origin: "coach" }), question("later"), question("corrected"),
+  ];
+  const attempts = [
+    ...questions.map((q) => attempt(q.id, RETRY_AFTER_MS)),
+    attempt("later", RETRY_AFTER_MS - 1), attempt("corrected", 0, true),
+  ];
+  const plan = quickPractice({
+    ...defaults, questions, attempts, reservedIds: new Set(["reserved"]), reviewOnly: true,
+  });
+  assert.deepEqual(plan.items, []);
+  assert.equal(plan.newBudget, undefined);
+  assert.equal(plan.reviewBudget, undefined);
+});
+
+test("a long question remains reachable at 30 min while larger sets stay out", () => {
+  const written = { kind: "free_response", points: 1, prompt: "Explain." } as const;
+  const input = {
+    ...defaults,
+    questions: [
+      question("long", "a", { parts: [written, written, written] }),
+      question("longer", "a", { parts: [written, written, written, written, written, written] }),
+    ],
+    attempts: [attempt("longer", RETRY_AFTER_MS)],
+  };
+  const plan = quickPractice(input);
+  assert.deepEqual(plan.items, []);
+  assert.equal(plan.newBudget, 30);
+  assert.equal(plan.reviewBudget, undefined);
+  const extended = quickPractice({ ...input, minutes: 30 });
+  assert.deepEqual(extended.items.map((q) => q.id), ["long"]);
+  assert.equal(extended.minutes, 16);
 });
 
 function review(id: string): ReviewQuestion {

@@ -19,18 +19,19 @@ interface Props {
 export default function QuickPractice({ topics, questions, attempts, reservedIds, now, busy, onStart }: Props) {
   const [minutes, setMinutes] = useState<PracticeMinutes>(15);
   const [timed, setTimed] = useState(false);
+  const [reviewOnly, setReviewOnly] = useState(false);
   const plan = useMemo(
-    () => quickPractice({ topics, questions, attempts, reservedIds, now, minutes }),
-    [topics, questions, attempts, reservedIds, now, minutes],
+    () => quickPractice({ topics, questions, attempts, reservedIds, now, minutes, reviewOnly }),
+    [topics, questions, attempts, reservedIds, now, minutes, reviewOnly],
   );
   const count = plan.items.length;
   const retries = plan.items.filter((q) => q.retry).length;
   const titles = new Set(plan.items.map((q) => q.hide_topic ? "Mixed practice" : topics.find((t) => t.id === q.topic_id)?.title));
   const focus = [...titles].filter(Boolean);
 
-  // A new exam has no checked questions yet. The coach and open-ended drill
-  // can create them. Don't take space from the plan until one is available.
-  if (count === 0 && minutes >= 15) return null;
+  // Keep longer questions reachable even if nothing fits the default 15 min.
+  if (!plan.newBudget && !plan.reviewBudget) return null;
+  const nextBudget = reviewOnly ? plan.reviewBudget : Math.min(plan.reviewBudget ?? Infinity, plan.newBudget ?? Infinity);
 
   return (
     <section aria-label="Quick practice" className="mb-4 flex flex-col gap-2.5 border-b border-line pb-4">
@@ -53,15 +54,26 @@ export default function QuickPractice({ topics, questions, attempts, reservedIds
           </button>
         ))}
       </div>
+      {reviewOnly || (plan.newBudget && plan.reviewBudget) ? (
+        <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[12.5px] text-ink">
+          <input type="checkbox" className="size-4 cursor-pointer accent-accent"
+            checked={reviewOnly} onChange={(e) => setReviewOnly(e.target.checked)} />
+          Only questions due for review
+        </label>
+      ) : null}
       <p role="status" className="m-0 text-[12.5px] leading-relaxed wrap-anywhere text-ink2">
         {count ? (
           <>
             {focus.slice(0, 2).join(" · ")}{focus.length > 2 ? ` + ${focus.length - 2} more` : ""}
             {retries ? (
-              <span className="block text-amber">{retries} question{retries === 1 ? "" : "s"} due for review</span>
+              <span className="block text-amber">{retries} due for review{count > retries ? ` · ${count - retries} new` : ""}</span>
+            ) : plan.reviewBudget ? (
+              <span className="block">Choose {plan.reviewBudget} min to revisit a missed question.</span>
             ) : null}
           </>
-        ) : "The next question needs a little longer. Try 15 minutes."}
+        ) : nextBudget ? (
+          <>Choose {nextBudget} min to {reviewOnly ? "revisit a missed question" : "fit the next question"}.</>
+        ) : "No reviews fit. Clear the filter to try new questions."}
       </p>
       {count > 0 ? (
         <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[12.5px] text-ink">
