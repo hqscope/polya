@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ChevronRight, MessagesSquare } from "lucide-react";
+import { CalendarDays, ChevronRight, MessagesSquare } from "lucide-react";
 
 import CourseCard, { type CourseCardData } from "./CourseCard";
+import StudyWeek from "./StudyWeek";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { localToday } from "@/lib/coach";
 import {
@@ -32,15 +33,28 @@ function readPins(key: string | null) {
 
 function RecentWork({ courses, userId }: { courses: CourseCardData[]; userId: string }) {
   const [work, setWork] = useState<ReturnType<typeof courseShortcuts> | null>(null);
+  const [weekOpen, setWeekOpen] = useState(false);
+  const [dayVersion, setDayVersion] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    const now = new Date();
+    const today = localToday(now);
+    // Keep both views in sync when a late study session crosses midnight.
+    const tomorrow = new Date(now);
+    tomorrow.setHours(24, 0, 0, 0);
+    function refreshDate() {
+      if (localToday() !== today) {
+        setWork(null);
+        setDayVersion((n) => n + 1);
+      }
+    }
+    const timer = window.setTimeout(refreshDate, tomorrow.getTime() - now.getTime() + 50);
+    document.addEventListener("visibilitychange", refreshDate);
     // Use the student's local calendar day. One optional read covers the
     // whole library, with at most one thread and two exams per course.
     async function load() {
       const db = createBrowserSupabaseClient();
-      const now = new Date();
-      const today = localToday(now);
       const { data, error } = await db.from("polya_courses")
         .select("id,user_id,polya_conversations(id,course_id,user_id,exam_id,title,last_message_at),polya_exams(id,course_id,user_id,title,exam_date)")
         .eq("user_id", userId)
@@ -61,8 +75,12 @@ function RecentWork({ courses, userId }: { courses: CourseCardData[]; userId: st
     }
     // Optional shortcuts should never block opening, adding or deleting a course.
     void load().catch(() => {});
-    return () => controller.abort();
-  }, [courses, userId]);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refreshDate);
+    };
+  }, [courses, userId, dayVersion]);
 
   if (!work || (!work.recent && !work.exams.length)) return null;
   const { recent, exams } = work;
@@ -88,7 +106,14 @@ function RecentWork({ courses, userId }: { courses: CourseCardData[]; userId: st
       )}
       {exams.length > 0 && (
         <div className="flex min-w-0 flex-col justify-center gap-1 px-4 py-3">
-          <h2 className="text-[12px] font-semibold text-ink2">Upcoming exams</h2>
+          <div className="flex flex-wrap items-center justify-between gap-x-2">
+            <h2 className="text-[12px] font-semibold text-ink2">Upcoming exams</h2>
+            <button type="button" aria-expanded={weekOpen} aria-controls="study-week"
+              onClick={() => setWeekOpen(!weekOpen)}
+              className="inline-flex min-h-8 cursor-pointer items-center gap-1 text-[12px] font-semibold text-accent-ink hover:underline">
+              <CalendarDays size={14} aria-hidden /> {weekOpen ? "Hide week" : "Study week"}
+            </button>
+          </div>
           {exams.map((exam) => (
             <Link key={exam.href} href={exam.href} prefetch={false}
               className="flex min-h-10 items-center justify-between gap-2 border-b border-line-soft py-1 text-ink last:border-b-0 hover:text-accent-ink">
@@ -99,6 +124,11 @@ function RecentWork({ courses, userId }: { courses: CourseCardData[]; userId: st
               <time dateTime={exam.date} className="shrink-0 text-[12px] font-medium text-accent-ink">{exam.when}</time>
             </Link>
           ))}
+        </div>
+      )}
+      {!!exams.length && (
+        <div id="study-week" hidden={!weekOpen} className="col-span-full border-t border-line px-4 py-3">
+          {weekOpen && <StudyWeek courses={courses} userId={userId} nextExam={exams[0]} />}
         </div>
       )}
     </section>
