@@ -45,7 +45,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
   const examRows = (exams ?? []) as { id: string; title: string; exam_date: string | null }[];
   const readings = examRows.length ? [] : (files ?? []).filter(canTeachBack).map(({ id, title }) => ({ id, title }));
   const examFiles: CourseFile[] = (files ?? []).map(({ id, title, status }) => ({ id, title, status }));
-  const session = <StudySession key={id} />;
+  const session = <StudySession key={`${user.id}:${id}`} />;
 
   return (
     <div className="flex h-full min-h-0 flex-col">

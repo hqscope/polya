@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { SESSION_MINUTES, studySession, type PrepStep, type SessionMinutes } from "@/lib/study-session";
 import PartnerQuestion from "./PartnerQuestion";
+import RecallCard from "./RecallCard";
 import StudyTimeRequest from "./StudyTimeRequest";
 
 // The checklist stays on this page. Only the optional Perch request uses
@@ -77,6 +78,7 @@ export default function StudySession() {
             <span className="sr-only"> in a new tab</span>
           </a>
           <PartnerQuestion />
+          <RecallCard />
         </div>
       </div>
     </details>
