@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { FOCUS_TYPES, materialRoles } from "../../supabase/functions/_shared/material-focus.ts";
 import {
   canReadMaterial,
+  canTeachBack,
   materialLink,
   materialPassages,
   type Material,
@@ -55,17 +56,16 @@ export type Reading =
       original: { href: string; label: string } | null;
     };
 
-interface OpenMaterial {
+type OpenMaterial = {
   userId: string;
   courseId: string;
-  canvasCourseId: string;
   sourceId: string;
   signal: AbortSignal;
-}
+} & ({ purpose: "teach-back" } | { purpose?: "reader"; canvasCourseId: string });
 
 async function openOriginal(
   db: SupabaseClient,
-  { userId, courseId, sourceId, canvasCourseId }: OpenMaterial,
+  { userId, courseId, sourceId, canvasCourseId }: OpenMaterial & { canvasCourseId: string },
   source: Material & { storage_path: string | null; canvas_url: string | null },
 ) {
   const path = source.storage_path;
@@ -87,10 +87,12 @@ async function openOriginal(
 
 export async function openMaterial(db: SupabaseClient, params: OpenMaterial): Promise<Reading> {
   const { userId, courseId, sourceId, signal } = params;
+  const teachBack = params.purpose === "teach-back";
+  const sources = db.from("polya_sources");
+  const details = teachBack ? sources.select(FIELDS) : sources.select(`${FIELDS}, storage_path, canvas_url`);
   // A student may have changed study mode on this very page since it loaded.
   const [metadata, policy] = await Promise.all([
-    db.from("polya_sources").select(`${FIELDS}, storage_path, canvas_url`)
-      .eq("id", sourceId).eq("course_id", courseId).eq("user_id", userId)
+    details.eq("id", sourceId).eq("course_id", courseId).eq("user_id", userId)
       .abortSignal(signal).maybeSingle(),
     db.from("polya_course_policies").select("mode")
       .eq("course_id", courseId).eq("user_id", userId).abortSignal(signal).maybeSingle(),
@@ -99,17 +101,17 @@ export async function openMaterial(db: SupabaseClient, params: OpenMaterial): Pr
   const source = metadata.data;
   if (!source || source.id !== sourceId || source.status !== "ready") return { state: "unavailable" };
   const mode = policy.data?.mode ?? "guided";
-  if (!canReadMaterial(source, mode)) return { state: "restricted" };
+  if (!canReadMaterial(source, mode) || (teachBack && !canTeachBack(source))) return { state: "restricted" };
   // Procedure rows repeat passages that already appear in the source.
   const units = await readPages<MaterialUnit>(
     (start, end) => db.from("polya_content_units")
       .select("id, ordinal, content, heading_path, page_start, page_end, t_start_ms, t_end_ms", { count: "exact" })
       .eq("source_id", sourceId).eq("course_id", courseId).eq("user_id", userId)
-      .in("content_role", materialRoles(mode)).in("unit_type", FOCUS_TYPES)
+      .in("content_role", teachBack ? ["material"] : materialRoles(mode)).in("unit_type", FOCUS_TYPES)
       .order("ordinal").range(start, end).abortSignal(signal),
     (row) => row.ordinal,
   );
   signal.throwIfAborted();
-  const original = await openOriginal(db, params, source).catch(() => null);
+  const original = teachBack ? null : await openOriginal(db, params, source).catch(() => null);
   return { state: "ready", passages: materialPassages(units, source.title), original };
 }

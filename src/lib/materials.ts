@@ -27,6 +27,13 @@ export function materialKind(source: Material): string {
   return INVENTORY_KIND_LABEL[classifySource(source)];
 }
 
+// A self-check starts from an ordinary reading even when the course permits
+// viewing keys. Use the stricter name and folder checks for older imports.
+export function canTeachBack(source: Omit<Material, "created_at">): boolean {
+  return source.content_role === "material" && canReadMaterial(source, "guided") &&
+    !["solution", "homework", "practice_exam", "syllabus"].includes(classifySource(source));
+}
+
 export type MaterialStatus = "all" | "ready" | "working" | "attention" | "saved";
 export function statusGroup(status: string): MaterialStatus {
   if (status === "ready") return "ready";

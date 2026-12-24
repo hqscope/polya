@@ -7,6 +7,8 @@ import CourseHeader from "@/components/course/CourseHeader";
 import ExamForm from "@/components/study/ExamForm";
 import StudyCalendar from "@/components/study/StudyCalendar";
 import StudySession from "@/components/study/StudySession";
+import TeachBack from "@/components/study/TeachBack";
+import { canTeachBack } from "@/lib/materials";
 import { examDateLabel, type CourseFile } from "@/lib/study";
 
 export const metadata = { title: "Study" };
@@ -27,7 +29,8 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
         .order("created_at", { ascending: false }),
       supabase
         .from("polya_sources")
-        .select("id, title, status")
+        .select("id, title, status, content_role, module_name, folder_path, origin, source_kind")
+        .eq("user_id", user.id)
         .eq("course_id", id)
         .order("created_at", { ascending: true }),
       supabase.from("polya_study_topics").select("exam_id"),
@@ -40,6 +43,8 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
     topicCount.set(row.exam_id, (topicCount.get(row.exam_id) ?? 0) + 1);
   }
   const examRows = (exams ?? []) as { id: string; title: string; exam_date: string | null }[];
+  const readings = examRows.length ? [] : (files ?? []).filter(canTeachBack).map(({ id, title }) => ({ id, title }));
+  const examFiles: CourseFile[] = (files ?? []).map(({ id, title, status }) => ({ id, title, status }));
   const session = <StudySession key={id} />;
 
   return (
@@ -48,11 +53,17 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[640px] flex-col gap-7 px-5 pt-9 pb-14 sm:px-8">
           <div className="flex flex-col gap-[7px] border-b border-line pb-[18px]">
-            <h2 className="text-[21px]">Prepare for an exam</h2>
+            <h2 className="text-[21px]">{examRows.length ? "Prepare for an exam" : "Study your course"}</h2>
             <p className="m-0 text-[13px] leading-[1.65] text-ink2">
-              Add an exam and Polya maps out its topics from your course, then gives you practice questions in
-              the style of your instructor&apos;s. You answer first; then you see a worked solution with the
-              pages it comes from. Topics you&apos;re shaky on come back until they stick.
+              {examRows.length ? (
+                <>
+                  Add an exam and Polya maps out its topics from your course, then gives you practice questions in
+                  the style of your instructor&apos;s. You answer first, then you see a worked solution with the
+                  pages it comes from. Topics you&apos;re shaky on come back until they stick.
+                </>
+              ) : readings.length
+                ? "Try one passage now, or add an exam for practice questions based on your course."
+                : "You can start a study session before you have an exam date."}
             </p>
           </div>
 
@@ -82,14 +93,28 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
               <StudyCalendar courseId={id} exams={examRows} />
               {session}
             </section>
-          ) : session}
+          ) : (
+            <>
+              {readings.length ? (
+                <TeachBack key={`${user.id}:${id}`} courseId={id} userId={user.id} readings={readings} />
+              ) : (
+                <div className="text-[13px] leading-relaxed text-ink2">
+                  <Link href={`/app/courses/${id}/materials`} className="font-semibold text-accent-ink hover:underline">
+                    Check your materials
+                  </Link>{" "}
+                  or add a reading. Once it’s ready, you can practice explaining a passage from memory.
+                </div>
+              )}
+              {session}
+            </>
+          )}
 
           <section className="flex flex-col gap-3 border-t border-line pt-6">
             <div className="flex flex-col gap-0.5">
               <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">New exam</span>
               <h3 className="text-[15.5px] tracking-[-0.015em]">What are you studying for?</h3>
             </div>
-            <ExamForm courseId={id} files={(files ?? []) as CourseFile[]} />
+            <ExamForm courseId={id} files={examFiles} />
           </section>
         </div>
       </div>

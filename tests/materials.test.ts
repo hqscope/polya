@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { courseMaterials, openMaterial } from "../src/lib/material-data.ts";
 import {
-  canReadMaterial, defaultFilters, filterMaterials, materialLink, materialPassages, passageSearch, readingFiles,
+  canReadMaterial, canTeachBack, defaultFilters, filterMaterials, materialLink, materialPassages, passageSearch, readingFiles,
   type Material, type MaterialUnit,
 } from "../src/lib/materials.ts";
 import { splitTextIntoChunks } from "../supabase/functions/_shared/chunker.ts";
@@ -203,6 +203,56 @@ test("a changed study mode or failed policy read prevents all content or storage
     if (mode === "error") await assert.rejects(openMaterial(db, params), /materials-unavailable/);
     else assert.deepEqual(await openMaterial(db, params), { state: "restricted" });
     assert.equal(reads, 2);
+  }
+});
+
+test("teach-back offers ready readings and transcripts, excluding assessment files and legacy keys", () => {
+  assert.ok(canTeachBack(source("file")));
+  assert.ok(canTeachBack(source("audio", { origin: "canvas_media", source_kind: "transcript" })));
+  for (const fields of [
+    { content_role: "solution_key" }, { content_role: "assignment" }, { content_role: "syllabus" },
+    { title: "hw4_solutions.pdf" }, { folder_path: "Instructor answers" }, { module_name: "Answer key" },
+    { title: "Problem Set 3" }, { title: "Practice Midterm 2" }, { status: "parsing" }, { origin: "canvas_assignment" },
+  ]) assert.equal(canTeachBack(source("file", fields)), false, JSON.stringify(fields));
+});
+
+test("teach-back rechecks access, limits mixed files to ordinary passages and skips original files", async () => {
+  for (const mode of ["guided", "open", "review", "practice"]) {
+    let signed = false;
+    const db = fakeDb((table, query) => {
+      if (table === "file.pdf") signed = true;
+      assert.equal(query.get("user_id"), "eq.person");
+      assert.equal(query.get("course_id"), "eq.course");
+      if (table === "polya_course_policies") return Response.json([{ mode }]);
+      if (table === "polya_sources") {
+        assert.equal(query.get("id"), "eq.file");
+        assert.doesNotMatch(query.get("select") ?? "", /storage_path|canvas_url/);
+        return Response.json([{ ...source("file"), storage_path: "person/uploads/file.pdf" }]);
+      }
+      assert.equal(table, "polya_content_units");
+      assert.equal(query.get("source_id"), "eq.file");
+      assert.equal(query.get("content_role"), "in.(material)");
+      assert.equal(query.get("unit_type"), "in.(chunk,transcript_segment)");
+      return page([unit(0, "Lecture text")], 1);
+    });
+    const read = await openMaterial(db, { ...params, purpose: "teach-back" });
+    assert.ok(read.state === "ready");
+    assert.equal(read.passages[0].text, "Lecture text");
+    assert.equal(read.original, null);
+    assert.equal(signed, false);
+  }
+});
+
+test("teach-back never loads a reclassified key even when review mode allows reading it", async () => {
+  for (const fields of [{ content_role: "solution_key" }, { module_name: "Solutions" }]) {
+    const calls: string[] = [];
+    const db = fakeDb((table) => {
+      calls.push(table);
+      if (table === "polya_course_policies") return Response.json([{ mode: "review" }]);
+      return Response.json([source("file", fields)]);
+    });
+    assert.deepEqual(await openMaterial(db, { ...params, purpose: "teach-back" }), { state: "restricted" });
+    assert.deepEqual(calls.sort(), ["polya_course_policies", "polya_sources"]);
   }
 });
 
