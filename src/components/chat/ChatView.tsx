@@ -107,7 +107,7 @@ export default function ChatView({
   const [material, setMaterial] = useState(initialMaterial);
   const draft = useQuestionDraft(userId, materialUnavailable ? null :
     draftKey(courseId, initialConversationId, initialMaterial, practiceId), initialInput);
-  const { consume, returnIfEmpty, move, startFresh } = draft;
+  const { change, consume, returnIfEmpty, move, startFresh } = draft;
   // Lecture Mode: what the student can see in the room right now.
   const [lectureOpen, setLectureOpen] = useState(false);
   const [boardText, setBoardText] = useState("");
@@ -115,7 +115,7 @@ export default function ChatView({
   const [masteryCheckId, setMasteryCheckId] = useState<string | null>(null);
   const [checkAnswer, setCheckAnswer] = useState("");
   const input = masteryCheckId ? checkAnswer : draft.value;
-  const setInput = masteryCheckId ? setCheckAnswer : draft.change;
+  const setInput = masteryCheckId ? setCheckAnswer : change;
   // Verdict badges keyed by the assistant message index they belong to.
   const [verdicts, setVerdicts] = useState<Record<number, MasteryVerdict>>({});
   const [failedTurn, setFailedTurn] = useState<FailedTurn | null>(null);
@@ -125,6 +125,15 @@ export default function ChatView({
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const attached = useRef(false);
+  const attachInput = useCallback((box: HTMLTextAreaElement | null) => {
+    inputRef.current = box;
+    if (!box || attached.current) return;
+    attached.current = true;
+    // The server-rendered question box can receive text before React can
+    // handle input events. Adopt that edit before restoring the tab draft.
+    if (box.value !== box.defaultValue) change(box.value);
+  }, [change]);
   // From `lg` up an opened source fills the rail; below it, a bottom sheet.
   // Exactly one of them is mounted, so a source is only ever fetched once.
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
@@ -670,7 +679,7 @@ export default function ChatView({
                 </div>
               ) : null}
               <textarea
-                ref={inputRef}
+                ref={attachInput}
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={(event) => {
