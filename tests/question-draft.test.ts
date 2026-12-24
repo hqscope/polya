@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   clearDrafts, courseDrafts, draftKey, draftRestriction, DRAFT_MAX_AGE, DRAFT_STORAGE, leaveReadingDraft,
-  readDraft, retryDraft, saveDraft, threadLocation,
+  latestDraftShortcut, readDraft, retryDraft, saveDraft, threadLocation,
 } from "../src/lib/question-draft.ts";
 
 const now = Date.parse("2026-12-24T09:00:00.000Z");
@@ -137,13 +137,58 @@ test("draft history opens the original context without putting a question in the
     [draftKey(course, thread, { source_id: source, unit_id: unit }), "Follow-up · Passage", `?c=${thread}&source=${source}&unit=${unit}`],
     [draftKey(course, undefined, undefined, practice), "Practice", `?practice=${practice}`],
   ];
-  for (const [key] of cases) saveDraft(user, key, text, store, now);
+  for (const [key, label, query] of cases) {
+    saveDraft(user, key, text, store, now);
+    assert.deepEqual(latestDraftShortcut(user, [{ id: course }], store, now), {
+      label, courseId: course, at: now, href: `/app/courses/${course}${query}`,
+    });
+  }
   const history = courseDrafts(user, course, store, now);
   assert.deepEqual(history, cases.reverse().map(([key, label, query]) => ({
     key, label, text, at: now, href: `/app/courses/${course}${query}`,
   })));
   saveDraft(user, history[2].key, "", store, now);
   assert.ok(!courseDrafts(user, course, store, now).some((row) => row.key === history[2].key));
+});
+
+test("draft shortcuts select the most recent eligible course without retaining text or extending expiry", () => {
+  const store = tab();
+  const other = uuid(7);
+  const both = [{ id: course }, { id: other }];
+  saveDraft(user, passageKey, text, store, now);
+  saveDraft(user, draftKey(other, thread), "Private sample", store, now + 12);
+  saveDraft(user, draftKey(uuid(9)), "Removed course", store, now + 13);
+  const before = store.getItem(DRAFT_STORAGE);
+  assert.deepEqual(latestDraftShortcut(user, both, store, now + 14), {
+    courseId: other, at: now + 12, label: "Follow-up", href: `/app/courses/${other}?c=${thread}`,
+  });
+  const target = [{ id: course }];
+  assert.deepEqual(latestDraftShortcut(user, target, store, now + 14), {
+    courseId: course, at: now, label: "Passage", href: `/app/courses/${course}?source=${source}&unit=${unit}`,
+  });
+  assert.equal(latestDraftShortcut(user, target, store, now + DRAFT_MAX_AGE), null);
+  assert.equal(latestDraftShortcut(user, both, store, now + DRAFT_MAX_AGE)?.courseId, other);
+  assert.equal(latestDraftShortcut(user, both, store, now + DRAFT_MAX_AGE + 12), null);
+  assert.equal(latestDraftShortcut(user, [], store, now + 14), null);
+  assert.equal(latestDraftShortcut(uuid(8), both, store, now + 14), null);
+  assert.equal(latestDraftShortcut(user, both, null, now + 14), null);
+  assert.equal(latestDraftShortcut(user, both, { ...store, getItem() { throw new Error("blocked"); } }, now + 14), null);
+  assert.equal(store.getItem(DRAFT_STORAGE), before);
+});
+
+test("an edited tab cannot supply a shortcut URL, label or foreign context", () => {
+  const store = tab();
+  const entries = [
+    { key: JSON.stringify([course, null, null, unit, null]), at: now + 1 },
+    { key: draftKey(course, "https://elsewhere.example"), at: now + 2 },
+    { key: draftKey(course, thread), at: now + 20 },
+    { key: passageKey, at: now + 4 },
+    { key: courseKey, at: now + 3 },
+  ].map((entry) => ({ ...entry, text, href: "https://elsewhere.example", label: text }));
+  store.setItem(DRAFT_STORAGE, JSON.stringify({ owner: user, entries }));
+  assert.deepEqual(latestDraftShortcut(user, [{ id: course }], store, now + 10), {
+    courseId: course, at: now + 4, label: "Passage", href: `/app/courses/${course}?source=${source}&unit=${unit}`,
+  });
 });
 
 test("draft history excludes other accounts and courses, expired edits and blocked storage", () => {

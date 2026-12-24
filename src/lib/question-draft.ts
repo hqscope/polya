@@ -124,6 +124,7 @@ export function leaveReadingDraft(
 }
 
 export type CourseDraft = Entry & { label: string; href: string };
+export type DraftShortcut = Pick<CourseDraft, "at" | "label" | "href"> & { courseId: string };
 
 function draftParts(ids: unknown): ids is (string | null)[] {
   return Array.isArray(ids) && ids.length === 5 && ids.every((id: unknown) => id === null || isRecordId(id));
@@ -131,16 +132,17 @@ function draftParts(ids: unknown): ids is (string | null)[] {
 
 /** Rebuild a course URL from known IDs. A tab may hold unrelated courses,
  * malformed keys, or a target that is no longer available on the server. */
-export function courseDrafts(owner: string, course: string, store = browserStore(), now = Date.now()): CourseDraft[] {
-  if (!isRecordId(owner) || !isRecordId(course)) return [];
-  const drafts: CourseDraft[] = [];
+function draftTargets(owner: string, courses: Set<string>, store: TabStore | null, now: number) {
+  const drafts: { entry: Entry; target: DraftShortcut }[] = [];
+  if (!isRecordId(owner) || !courses.size) return drafts;
   const seen = new Set<string>();
   for (const entry of records(store, owner, now)) {
     if (seen.has(entry.key) || entry.key.length > 200) continue;
     let ids: unknown;
     try { ids = JSON.parse(entry.key); } catch { continue; }
-    if (!draftParts(ids) || ids[0] !== course || JSON.stringify(ids) !== entry.key) continue;
-    const [, thread, source, unit, practice] = ids;
+    if (!draftParts(ids) || JSON.stringify(ids) !== entry.key) continue;
+    const [course, thread, source, unit, practice] = ids;
+    if (!course || !courses.has(course)) continue;
     if ((unit && !source) || (practice && (thread || source))) continue;
     seen.add(entry.key);
     const query = new URLSearchParams();
@@ -149,13 +151,33 @@ export function courseDrafts(owner: string, course: string, store = browserStore
     if (unit) query.set("unit", unit);
     if (practice) query.set("practice", practice);
     const label = practice ? "Practice" : unit ? "Passage" : source ? "Reading" : "New question";
-    drafts.push({
-      ...entry,
+    drafts.push({ entry, target: {
+      courseId: course,
+      at: entry.at,
       label: thread ? (source ? `Follow-up · ${label}` : "Follow-up") : label,
       href: `/app/courses/${course}${query.size ? `?${query}` : ""}`,
-    });
+    } });
   }
   return drafts;
+}
+
+export function courseDrafts(owner: string, course: string, store = browserStore(), now = Date.now()): CourseDraft[] {
+  if (!isRecordId(course)) return [];
+  return draftTargets(owner, new Set([course]), store, now)
+    .map(({ entry, target }) => ({ ...entry, label: target.label, href: target.href }));
+}
+
+/** Only the destination crosses into the course list. Never show draft text
+ * outside the course, or surface another course during a Canvas handoff. */
+export function latestDraftShortcut(
+  owner: string, courses: readonly { id: string }[], store = browserStore(), now = Date.now(),
+): DraftShortcut | null {
+  const visible = new Set(courses.map((course) => course.id));
+  let latest: DraftShortcut | null = null;
+  for (const { target } of draftTargets(owner, visible, store, now)) {
+    if (!latest || target.at > latest.at) latest = target;
+  }
+  return latest;
 }
 
 function writeRecords(store: TabStore, owner: string, entries: Entry[]) {

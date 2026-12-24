@@ -7,6 +7,7 @@ import CourseHandoff from "@/components/app/CourseHandoff";
 import { courseHint } from "@/lib/course-handoff";
 import { courseReadiness } from "@/lib/course-readiness";
 import CourseGrid from "@/components/app/CourseGrid";
+import ResumeDraft from "@/components/app/ResumeDraft";
 import TextPolyaCard from "@/components/TextPolya";
 
 const firstCourseOptions = [
@@ -57,11 +58,14 @@ export default async function AppHomePage({
     throw new Error("courses-unavailable");
   }
 
-  const hint = courseHint(await searchParams);
+  const params = await searchParams;
+  const hint = courseHint(params);
+  const account = user.email ? user.id : null;
   const match = hint && courses?.find((course) => course.canvas_course_id === hint.canvasCourseId);
   const handoff = hint ? (
     <CourseHandoff
-      key={`${hint.canvasHost}/${hint.canvasCourseId}/${match?.connection_id}`}
+      key={`${user.id}/${hint.canvasHost}/${hint.canvasCourseId}/${match?.id}/${match?.connection_id}`}
+      userId={account}
       hint={hint}
       candidate={match ? { id: match.id, name: match.name, connectionId: match.connection_id } : null}
     />
@@ -117,7 +121,6 @@ export default async function AppHomePage({
       modeLabel: POLICY_LABELS[mode] ?? "Guided",
     };
   });
-  const account = user.email ? user.id : null;
 
   return (
     <div className="h-full overflow-y-auto">
@@ -133,6 +136,9 @@ export default async function AppHomePage({
         </div>
 
         {handoff}
+        {account && params.canvasHost === undefined && params.canvasCourseId === undefined && (
+          <ResumeDraft key={account} userId={account} courses={cards} />
+        )}
         <CourseGrid key={user.id} courses={cards} userId={account} handoff={Boolean(hint)} />
 
         <TextPolyaCard />

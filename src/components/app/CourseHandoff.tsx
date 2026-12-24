@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BookOpen, Library, MessagesSquare } from "lucide-react";
 
+import ResumeDraft from "./ResumeDraft";
 import { coursePickerPath, matchesSchool, type CourseHint } from "@/lib/course-handoff";
 import { invokeFunction } from "@/lib/functions";
 import type { CanvasConnection } from "@/lib/types";
@@ -22,9 +23,10 @@ const destinations = [
 
 // The course number alone isn't unique across schools. Verify the connection
 // through the existing status call, never by requesting a URL from the link.
-export default function CourseHandoff({ hint, candidate }: {
+export default function CourseHandoff({ hint, candidate, userId }: {
   hint: CourseHint;
   candidate: Candidate | null;
+  userId: string | null;
 }) {
   const [checked, setChecked] = useState<"loading" | "match" | "other" | "unavailable">("loading");
   const [attempt, setAttempt] = useState(0);
@@ -63,14 +65,17 @@ export default function CourseHandoff({ hint, candidate }: {
           <Link href={coursePickerPath(hint)} className="button-primary self-start">Find this course</Link>
         </>
       ) : checked === "match" ? (
-        <div className="flex flex-wrap gap-2">
-          {destinations.map(({ label, suffix, Icon }) => (
-            <Link key={label} href={`/app/courses/${candidate.id}${suffix}`}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold hover:border-accent">
-              <Icon size={15} aria-hidden />{label}
-            </Link>
-          ))}
-        </div>
+        <>
+          {userId && <ResumeDraft userId={userId} courses={[candidate]} inCourse />}
+          <div className="flex flex-wrap gap-2">
+            {destinations.map(({ label, suffix, Icon }) => (
+              <Link key={label} href={`/app/courses/${candidate.id}${suffix}`}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold hover:border-accent">
+                <Icon size={15} aria-hidden />{label}
+              </Link>
+            ))}
+          </div>
+        </>
       ) : (
         <p role="status" className="m-0 text-[13px] text-ink2">
           {checked === "other"
