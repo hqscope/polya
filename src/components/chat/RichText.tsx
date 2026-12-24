@@ -224,7 +224,7 @@ export default function RichText({ text, onCite, activeCitation, caret, streamin
   const blocks = useMemo(() => parseBlocks(text, { streaming: live }), [text, live]);
   const ctx: Ctx = { onCite, activeCitation };
   return (
-    <div className={className ?? "flex min-w-0 flex-col gap-2.5"}>
+    <div data-chat-body className={className ?? "flex min-w-0 flex-col gap-2.5"}>
       {blocks.length === 0 && caret ? (
         <p className="m-0">
           <Caret />

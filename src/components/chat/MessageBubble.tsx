@@ -52,7 +52,7 @@ export default function MessageBubble({
       <div className="flex flex-col items-end gap-1.5">
         {message.photos?.length ? <MessagePhotos photos={message.photos} /> : null}
         {message.content.trim() ? (
-          <div className="max-w-[78%] rounded-[10px] bg-line-soft px-[13px] py-[9px] text-[13.5px] leading-relaxed whitespace-pre-wrap wrap-anywhere">
+          <div data-chat-body className="max-w-[78%] rounded-[10px] bg-line-soft px-[13px] py-[9px] text-[13.5px] leading-relaxed whitespace-pre-wrap wrap-anywhere">
             <MathText text={message.content} />
           </div>
         ) : null}

@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { BookOpen, Bookmark, X } from "lucide-react";
+import { BookOpen, Bookmark, Search, X } from "lucide-react";
 import ConversationHistory from "@/components/chat/ConversationHistory";
+import FindInChat from "./FindInChat";
+import findStyles from "./FindInChat.module.css";
 import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
 import { draftKey, threadLocation } from "@/lib/question-draft";
 import { useQuestionDraft } from "./useQuestionDraft";
@@ -84,10 +86,14 @@ export default function ChatView({
 }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const saved = useSavedAnswers(userId, courseId);
-  // Target only a persisted assistant reply within the authorized thread.
-  const [target, setTarget] = useState(() => initialAnswerId ? { id: initialAnswerId } : null);
-  const targetIndex = answerIndex(messages, target?.id);
+  // Only persisted replies can be linked. A find result stays in this thread.
+  const [target, setTarget] = useState<{ id: string } | { message: number } | null>(
+    () => initialAnswerId ? { id: initialAnswerId } : null,
+  );
+  const targetIndex = target && "message" in target ? target.message : answerIndex(messages, target?.id);
   const targetRef = useRef<HTMLDivElement>(null);
+  const [finding, setFinding] = useState(false);
+  const findButton = useRef<HTMLButtonElement>(null);
   const [streaming, setStreaming] = useState("");
   const [streamingVisuals, setStreamingVisuals] = useState<ChatVisual[]>([]);
   // Sources for the answer currently streaming in (they arrive first).
@@ -203,7 +209,8 @@ export default function ChatView({
         const pane = scrollRef.current;
         if (!item || !pane) return;
         item.focus({ preventScroll: true });
-        pane.scrollTop += item.getBoundingClientRect().top - pane.getBoundingClientRect().top - 16;
+        // Find already scrolled to the exact text, possibly deep in a long reply.
+        if ("id" in target) pane.scrollTop += item.getBoundingClientRect().top - pane.getBoundingClientRect().top - 16;
       });
       return () => cancelAnimationFrame(frame);
     }
@@ -228,6 +235,7 @@ export default function ChatView({
       setStreaming("");
       setStreamingVisuals([]);
       setBusy(true);
+      setFinding(false);
       setTarget(null);
       setPendingSources([]);
       setRailIndex(null);
@@ -382,6 +390,7 @@ export default function ChatView({
   // this visit is cleared in place.
   const router = useRouter();
   const startNewConversation = useCallback(() => {
+    setFinding(false);
     if (initialConversationId || initialMaterial || materialUnavailable || practiceId) {
       router.push(`/app/courses/${courseId}`);
       return;
@@ -447,10 +456,19 @@ export default function ChatView({
         courseName={courseName}
         policyMode={policyMode}
         actions={<>
+          {messages.length > 0 && (
+            <button type="button" aria-label="Find in conversation" title="Find in conversation"
+              ref={findButton} disabled={busy} aria-expanded={finding} onClick={() => setFinding(!finding)}
+              className="button-secondary flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[12.5px] aria-expanded:border-accent aria-expanded:text-accent-ink disabled:opacity-50">
+              <Search size={15} aria-hidden />
+              <span className="hidden xl:inline">Find</span>
+            </button>
+          )}
           <ConversationHistory courseId={courseId} userId={userId} current={conversationId} disabled={busy}
             saved={saved} keepDraft={!!input.trim() || !!boardText.trim() || answeringCheck || photos.items.length > 0 || !!failedTurn}
             canJump={(answer) => answer.thread === conversationId && answerIndex(messages, answer.id) !== null}
             onJump={(answer) => {
+              setFinding(false);
               closeViewer();
               setRailIndex(answerIndex(messages, answer.id));
               setTarget({ id: answer.id });
@@ -476,9 +494,18 @@ export default function ChatView({
 
       <div className="flex min-h-0 flex-1">
         <PhotoDropZone onFiles={(files) => void photos.add(files)} className="flex min-w-0 flex-1 flex-col">
+          {finding && (
+            <FindInChat pane={scrollRef}
+              onDismiss={() => { setFinding(false); findButton.current?.focus({ preventScroll: true }); }}
+              onJump={(message) => {
+                setFinding(false);
+                if (!viewing && messages[message].role === "assistant") setRailIndex(message);
+                setTarget({ message });
+              }} />
+          )}
           <div
             ref={scrollRef}
-            className="min-h-0 flex-1 overflow-y-auto px-4 pt-[26px] pb-2.5 sm:px-7"
+            className={findStyles.messages + " min-h-0 flex-1 overflow-y-auto px-4 pt-[26px] pb-2.5 sm:px-7"}
           >
             <div className="mx-auto flex max-w-[660px] flex-col gap-[22px]">
               {messages.length === 0 && !streaming ? (
@@ -549,11 +576,11 @@ export default function ChatView({
               ) : null}
 
               {messages.map((message, i) => (
-                <div key={i} ref={targetIndex === i ? targetRef : null}
+                <div key={i} ref={targetIndex === i ? targetRef : null} data-chat-message={message.role}
                   tabIndex={targetIndex === i ? -1 : undefined}
                   role={targetIndex === i ? "group" : undefined}
-                  aria-label={targetIndex === i ? "Selected answer" : undefined}
-                  className={`flex flex-col gap-2 ${targetIndex === i ? "rounded-lg ring-1 ring-accent/50 ring-offset-4 outline-none" : ""}`}>
+                  aria-label={targetIndex === i ? message.role === "assistant" ? "Selected answer" : "Selected question" : undefined}
+                  className={`flex flex-col gap-2 ${targetIndex === i && !finding ? "rounded-lg ring-1 ring-accent/50 ring-offset-4 outline-none" : ""}`}>
                   {verdicts[i] ? (
                     <span
                       className={`self-start rounded-md px-2 py-[3px] text-[11px] font-bold uppercase tracking-[0.06em] ${VERDICT_BADGE[verdicts[i]!].className}`}

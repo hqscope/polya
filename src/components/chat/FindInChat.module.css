@@ -1,0 +1,10 @@
+.messages [data-find-hit] {
+  outline: 1px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+.messages ::highlight(polya-chat-find) {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
