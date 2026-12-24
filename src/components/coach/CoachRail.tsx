@@ -32,6 +32,8 @@ interface Props {
   exam: CalendarExam;
   today: string;
   quickPractice: ReactNode;
+  review: ReactNode;
+  dueCount: number;
   onTogglePlan: (itemId: string, done: boolean) => void;
   onAsk: (text: string) => void;
   busy: boolean;
@@ -116,7 +118,12 @@ export default function CoachRail(props: Props) {
             }`}
           >
             {t.label}
-            {t.id === "mistakes" && open.length > 0 ? <span className="ml-1 font-mono text-[10.5px] text-amber">{open.length}</span> : null}
+            {t.id === "mistakes" && (props.dueCount || open.length) > 0 ? (
+              <span className="ml-1 font-mono text-[10.5px] text-amber">
+                {props.dueCount || open.length}
+                <span className="sr-only">{props.dueCount ? " due for review" : " open notes"}</span>
+              </span>
+            ) : null}
           </button>
         ))}
         {props.onClose ? (
@@ -127,6 +134,7 @@ export default function CoachRail(props: Props) {
       </div>
 
       <div
+        key={tab}
         role="tabpanel"
         id={`coach-panel-${tab}`}
         aria-labelledby={`coach-tab-${tab}`}
@@ -189,9 +197,13 @@ export default function CoachRail(props: Props) {
 
         {tab === "mistakes" ? (
           <div className="flex flex-col gap-2">
-            {open.length === 0 && fixed.length === 0 ? (
+            {props.review}
+            {props.review && props.errors.length > 0 ? (
+              <h3 className="mt-2 border-t border-line pt-4 text-[14px]">Coach notes</h3>
+            ) : null}
+            {!props.review && props.errors.length === 0 ? (
               <p className="m-0 text-[12.5px] leading-[1.6] text-ink2">
-                Nothing here yet. When you miss a question, Polya notes what went wrong so you can fix it before the exam.
+                Missed practice questions and your coach’s notes will appear here.
               </p>
             ) : null}
             {open.map((error) => (

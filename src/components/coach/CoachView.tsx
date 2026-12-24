@@ -19,6 +19,7 @@ import ExamForm from "@/components/study/ExamForm";
 import PracticeSession from "@/components/study/PracticeSession";
 import PracticeSet from "@/components/study/PracticeSet";
 import QuickPractice from "@/components/study/QuickPractice";
+import ReviewQueue from "@/components/study/ReviewQueue";
 import TopicMap from "@/components/study/TopicMap";
 import MaterialUpload from "@/components/import/MaterialUpload";
 import BottomSheet from "@/components/ui/BottomSheet";
@@ -43,6 +44,7 @@ import { streamCoach, type CoachEvent, type CoachStatus } from "@/lib/coach-stre
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { BuildState } from "@/lib/mock-client";
 import type { PracticeItem } from "@/lib/practice-set";
+import { reviewQueue } from "@/lib/review-queue";
 import type { TutorSource } from "@/lib/sse";
 import {
   examDateLabel,
@@ -143,7 +145,7 @@ export default function CoachView(props: Props) {
   const [sheet, setSheet] = useState<"rail" | "details" | null>(null);
   const [sheetSource, setSheetSource] = useState<TutorSource | null>(null);
   const [drill, setDrill] = useState<{ topicId: string | null } | null>(null);
-  const [practiceItems, setPracticeItems] = useState<PracticeItem[] | null>(null);
+  const [practice, setPractice] = useState<{ items: PracticeItem[]; previousScores?: Map<string, number> } | null>(null);
   const [editingExam, setEditingExam] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [activeCitation, setActiveCitation] = useState<{ messageId: string; n: number } | null>(null);
@@ -153,6 +155,7 @@ export default function CoachView(props: Props) {
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const returningToReview = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const nearBottom = useRef(true);
   const abortRef = useRef<AbortController | null>(null);
@@ -534,6 +537,32 @@ export default function CoachView(props: Props) {
   const reservationsKnown = mocksAvailable && rail.mocks.every(
     (m) => m.status === "submitted" || (m.status !== "building" && m.question_ids.length > 0),
   );
+  const review = useMemo(
+    () => reservationsKnown ? reviewQueue({ topics: rail.topics, questions, attempts, reservedIds: reserved, now }) : null,
+    [reservationsKnown, rail.topics, questions, attempts, reserved, now],
+  );
+  // A tab left open overnight should show the next due question without a reload.
+  const reviewVisible = tab === "mistakes" && !practice && !drill && (wide || sheet === "rail");
+  useEffect(() => {
+    if (!reviewVisible || !returningToReview.current) return;
+    // The mobile sheet takes initial focus as it opens. Move to the active
+    // tab once it has mounted so keyboard users can reach the updated queue.
+    const frame = requestAnimationFrame(() => {
+      returningToReview.current = false;
+      document.getElementById("coach-tab-mistakes")?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reviewVisible]);
+  useEffect(() => {
+    if (!reviewVisible || !review?.later.length) return;
+    const refresh = () => setNow(Date.now());
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [reviewVisible, review?.later.length]);
   const replies = busy ? [] : latestReplies(messages);
   const planKey = latestPlanKey(messages);
   const when = examDateLabel(exam.exam_date);
@@ -620,7 +649,10 @@ export default function CoachView(props: Props) {
 
   const railProps = {
     tab,
-    onTab: setTab,
+    onTab: (next: RailTab) => {
+      setNow(Date.now());
+      setTab(next);
+    },
     details,
     courseId,
     exam: { id: exam.id, title: exam.title, exam_date: exam.exam_date, plan: rail.plan },
@@ -635,10 +667,31 @@ export default function CoachView(props: Props) {
         busy={busy}
         onStart={(items) => {
           setSheet(null);
-          setPracticeItems(items);
+          setPractice({ items });
         }}
       />
     ) : null,
+    review: !review ? (
+      <p role="status" className="m-0 text-[12.5px] leading-relaxed text-ink2">
+        {mocksAvailable
+          ? "Review will be available once your mock exam is ready."
+          : "Polya couldn’t check which questions are reserved for your mock exam. Reload to try again."}
+      </p>
+    ) : (review.due.length || review.later.length || review.corrected.length) ? (
+      <ReviewQueue
+        queue={review}
+        now={now}
+        busy={busy}
+        onStart={(rows) => {
+          setSheet(null);
+          setPractice({
+            items: rows.map((row) => row.item),
+            previousScores: new Map(rows.map((row) => [row.item.id, row.latestScore])),
+          });
+        }}
+      />
+    ) : null,
+    dueCount: review?.due.length ?? 0,
     onTogglePlan,
     onAsk: send,
     busy,
@@ -665,14 +718,22 @@ export default function CoachView(props: Props) {
     setQuestions((current) => current.map((q) => (q.id === questionId ? { ...q, status: "flagged" } : q)));
   }
 
-  if (practiceItems) {
+  if (practice) {
     return (
       <PracticeSet
         courseId={courseId}
-        items={practiceItems}
+        items={practice.items}
+        previousScores={practice.previousScores}
         topicTitle={topicTitle}
         from="coach"
-        onBack={() => setPracticeItems(null)}
+        onBack={() => {
+          setPractice(null);
+          setNow(Date.now());
+          if (practice.previousScores) {
+            returningToReview.current = true;
+            if (!wide) setSheet("rail");
+          }
+        }}
         onAttempt={recordPractice}
         onReported={flagPractice}
       />
@@ -750,7 +811,14 @@ export default function CoachView(props: Props) {
           <button type="button" onClick={openDetails} className="button-secondary hidden h-7 cursor-pointer rounded-md px-2.5 text-[12px] lg:inline-flex">
             Exam details
           </button>
-          <button type="button" onClick={() => setSheet("rail")} className="button-secondary h-7 cursor-pointer rounded-md px-2.5 text-[12px] lg:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setNow(Date.now());
+              setSheet("rail");
+            }}
+            className="button-secondary h-7 cursor-pointer rounded-md px-2.5 text-[12px] lg:hidden"
+          >
             Plan &amp; progress
           </button>
         </div>

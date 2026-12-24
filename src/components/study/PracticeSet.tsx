@@ -6,6 +6,7 @@ import QuestionCard from "@/components/study/QuestionCard";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import type { PracticeItem } from "@/lib/practice-set";
+import { reviewScore } from "@/lib/review-queue";
 import type { TutorSource } from "@/lib/sse";
 import type { AttemptRow, GradedAttempt, PartResponse } from "@/lib/study";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
@@ -13,6 +14,7 @@ import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
 interface Props {
   courseId: string;
   items: readonly PracticeItem[];
+  previousScores?: ReadonlyMap<string, number>;
   topicTitle: (id: string) => string | null;
   from: "coach" | "mock";
   onBack: () => void;
@@ -22,7 +24,7 @@ interface Props {
 
 // The same answer-first card as open-ended practice. This set is finite,
 // never generates questions, and can only record ordinary practice attempts.
-export default function PracticeSet({ courseId, items, topicTitle, from, onBack, onAttempt, onReported }: Props) {
+export default function PracticeSet({ courseId, items, previousScores, topicTitle, from, onBack, onAttempt, onReported }: Props) {
   const [queue, setQueue] = useState(items);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<ReadonlyMap<string, { graded: GradedAttempt; responses: PartResponse[] }>>(new Map());
@@ -37,7 +39,8 @@ export default function PracticeSet({ courseId, items, topicTitle, from, onBack,
   const graded = answers.get(question?.id)?.graded ?? null;
   const skipped = items.filter((q) => !answers.has(q.id));
   const right = items.filter((q) => answers.get(q.id)?.graded.all_correct).length;
-  const backLabel = from === "mock" ? "Back to your report" : "Back to your coach";
+  const backLabel = previousScores ? "Back to review queue" : from === "mock" ? "Back to your report" : "Back to your coach";
+  const previous = previousScores?.get(question?.id);
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
@@ -112,9 +115,16 @@ export default function PracticeSet({ courseId, items, topicTitle, from, onBack,
                 talkThrough={false}
               />
               {graded ? (
-                <button type="button" onClick={advance} className="button-primary cursor-pointer self-start">
-                  {index + 1 === queue.length ? "See summary" : "Next question"}
-                </button>
+                <>
+                  {previous !== undefined ? (
+                    <p role="status" className="m-0 text-[13px] tabular-nums text-ink2">
+                      Last try {reviewScore(previous)} · <strong className="text-ink">This try {reviewScore(graded.score)}</strong>
+                    </p>
+                  ) : null}
+                  <button type="button" onClick={advance} className="button-primary cursor-pointer self-start">
+                    {index + 1 === queue.length ? "See summary" : "Next question"}
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
@@ -136,6 +146,7 @@ export default function PracticeSet({ courseId, items, topicTitle, from, onBack,
                 {items.map((q, i) => {
                   const answer = answers.get(q.id);
                   const open = expanded === q.id;
+                  const before = previousScores?.get(q.id);
                   return (
                     <li key={q.id} className="border-b border-line-soft last:border-0">
                       <button
@@ -151,6 +162,11 @@ export default function PracticeSet({ courseId, items, topicTitle, from, onBack,
                         <span className="font-mono text-[11px] text-ink2">{i + 1}</span>
                         <span className="min-w-0 flex-1 wrap-anywhere">
                           {q.hide_topic && !answer ? "Mixed question" : topicTitle(q.topic_id) || "Question"}
+                          {answer && before !== undefined ? (
+                            <span className="block text-[12px] tabular-nums text-ink2">
+                              {reviewScore(before)} → {reviewScore(answer.graded.score)}
+                            </span>
+                          ) : null}
                         </span>
                         {answer ? (
                           <span className={`shrink-0 font-medium ${answer.graded.all_correct ? "text-accent-ink" : "text-amber"}`}>
