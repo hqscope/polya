@@ -162,21 +162,36 @@ export interface Passage {
   ordinal: number;
   heading: string;
   location: string;
+  range?: { kind: "Page" | "Time"; start: number; end: number | null };
   text: string;
 }
 
-function time(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
+type LocationFields = Pick<MaterialUnit, "page_start" | "page_end" | "t_start_ms" | "t_end_ms">;
+
+// Keep the same whole seconds shown to readers, including on subsecond boundaries.
+function passageRange(unit: LocationFields): Passage["range"] {
+  if (unit.t_start_ms !== null) {
+    return {
+      kind: "Time", start: Math.floor(unit.t_start_ms / 1000),
+      end: unit.t_end_ms === null ? null : Math.floor(unit.t_end_ms / 1000),
+    };
+  }
+  if (unit.page_start !== null) return { kind: "Page", start: unit.page_start, end: unit.page_end };
+}
+
+function time(seconds: number): string {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
 
-export function passageLocation(unit: Pick<MaterialUnit, "page_start" | "page_end" | "t_start_ms" | "t_end_ms">) {
-  if (unit.t_start_ms !== null) {
-    return time(unit.t_start_ms) + (unit.t_end_ms === null ? "" : "–" + time(unit.t_end_ms));
-  }
-  if (unit.page_start === null) return "";
-  return unit.page_end && unit.page_end !== unit.page_start
-    ? `Pages ${unit.page_start}–${unit.page_end}` : `Page ${unit.page_start}`;
+function rangeLabel(range: Passage["range"]) {
+  if (!range) return "";
+  const { kind, start, end } = range;
+  if (kind === "Time") return time(start) + (end === null ? "" : "–" + time(end));
+  return end && end !== start ? `Pages ${start}–${end}` : `Page ${start}`;
+}
+
+export function passageLocation(unit: LocationFields) {
+  return rangeLabel(passageRange(unit));
 }
 
 // The importer repeats 140 characters between adjacent chunks on one page.
@@ -194,13 +209,14 @@ export function materialPassages(units: MaterialUnit[], title: string): Passage[
     let text = unit.content.trim();
     if (!text) continue;
     const heading = unit.heading_path && unit.heading_path !== title ? unit.heading_path : "";
-    const location = passageLocation(unit);
+    const range = passageRange(unit);
+    const location = rangeLabel(range);
     const prior = passages.at(-1);
     if (prior && unit.t_start_ms === null && prior.location === location && prior.heading === heading) {
       text = withoutOverlap(prior.text, text);
     }
     // Preserve the exact unit id for a passage question, even on long pages.
-    if (text.trim()) passages.push({ unitId: unit.id, ordinal: unit.ordinal, heading, location, text });
+    if (text.trim()) passages.push({ unitId: unit.id, ordinal: unit.ordinal, heading, location, range, text });
   }
   return passages;
 }

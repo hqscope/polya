@@ -11,6 +11,7 @@ import { BOOKMARK_LIMIT, readingLocation } from "@/lib/reading-history";
 import { readerPage, READER_PAGE_SIZE as PAGE_SIZE, type Navigation } from "@/lib/reader-navigation";
 import { loadReaderPreferences, type ReaderPreferences } from "@/lib/reader-preferences";
 import { ReaderSettings, readingStyle } from "./ReaderSettings";
+import { ReaderJump } from "./ReaderJump";
 import { useReaderPosition } from "./useReaderPosition";
 import type { useReadingHistory } from "./useReadingHistory";
 
@@ -21,6 +22,13 @@ function highlighted(text: string, pattern: RegExp | null) {
   return text.split(pattern).map((part, index) => index % 2
     ? <mark key={index} className="rounded-sm bg-amber-soft font-semibold text-ink">{part}</mark>
     : part);
+}
+
+function passageTitle(passage: Passage, showNumber: boolean) {
+  const title = [passage.location, passage.heading].filter(Boolean).join(" · ");
+  const number = `Passage ${passage.ordinal + 1}`;
+  if (!title) return number;
+  return showNumber ? `${number} · ${title}` : title;
 }
 
 interface Place {
@@ -84,6 +92,9 @@ function ReaderText({ passages, original, askPath, sourceId, initialUnit, readin
   for (const passage of marked) unavailable.delete(passage.unitId);
   const missing = Boolean(target) && readingLocation(passages, target, PAGE_SIZE).missing;
   const full = history.bookmarks.length >= BOOKMARK_LIMIT;
+  // Source passage numbers can skip over omitted text. Distinguish those
+  // numbers from progress through the current set of readable passages.
+  const hasGaps = useMemo(() => passages.some((p, i) => p.ordinal !== i), [passages]);
   const pattern = useMemo(() => passageSearch(query), [query]);
   const results = useMemo(() => pattern
     ? passages.filter((p) => pattern.test(p.text) || pattern.test(p.heading) || pattern.test(p.location))
@@ -151,6 +162,7 @@ function ReaderText({ passages, original, askPath, sourceId, initialUnit, readin
               className="h-10 min-w-0 flex-1 bg-transparent text-[13px] outline-none"
             />
           </label>
+          {passages.length > 1 ? <ReaderJump passages={passages} current={results[index]} onJump={jump} /> : null}
           <div className="ml-auto flex items-center gap-1">
             <span role="status" className="text-[12px] text-ink2 tabular-nums">
               {results.length > PAGE_SIZE ? `${start + 1}–${start + visible.length} of ` : ""}
@@ -218,7 +230,7 @@ function ReaderText({ passages, original, askPath, sourceId, initialUnit, readin
             className={`border-b border-line-soft py-5 [@media(max-height:400px)]:py-2 [overflow-wrap:anywhere] last:border-0 focus-visible:rounded-lg focus-visible:outline-accent ${focusMode ? "mx-auto max-w-[68ch]" : ""}`}>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
               <h3 className={`min-w-0 text-[12px] font-semibold tracking-normal ${target === passage.unitId ? "rounded-md bg-accent-soft px-2 py-1 text-accent-ink" : "text-ink2"}`}>
-                {highlighted([passage.location, passage.heading].filter(Boolean).join(" · ") || `Passage ${passage.ordinal + 1}`, pattern)}
+                {highlighted(passageTitle(passage, hasGaps), pattern)}
               </h3>
               <div className="flex min-w-0 items-center gap-2">
                 <Link href={`${askPath}&unit=${encodeURIComponent(passage.unitId)}`} prefetch={false} onClick={() => remember(passage.unitId)}
@@ -261,7 +273,7 @@ function ReaderText({ passages, original, askPath, sourceId, initialUnit, readin
             <div className="min-w-0 text-center text-[12px] font-semibold text-ink2 tabular-nums">
               {results.length ? (
                 <>
-                  <span>{pattern ? "Match" : "Passage"} {index + 1} of {results.length}</span>
+                  <span>{pattern ? "Match" : hasGaps ? "Position" : "Passage"} {index + 1} of {results.length}</span>
                   <div role="progressbar" aria-label={pattern ? "Search progress" : "Reading progress"}
                     aria-valuemin={0} aria-valuenow={index + 1} aria-valuemax={results.length}
                     className="mt-1 h-1 overflow-hidden rounded-full bg-line">
