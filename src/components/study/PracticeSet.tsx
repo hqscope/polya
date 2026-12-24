@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import PracticeClock from "@/components/study/PracticeClock";
 import QuestionCard from "@/components/study/QuestionCard";
+import ReviewSheet, { ReviewNoteButton, useReviewSheet } from "@/components/study/ReviewSheet";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import type { PracticeMinutes } from "@/lib/practice-clock";
@@ -35,6 +36,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   const [drafts, setDrafts] = useState<ReadonlyMap<string, PartResponse[]>>(new Map());
   const [missedOnly, setMissedOnly] = useState(false);
   const [answers, setAnswers] = useState<ReadonlyMap<string, { graded: GradedAttempt; responses: PartResponse[] }>>(new Map());
+  const sheet = useReviewSheet();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [viewing, setViewing] = useState<TutorSource | null>(null);
@@ -45,7 +47,8 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   const question = queue[index];
   const graded = answers.get(question?.id)?.graded ?? null;
   const skipped = items.filter((q) => !answers.has(q.id));
-  const missed = items.filter((q) => answers.get(q.id)?.graded.all_correct === false);
+  const missed = items.flatMap((q, i) => answers.get(q.id)?.graded.all_correct === false
+    ? [{ id: q.id, number: i + 1, topic: topicTitle(q.topic_id) }] : []);
   const right = answers.size - missed.length;
   const backLabel = previousScores ? "Back to review queue" : from === "mock" ? "Back to your report" : "Back to your coach";
   const previous = previousScores?.get(question?.id);
@@ -195,6 +198,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                   {missedOnly ? "Show all questions" : `Review missed questions (${missed.length})`}
                 </button>
               ) : null}
+              <ReviewSheet items={missed} sheet={sheet} />
               <ol className="m-0 list-none rounded-[10px] border border-line-soft bg-rail px-4 py-1">
                 {items.map((q, i) => {
                   const answer = answers.get(q.id);
@@ -241,6 +245,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                             onCite={(n) => setViewing(answer.graded.sources.find((s) => s.n === n) ?? null)}
                             onReported={() => onReported(q.id)}
                           />
+                          {answer.graded.all_correct === false ? <ReviewNoteButton sheet={sheet} id={q.id} /> : null}
                         </div>
                       ) : null}
                     </li>

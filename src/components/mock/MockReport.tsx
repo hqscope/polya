@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 
 import PracticeSet from "@/components/study/PracticeSet";
 import QuestionCard from "@/components/study/QuestionCard";
+import ReviewSheet, { ReviewNoteButton, useReviewSheet } from "@/components/study/ReviewSheet";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import { formatPoints, topicAdvice, type MockReview, type ReviewQuestion } from "@/lib/mock-exam";
@@ -36,6 +37,11 @@ function gradedFor(question: ReviewQuestion): GradedAttempt | null {
   };
 }
 
+function canReflect(question: ReviewQuestion) {
+  return question.attempt?.all_correct === false &&
+    question.attempt.question_id === question.id && question.key?.question_id === question.id;
+}
+
 function outcome(question: ReviewQuestion): { label: string; good: boolean } {
   const attempt = question.attempt;
   if (!attempt) return { label: "Not graded", good: false };
@@ -52,6 +58,7 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
   const [missedOnly, setMissedOnly] = useState(false);
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
   const [retry, setRetry] = useState<PracticeItem[] | null>(null);
+  const sheet = useReviewSheet();
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
   const topicTitle = new Map(topics.map((t) => [t.id, t.title]));
   const examHref = `/app/courses/${courseId}/study/${examId}`;
@@ -150,6 +157,12 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
             </section>
           ) : null}
 
+          <ReviewSheet
+            items={review.questions.flatMap((q, i) => canReflect(q)
+              ? [{ id: q.id, number: i + 1, topic: topicTitle.get(q.topic_id) ?? null }] : [])}
+            sheet={sheet}
+          />
+
           <section className="flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">
@@ -210,6 +223,7 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
                         ) : (
                           <p className="m-0 text-[12.5px] text-ink3">This question&apos;s result couldn&apos;t be loaded.</p>
                         )}
+                        {canReflect(question) ? <ReviewNoteButton sheet={sheet} id={question.id} /> : null}
                       </div>
                     </details>
                   </li>
