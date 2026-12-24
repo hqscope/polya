@@ -38,6 +38,19 @@ export function loginDestination(nextPath: string) {
   return null;
 }
 
+// Preview only the next screen. A school and course in the URL do not
+// establish that the course is in this account, or even that it exists.
+export function loginPageContext(nextPath: string) {
+  const destination = loginDestination(nextPath);
+  function guide() {
+    if (destination === "handoff") return nextPath.startsWith("/app/connect?") ? "picker" : "handoff";
+    if (destination === "canvas" || destination === "website" || destination === "extension") return destination;
+    if (nextPath === "/app" || destination === "setup") return "canvas";
+    return null;
+  }
+  return { destination, guide: guide() } as const;
+}
+
 export function loginProblem(error: string | string[] | undefined) {
   if (!error) return null;
   if (error === "oauth_start_failed") return "Google sign-in couldn’t start. Try again in a moment.";

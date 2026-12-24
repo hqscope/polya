@@ -2,7 +2,8 @@ import { ArrowRight, ChevronDown, CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
 import Logo from "@/components/Logo";
-import { loginDestination } from "@/lib/login-context";
+import { loginPageContext } from "@/lib/login-context";
+import CoursePreview from "./CoursePreview";
 
 const destinations = {
   handoff: {
@@ -59,6 +60,20 @@ const destinations = {
   },
 };
 
+function LoginHelp({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group border-t border-line">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md text-[13px] font-medium text-ink2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown size={16} aria-hidden className="shrink-0 group-open:rotate-180 motion-safe:transition-transform" />
+      </summary>
+      <div className="pt-0.5 pb-3 text-[13px] leading-relaxed text-ink2 motion-safe:animate-fade-up">
+        {children}
+      </div>
+    </details>
+  );
+}
+
 export default function LoginFrame({ nextPath, email = false, outage, problem, children }: {
   nextPath: string;
   email?: boolean;
@@ -66,7 +81,7 @@ export default function LoginFrame({ nextPath, email = false, outage, problem, c
   problem?: string | null;
   children: ReactNode;
 }) {
-  const destination = loginDestination(nextPath);
+  const { destination, guide } = loginPageContext(nextPath);
   const context = destination && destinations[destination];
   const retryPath = email ? "/login/email" : "/login";
   return (
@@ -108,18 +123,19 @@ export default function LoginFrame({ nextPath, email = false, outage, problem, c
                 </p>
               ) : null}
               <div className="flex flex-col gap-1">{children}</div>
-              <details className="group -mt-2 border-t border-line pt-2">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md text-[13px] font-medium text-ink2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
-                  Which account should I use?
-                  <ChevronDown size={16} aria-hidden className="shrink-0 group-open:rotate-180 motion-safe:transition-transform" />
-                </summary>
-                <p className="pt-0.5 pb-3 text-[13px] leading-relaxed text-ink2 motion-safe:animate-fade-up">
+              <div className="-mt-2">
+                <LoginHelp title="Which account should I use?">
                   {destination === "handoff" || destination === "extension"
                     ? "If you use Scope in Canvas, choose the same Google account you use in the extension."
                     : "New here? Start with Google. If you’ve used Polya before, choose the same account to see your courses and chats."}{" "}
                   Email sign-in requires an existing Polya password.
-                </p>
-              </details>
+                </LoginHelp>
+                {guide && (!email || destination) ? (
+                  <LoginHelp title={destination === "handoff" ? "What does this Canvas link do?" : "How do I add my first course?"}>
+                    <CoursePreview guide={guide} />
+                  </LoginHelp>
+                ) : null}
+              </div>
             </>
           )}
         </div>

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { loginPathFor, sanitizeNextPath } from "../src/lib/auth/next-path.ts";
-import { loginDestination, loginProblem } from "../src/lib/login-context.ts";
+import { loginDestination, loginPageContext, loginProblem } from "../src/lib/login-context.ts";
 
 const canvas = "canvasCourseId=9007199254740999&canvasHost=canvas.example.edu";
 const id = "12345678-1111-2222-3333-0123456789ab";
@@ -57,6 +57,23 @@ test("connection hints return only a known label and never a private code or app
   assert.equal(loginDestination("/connect/imessage?code=private123"), "imessage");
   assert.equal(loginDestination("/connect/imessage?code=private123&code=duplicate"), null);
   assert.equal(loginDestination("/connect/imessage?code=1"), null);
+});
+
+test("the setup preview follows the return screen without exposing the link or implying a match", () => {
+  assert.deepEqual(loginPageContext("/app"), { destination: null, guide: "canvas" });
+  assert.deepEqual(loginPageContext("/app/connect"), { destination: "setup", guide: "canvas" });
+  for (const method of ["canvas", "website", "extension"]) {
+    const next = "/app/connect?method=" + method;
+    assert.deepEqual(loginPageContext(next), { destination: method, guide: method });
+    assert.deepEqual(loginPageContext(next + "&" + canvas), { destination: "handoff", guide: "picker" });
+  }
+  assert.deepEqual(loginPageContext("/app?" + canvas + "&private=details"), { destination: "handoff", guide: "handoff" });
+  assert.equal(loginPageContext("/app/connect?" + canvas + "&canvasCourseId=8").guide, "canvas");
+  for (const path of [
+    "/app?" + canvas + "&canvasHost=untrusted", "/app?canvasCourseId=123", "/app?canvasHost=example.edu",
+    "/app/feedback", "/app/authorize?authorization_id=private", "/connect/imessage?code=private123",
+    "/connect/gradescope", "/app/courses/" + id + "/study", "/app/other?" + canvas,
+  ]) assert.equal(loginPageContext(path).guide, null);
 });
 
 test("interruption guidance distinguishes known failures and never repeats untrusted errors", () => {
