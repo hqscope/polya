@@ -1,0 +1,172 @@
+import { CHUNK_OVERLAP_CHARS } from "../../supabase/functions/_shared/chunker.ts";
+import { classifySource, INVENTORY_KIND_LABEL } from "../../supabase/functions/_shared/study-inventory.ts";
+import { courseMatches, courseWords } from "./course-search.ts";
+import { sourceKindBadge } from "./sources.ts";
+
+export { allowsKeys, canReadMaterial } from "../../supabase/functions/_shared/material-access.ts";
+
+export interface Material {
+  id: string;
+  title: string;
+  status: string;
+  source_kind: string;
+  origin: string;
+  module_name: string | null;
+  folder_path: string | null;
+  content_role: string;
+  created_at: string;
+}
+
+export function materialGroup(source: Material): string {
+  return source.module_name?.trim() || source.folder_path?.trim() || "";
+}
+
+export function materialKind(source: Material): string {
+  return INVENTORY_KIND_LABEL[classifySource(source)];
+}
+
+export type MaterialStatus = "all" | "ready" | "working" | "attention" | "saved";
+export function statusGroup(status: string): MaterialStatus {
+  if (status === "ready") return "ready";
+  return ["failed", "skipped", "needs_ocr"].includes(status) ? "attention" : "working";
+}
+
+export interface LibraryFilters {
+  query: string;
+  group: string;
+  kind: string;
+  status: MaterialStatus;
+  sort: "recent" | "title" | "module";
+}
+
+export const defaultFilters: LibraryFilters = {
+  query: "", group: "", kind: "", status: "all", sort: "recent",
+};
+
+// Keep numbered coursework together. "Week 1" must not match a file
+// called "Discussion 1" in Week 4 simply because both words occur.
+const numbered = new Set(["week", "lecture", "homework", "assignment", "midterm", "project", "set", "module", "chapter", "discussion"]);
+
+const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+
+export function filterMaterials(sources: Material[], filters: LibraryFilters, saved: ReadonlySet<string>): Material[] {
+  const terms = courseWords(filters.query);
+  const pairs = terms.flatMap((term, index) =>
+    numbered.has(term) && /^\d+$/.test(terms[index + 1] ?? "") ? [[term, terms[index + 1]]] : []);
+  const results = sources.filter((source) => {
+    if (filters.status === "saved") {
+      if (!saved.has(source.id)) return false;
+    } else if (filters.status !== "all" && statusGroup(source.status) !== filters.status) return false;
+    if (filters.group && materialGroup(source) !== filters.group) return false;
+    const kind = materialKind(source);
+    if (filters.kind && kind !== filters.kind) return false;
+    const fields = [source.title, source.module_name, source.folder_path, kind, sourceKindBadge(source.source_kind, source.origin)];
+    if (!courseMatches(terms, ...fields)) return false;
+    if (!pairs.length) return true;
+    const tokens = fields.map((field) => courseWords(field ?? ""));
+    return pairs.every(([term, number]) => tokens.some((words) =>
+      words.some((word, index) => word === term && words[index + 1] === number)));
+  });
+  // The server delivers newest first, with the id breaking timestamp ties.
+  if (filters.sort !== "recent") {
+    results.sort((a, b) => {
+      if (filters.sort === "module") {
+        const left = materialGroup(a);
+        const right = materialGroup(b);
+        if (Boolean(left) !== Boolean(right)) return left ? -1 : 1;
+        const groupOrder = collator.compare(left, right);
+        if (groupOrder) return groupOrder;
+      }
+      return collator.compare(a.title, b.title);
+    });
+  }
+  return results;
+}
+
+// Only explicit outbound links, never embedded HTML. Display the destination
+// host too, since a Canvas module may contain a link to another site.
+export function materialLink(raw: string | null, origin: string, canvasCourseId: string): URL | null {
+  if (!origin.startsWith("canvas_") && !origin.startsWith("site_") && origin !== "drive_file") return null;
+  if (!raw || !/^https:\/\//i.test(raw) || /[\\\p{Cc}\p{Cf}]/u.test(raw)) return null;
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+    if (!/^[a-z0-9.-]+\.[a-z]{2,63}$/i.test(url.hostname) || /\.(local|localhost|internal|localdomain)$/i.test(url.hostname)) return null;
+    if (origin === "drive_file" && !["drive.google.com", "docs.google.com"].includes(url.hostname)) return null;
+    if (origin.startsWith("canvas_")) {
+      const course = decodeURIComponent(url.pathname).match(/\/courses\/(\d+)(?:\/|$)/);
+      if (course && course[1] !== canvasCourseId) return null;
+    }
+    const privateParam = /token|signature|password|verifier|api[_-]?key|redirect|return[_-]?to/i;
+    for (const key of url.searchParams.keys()) {
+      if (privateParam.test(key)) return null;
+    }
+    if (privateParam.test(decodeURIComponent(url.hash)) && url.hash.includes("=")) return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+export interface MaterialUnit {
+  id: string;
+  ordinal: number;
+  content: string;
+  heading_path: string | null;
+  page_start: number | null;
+  page_end: number | null;
+  t_start_ms: number | null;
+  t_end_ms: number | null;
+}
+
+export interface Passage {
+  unitId: string;
+  ordinal: number;
+  heading: string;
+  location: string;
+  text: string;
+}
+
+function time(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+// The importer repeats 140 characters between adjacent chunks on one page.
+// Remove only an exact overlap near that boundary, allowing for trimmed spaces.
+function withoutOverlap(left: string, right: string): string {
+  for (let overlap = Math.min(CHUNK_OVERLAP_CHARS, left.length, right.length); overlap >= CHUNK_OVERLAP_CHARS - 20; overlap--) {
+    if (left.endsWith(right.slice(0, overlap))) return right.slice(overlap);
+  }
+  return right;
+}
+
+export function materialPassages(units: MaterialUnit[], title: string): Passage[] {
+  const passages: Passage[] = [];
+  for (const unit of units) {
+    let text = unit.content.trim();
+    if (!text) continue;
+    const heading = unit.heading_path && unit.heading_path !== title ? unit.heading_path : "";
+    let location = "";
+    if (unit.t_start_ms !== null) {
+      location = time(unit.t_start_ms) + (unit.t_end_ms === null ? "" : "–" + time(unit.t_end_ms));
+    } else if (unit.page_start !== null) {
+      location = unit.page_end && unit.page_end !== unit.page_start
+        ? `Pages ${unit.page_start}–${unit.page_end}`
+        : `Page ${unit.page_start}`;
+    }
+    const prior = passages.at(-1);
+    if (prior && unit.t_start_ms === null && prior.location === location && prior.heading === heading) {
+      text = withoutOverlap(prior.text, text);
+    }
+    // Preserve the exact unit id for a passage question, even on long pages.
+    if (text.trim()) passages.push({ unitId: unit.id, ordinal: unit.ordinal, heading, location, text });
+  }
+  return passages;
+}
+
+// Literal search, including math punctuation. Never turn a query into a pattern.
+export function passageSearch(query: string): RegExp | null {
+  const words = query.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return words[0] ? new RegExp("(" + words.join("\\s+") + ")", "iu") : null;
+}

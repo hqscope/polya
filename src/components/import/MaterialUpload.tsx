@@ -41,7 +41,7 @@ function addedNote(titles: string[], ready: boolean): string {
   const what = titles.length === 1 ? `“${titles[0]}”` : `${titles.length} files`;
   return ready
     ? `Added ${what}. It's ready to study.`
-    : `Added ${what}. ${titles.length === 1 ? "It's" : "They're"} being prepared and will appear below shortly.`;
+    : `Added ${what}. ${titles.length === 1 ? "It's" : "They're"} being prepared and will appear in your library shortly.`;
 }
 
 // Upload the student's own files (PDFs, photos, lecture transcripts) straight to

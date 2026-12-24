@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { clearDrafts } from "@/lib/question-draft";
 
 // Name, email, Send feedback and Sign out. Shown at the foot of the desktop
 // sidebar and inside the phone-width menu.
@@ -16,7 +19,7 @@ export default function AccountBlock({
       <Link href="/app/feedback" className="mt-1 py-1 text-[12px] text-ink3 hover:text-ink">
         Send feedback
       </Link>
-      <form action="/auth/signout" method="post">
+      <form action="/auth/signout" method="post" onSubmit={() => clearDrafts()}>
         <button
           type="submit"
           className="cursor-pointer py-1 text-[12px] text-ink3 hover:text-ink"

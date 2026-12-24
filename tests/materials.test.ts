@@ -1,0 +1,196 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createClient } from "@supabase/supabase-js";
+
+import { courseMaterials, openMaterial } from "../src/lib/material-data.ts";
+import {
+  canReadMaterial, defaultFilters, filterMaterials, materialLink, materialPassages, passageSearch,
+  type Material, type MaterialUnit,
+} from "../src/lib/materials.ts";
+import { splitTextIntoChunks } from "../supabase/functions/_shared/chunker.ts";
+
+function source(id: string, fields: Partial<Material> = {}): Material {
+  return {
+    id, title: "Lecture " + id, module_name: null, folder_path: null, content_role: "material",
+    source_kind: "pdf", status: "ready", origin: "canvas_file", created_at: "2026-01-01", ...fields,
+  };
+}
+
+function unit(ordinal: number, content: string, fields: Partial<MaterialUnit> = {}): MaterialUnit {
+  return {
+    id: "unit-" + ordinal, ordinal, content, t_start_ms: null, t_end_ms: null, heading_path: null,
+    page_start: null, page_end: null, ...fields,
+  };
+}
+
+test("combines course vocabulary with status, kind, module and saved filters and numeric title order", () => {
+  const items = [
+    source("10", { module_name: "Week 5" }),
+    source("2", { title: "Lécture 02", module_name: "Week 5" }),
+    source("3", { title: "Problem Set 2", status: "needs_ocr", folder_path: "Week 15" }),
+    source("4", { status: "parsing" }),
+  ];
+  const search = (patch: Partial<Parameters<typeof filterMaterials>[1]>) =>
+    filterMaterials(items, { ...defaultFilters, ...patch }, new Set(["10"])).map((item) => item.id);
+  assert.deepEqual(search({ query: "lec 2 wk 05", status: "ready" }), ["2"]);
+  assert.deepEqual(search({ query: "pset2", status: "attention" }), ["3"]);
+  assert.deepEqual(search({ status: "working" }), ["4"]);
+  assert.deepEqual(search({ group: "Week 5", status: "saved" }), ["10"]);
+  assert.deepEqual(search({ kind: "Homework", group: "Week 15" }), ["3"]);
+  assert.deepEqual(search({ query: "wk5", sort: "title" }), ["2", "10"]);
+  assert.deepEqual(search({ sort: "module" }), ["2", "10", "3", "4"]);
+  assert.deepEqual(search({}), ["10", "2", "3", "4"]);
+});
+
+test("keeps lecture numbers separate from module and worksheet numbers", () => {
+  const items = [
+    source("1", { module_name: "Week 1" }),
+    source("2", { module_name: "Week 1" }),
+    source("3", { title: "Discussion 01", module_name: "Week 4", origin: "canvas_media" }),
+  ];
+  const matches = filterMaterials(items, { ...defaultFilters, query: "wk1 lec01" }, new Set());
+  assert.deepEqual(matches.map((row) => row.id), ["1"]);
+});
+
+test("keys stay out of guided, practice and unknown modes, including older imports", () => {
+  for (const mode of ["guided", "practice", "", null, undefined]) {
+    assert.equal(canReadMaterial(source("1"), mode), true);
+    for (const fields of [
+      { status: "parsing" }, { content_role: "solution_key" }, { title: "hw_2_soln.pdf" },
+      { module_name: "Exam answers" }, { folder_path: "Key/solutions/" }, { content_role: "new" },
+    ]) assert.equal(canReadMaterial(source("1", fields), mode), false);
+  }
+  for (const mode of ["open", "review"]) {
+    assert.equal(canReadMaterial(source("1", { content_role: "solution_key" }), mode), true);
+    assert.equal(canReadMaterial(source("1", { status: "failed" }), mode), false);
+  }
+});
+
+test("original links accept HTTPS public hosts, honor course identity and exclude secret-bearing URLs", () => {
+  const link = (url: string) => materialLink(url, "canvas_page", "42");
+  assert.equal(link("https://campus.example.edu/courses/42/pages/intro")?.hostname, "campus.example.edu");
+  for (const url of [
+    "javascript:alert(1)", "data:text/html,private", "//evil.example/", "http://example.org/", "https://localhost/",
+    "https://127.0.0.1/", "https://[::1]/", "https://user@example.org/", "https://example.org/courses/420/",
+    "https://example.org/courses/%34%33/", "https://example.org/#access_token=private",
+    "https://example.org/?verifier=private", "https://example.org/?access_token=private",
+    "https://example.org/\n", "https://example.org\\@bad.example/", "https://example.org:444/",
+  ]) assert.equal(link(url), null);
+  assert.equal(materialLink("https://example.org/", "upload_file", ""), null);
+  assert.equal(materialLink("https://drive.google.com.evil.example/", "drive_file", ""), null);
+  assert.equal(materialLink("https://docs.google.com/presentation/d/abc", "drive_file", "")?.hostname, "docs.google.com");
+});
+
+test("restores overlapping chunks, preserves page and transcript boundaries, and finds literal math", () => {
+  const text = Array.from({ length: 260 }, (_, i) => "Reading " + i + ".").join(" ");
+  const units = splitTextIntoChunks(text).map((part, index) => unit(index, part, { page_start: 3 }));
+  assert.ok(units.length > 1);
+  const passages = materialPassages([
+    ...units, unit(10, "Integral x^2 + (4)", { page_start: 4, page_end: 5 }),
+    unit(11, "From class", { t_start_ms: 0, t_end_ms: 95_000 }),
+  ], "Lecture");
+  assert.equal(passages.length, units.length + 2);
+  assert.equal(passages.slice(0, units.length).map((part) => part.text).join(""), text);
+  assert.equal(passages[1].unitId, "unit-1");
+  assert.equal(passages[units.length].location, "Pages 4–5");
+  assert.equal(passages[units.length + 1].location, "0:00–1:35");
+  assert.equal(passageSearch("X^2  + (4)")?.test(passages[units.length].text), true);
+  assert.equal(passageSearch(".*")?.test(text), false);
+  assert.equal(passageSearch("  "), null);
+});
+
+const params = { sourceId: "file", userId: "person", courseId: "course", canvasCourseId: "42", signal: new AbortController().signal };
+function fakeDb(handle: (table: string, query: URLSearchParams) => Response) {
+  return createClient("https://materials.invalid", "test-only", {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: async (input) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      return handle(url.pathname.split("/").at(-1) ?? "", url.searchParams);
+    } },
+  });
+}
+function page(rows: unknown[], count: number, from = 0) {
+  return Response.json(rows, { headers: { "content-range": `${from}-${from + rows.length - 1}/${count}` } });
+}
+
+test("library and reader cross server page caps while keeping every read inside the active user and course", async () => {
+  const calls: Array<[string, string | null]> = [];
+  const db = fakeDb((table, query) => {
+    assert.equal(query.get("user_id"), "eq.person");
+    assert.equal(query.get("course_id"), "eq.course");
+    const start = Number(query.get("offset"));
+    calls.push([table, query.get("offset")]);
+    if (table === "polya_course_policies") return Response.json([{ mode: "practice" }]);
+    if (table === "polya_sources") {
+      if (query.has("id")) {
+        assert.equal(query.get("id"), "eq.file");
+        return Response.json([{ ...source("file"), storage_path: "other/uploads/evil.pdf", canvas_url: "javascript:bad" }]);
+      }
+      assert.ok(!query.get("select")?.includes("storage_path"));
+      return page([source(String(start))], 2, start);
+    }
+    assert.equal(table, "polya_content_units");
+    assert.equal(query.get("source_id"), "eq.file");
+    assert.ok(!query.get("content_role")?.includes("solution_key"));
+    assert.equal(query.get("unit_type"), "in.(chunk,transcript_segment)");
+    return page([unit(start, "Body " + start, { page_start: start + 1 })], 3, start);
+  });
+  assert.equal((await courseMaterials(db, "person", "course")).length, 2);
+  const read = await openMaterial(db, params);
+  assert.ok(read.state === "ready");
+  assert.equal(read.passages[2].text, "Body 2");
+  assert.equal(read.original, null);
+  assert.equal(calls.length, 7);
+});
+
+test("a changed study mode or failed policy read prevents all content or storage fetches", async () => {
+  for (const mode of ["guided", "practice", "error"]) {
+    let reads = 0;
+    const db = fakeDb((table) => {
+      reads++;
+      if (table === "polya_course_policies") {
+        return mode === "error" ? Response.json({}, { status: 403 }) : Response.json([{ mode }]);
+      }
+      assert.equal(table, "polya_sources");
+      return Response.json([{ ...source("file", { content_role: "solution_key" }), storage_path: "person/uploads/file.pdf" }]);
+    });
+    if (mode === "error") await assert.rejects(openMaterial(db, params), /materials-unavailable/);
+    else assert.deepEqual(await openMaterial(db, params), { state: "restricted" });
+    assert.equal(reads, 2);
+  }
+});
+
+test("a page that repeats a row fails safely instead of looping or showing a partial document", async () => {
+  const db = fakeDb(() => page([source("same")], 3));
+  await assert.rejects(courseMaterials(db, "person", "course"), /materials-changed/);
+});
+
+test("missing, reprocessing or mismatched metadata never exposes a reader or original", async () => {
+  for (const rows of [[], [source("file", { status: "queued" })], [source("other")]]) {
+    let reads = 0;
+    const db = fakeDb((table) => {
+      reads++;
+      return Response.json(table === "polya_course_policies" ? [{ mode: "open" }] : rows);
+    });
+    assert.deepEqual(await openMaterial(db, params), { state: "unavailable" });
+    assert.equal(reads, 2);
+  }
+});
+
+test("private originals stay in the owning course and the text survives storage errors", async () => {
+  for (const path of ["person/course/file/original.pdf", "person/other/file/original.pdf", "person/uploads/../other.pdf"]) {
+    let signs = 0;
+    const db = fakeDb((table) => {
+      if (table === "polya_course_policies") return Response.json([{ mode: "guided" }]);
+      if (table === "polya_sources") return Response.json([{ ...source("file"), storage_path: path, canvas_url: null }]);
+      if (table === "polya_content_units") return page([unit(1, "Readable text")], 1);
+      signs++;
+      return Response.json({ message: "Unavailable" }, { status: 403 });
+    });
+    const result = await openMaterial(db, params);
+    assert.ok(result.state === "ready");
+    assert.equal(result.passages[0].text, "Readable text");
+    assert.equal(result.original, null);
+    assert.equal(signs, path === "person/course/file/original.pdf" ? 1 : 0);
+  }
+});

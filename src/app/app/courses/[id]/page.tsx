@@ -5,6 +5,8 @@ import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import ChatView from "@/components/chat/ChatView";
 import type { ChatMessage } from "@/components/chat/MessageBubble";
+import { isRecordId, materialRoles, FOCUS_TYPES, type MaterialSelection } from "../../../../../supabase/functions/_shared/material-focus.ts";
+import { canReadMaterial } from "../../../../../supabase/functions/_shared/material-access.ts";
 import { imagesFromMeta } from "../../../../../supabase/functions/_shared/chat-images.ts";
 import { storedVisuals } from "../../../../../supabase/functions/_shared/visual-turn.ts";
 import { buildPracticeSeed } from "../../../../../supabase/functions/_shared/study-seed.ts";
@@ -39,7 +41,7 @@ export default async function CoursePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ c?: string; practice?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { user, supabase, outage } = await getAuthenticatedAppUser();
   if (outage) {
@@ -49,12 +51,16 @@ export default async function CoursePage({
     return redirectToLogin();
   }
   const { id } = await params;
-  const { c: conversationId, practice: practiceId } = await searchParams;
+  const { c, practice, source, unit } = await searchParams;
+  if (c !== undefined && !isRecordId(c)) redirect(`/app/courses/${id}`);
+  const conversationId = isRecordId(c) ? c : undefined;
+  const practiceId = isRecordId(practice) ? practice : undefined;
 
   const [{ data: course, error: courseError }, { data: policy }, { data: recentRows }] = await Promise.all([
     supabase
       .from("polya_courses")
       .select("name, code, term_name")
+      .eq("user_id", user.id)
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -69,6 +75,7 @@ export default async function CoursePage({
       : supabase
           .from("polya_conversations")
           .select("id, title, last_message_at")
+          .eq("user_id", user.id)
           .eq("course_id", id)
           // Exam coach threads live on their exam's page.
           .is("exam_id", null)
@@ -89,17 +96,23 @@ export default async function CoursePage({
   // own sources so [n] citations keep resolving against the right evidence.
   let initialMessages: ChatMessage[] = [];
   if (conversationId) {
-    const { data: thread } = await supabase
+    const { data: thread, error: threadError } = await supabase
       .from("polya_conversations")
       .select("exam_id")
       .eq("id", conversationId)
+      .eq("course_id", id)
+      .eq("user_id", user.id)
       .maybeSingle();
-    if (thread?.exam_id) redirect(`/app/courses/${id}/study/${thread.exam_id}`);
-    const { data: rows } = await supabase
+    if (threadError) throw new Error("conversation-unavailable");
+    if (!thread) redirect(`/app/courses/${id}`);
+    if (thread.exam_id) redirect(`/app/courses/${id}/study/${thread.exam_id}`);
+    const { data: rows, error: messageError } = await supabase
       .from("polya_messages")
       .select("id, role, content, sources, meta")
       .eq("conversation_id", conversationId)
+      .eq("user_id", user.id)
       .order("created_at", { ascending: true });
+    if (messageError) throw new Error("conversation-unavailable");
     initialMessages = ((rows ?? []) as Array<ChatMessage & { id: string; sources: unknown; meta: unknown }>).map((row) => {
       const photos = imagesFromMeta(row.meta).map((path) => ({ path }));
       const visuals = row.role === "assistant" ? storedVisuals(row.meta) : [];
@@ -144,6 +157,32 @@ export default async function CoursePage({
     }
   }
 
+  const mode = (policy?.mode as string) ?? "guided";
+  let material: MaterialSelection | undefined;
+  const wantsMaterial = source !== undefined && !practiceId;
+  if (wantsMaterial && isRecordId(source) && (unit === undefined || isRecordId(unit))) {
+    const { data: reading } = await supabase.from("polya_sources")
+      .select("title, status, content_role, module_name, folder_path")
+      .eq("id", source).eq("course_id", id).eq("user_id", user.id).maybeSingle();
+    if (reading && canReadMaterial(reading, mode)) {
+      let query = supabase.from("polya_content_units")
+        .select("id, page_start").eq("source_id", source).eq("course_id", id).eq("user_id", user.id)
+        .in("unit_type", FOCUS_TYPES).in("content_role", materialRoles(mode));
+      if (unit) query = query.eq("id", unit);
+      const { data: passage } = await query.limit(1).maybeSingle();
+      if (passage) {
+        material = {
+          source_id: source,
+          title: reading.title,
+          ...(unit && { unit_id: unit, page: passage.page_start ?? undefined }),
+        };
+        if (!conversationId) initialInput = unit
+          ? "Help me work through this passage. What should I notice first?"
+          : "What are the main ideas in this reading? Ask me one question to check my understanding.";
+      }
+    }
+  }
+
   const recentConversations = toRecentConversations(
     (recentRows ?? []) as ConversationRow[],
     new Date(),
@@ -153,10 +192,14 @@ export default async function CoursePage({
     // Keyed by conversation: the chat's state starts from these props, so
     // moving between conversations (or back to a new one) must remount it.
     <ChatView
-      key={conversationId ?? (practiceId ? `practice-${practiceId}` : "new")}
+      key={[user.id, id, conversationId, practiceId, material?.source_id, material?.unit_id, wantsMaterial].join(":")}
+      userId={user.id}
+      practiceId={practiceId}
+      initialMaterial={material}
+      materialUnavailable={wantsMaterial && !material}
       courseId={id}
       courseName={course.name}
-      initialPolicyMode={(policy?.mode as string) ?? "guided"}
+      initialPolicyMode={mode}
       initialConversationId={conversationId}
       initialMessages={initialMessages}
       recentConversations={recentConversations}

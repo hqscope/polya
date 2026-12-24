@@ -65,6 +65,7 @@ export interface TutorStreamHandlers {
 export interface TutorRequest {
   course_id: string;
   message: string;
+  material?: { source_id: string; unit_id?: string };
   /** Paths of photos attached to this message. */
   images?: string[];
   conversation_id?: string;

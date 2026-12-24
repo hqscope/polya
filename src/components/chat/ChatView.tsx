@@ -4,6 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { BookOpen, X } from "lucide-react";
+import ConversationHistory from "@/components/chat/ConversationHistory";
+import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
+import { draftKey, threadLocation } from "@/lib/question-draft";
+import { useQuestionDraft } from "./useQuestionDraft";
 import { streamTutor, type MasteryVerdict, type TutorSource } from "@/lib/sse";
 import { track } from "@/lib/track";
 import MessageBubble, { type ChatMessage, type ChatVisual } from "@/components/chat/MessageBubble";
@@ -29,6 +34,10 @@ import {
 } from "@/lib/chat-failure";
 
 interface Props {
+  userId: string;
+  practiceId?: string;
+  initialMaterial?: MaterialSelection;
+  materialUnavailable?: boolean;
   courseId: string;
   courseName: string;
   initialPolicyMode: string;
@@ -58,6 +67,10 @@ const VERDICT_BADGE: Record<MasteryVerdict, { label: string; className: string }
 
 export default function ChatView({
   courseId,
+  userId,
+  practiceId,
+  initialMaterial,
+  materialUnavailable,
   courseName,
   initialPolicyMode,
   initialConversationId,
@@ -82,12 +95,18 @@ export default function ChatView({
   const [railIndex, setRailIndex] = useState<number | null>(null);
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const [busy, setBusy] = useState(false);
-  const [input, setInput] = useState(initialInput);
+  const [material, setMaterial] = useState(initialMaterial);
+  const draft = useQuestionDraft(userId, materialUnavailable ? null :
+    draftKey(courseId, initialConversationId, initialMaterial, practiceId), initialInput);
+  const { consume, returnIfEmpty, move, startFresh } = draft;
   // Lecture Mode: what the student can see in the room right now.
   const [lectureOpen, setLectureOpen] = useState(false);
   const [boardText, setBoardText] = useState("");
   // An open mastery check: the next send is the student's independent answer.
   const [masteryCheckId, setMasteryCheckId] = useState<string | null>(null);
+  const [checkAnswer, setCheckAnswer] = useState("");
+  const input = masteryCheckId ? checkAnswer : draft.value;
+  const setInput = masteryCheckId ? setCheckAnswer : draft.change;
   // Verdict badges keyed by the assistant message index they belong to.
   const [verdicts, setVerdicts] = useState<Record<number, MasteryVerdict>>({});
   const [failedTurn, setFailedTurn] = useState<FailedTurn | null>(null);
@@ -174,7 +193,8 @@ export default function ChatView({
       releasePhotos(attached);
       const sent: ChatMessage = { role: "user", content: trimmed, photos: attached.length > 0 ? attached : undefined };
       setMessages((prev) => [...prev, sent]);
-      setInput("");
+      if (mastery?.phase === "answer") setCheckAnswer("");
+      else if (!attempt && mastery?.phase !== "start") consume(trimmed);
       setStreaming("");
       setStreamingVisuals([]);
       setBusy(true);
@@ -184,6 +204,7 @@ export default function ChatView({
       let visuals: ChatVisual[] = [];
       let received: TutorSource[] = [];
       let verdict: MasteryVerdict | null = null;
+      let thread = conversationId;
       let settled = false;
       const controller = new AbortController();
       abortRef.current = controller;
@@ -212,7 +233,8 @@ export default function ChatView({
       const giveBack = () => {
         setMessages((prev) => (prev[prev.length - 1] === sent ? prev.slice(0, -1) : prev));
         if (typed) {
-          setInput((current) => (current.trim() ? current : trimmed));
+          if (mastery?.phase === "answer") setCheckAnswer((current) => (current.trim() ? current : trimmed));
+          else if (!controller.signal.aborted || abortRef.current === controller) returnIfEmpty(trimmed);
           restorePhotos(attached);
         }
       };
@@ -236,6 +258,10 @@ export default function ChatView({
             message: trimmed,
             ...(attached.length > 0 ? { images: attached.map((photo) => photo.path) } : {}),
             conversation_id: conversationId,
+            ...(material ? { material: {
+              source_id: material.source_id,
+              ...(material.unit_id ? { unit_id: material.unit_id } : {}),
+            } } : {}),
             attempt,
             mastery,
             context: lectureOpen && boardText.trim() ? boardText.trim() : undefined,
@@ -244,7 +270,10 @@ export default function ChatView({
             onSources: (payload) => {
               received = payload.sources;
               setPendingSources(payload.sources);
-              setConversationId(payload.conversation_id);
+              if (isRecordId(payload.conversation_id)) {
+                thread = payload.conversation_id;
+                setConversationId(thread);
+              }
               setPolicyMode(payload.policy_mode);
               setActiveCitation(null);
             },
@@ -269,6 +298,11 @@ export default function ChatView({
             },
             onDone: (payload) => {
               if (settled) return;
+              if (payload.message_id && thread && !controller.signal.aborted &&
+                  window.location.pathname === `/app/courses/${courseId}`) {
+                move(draftKey(courseId, thread, material));
+                window.history.replaceState(null, "", threadLocation(courseId, thread, material));
+              }
               setMessages((prev) => {
                 if (verdict) {
                   setVerdicts((v) => ({ ...v, [prev.length]: verdict! }));
@@ -307,7 +341,7 @@ export default function ChatView({
         fail();
       }
     },
-    [busy, courseId, conversationId, messages.length, lectureOpen, boardText, releasePhotos, restorePhotos],
+    [busy, courseId, conversationId, messages.length, lectureOpen, boardText, releasePhotos, restorePhotos, material, consume, move, returnIfEmpty],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
@@ -317,7 +351,7 @@ export default function ChatView({
   // this visit is cleared in place.
   const router = useRouter();
   const startNewConversation = useCallback(() => {
-    if (initialConversationId) {
+    if (initialConversationId || initialMaterial || materialUnavailable || practiceId) {
       router.push(`/app/courses/${courseId}`);
       return;
     }
@@ -330,11 +364,16 @@ export default function ChatView({
     setRailIndex(null);
     setViewing(null);
     setMasteryCheckId(null);
+    setCheckAnswer("");
+    setBoardText("");
+    setLectureOpen(false);
+    for (const photo of photos.items) photos.remove(photo.id);
     setVerdicts({});
     setFailedTurn(null);
-    setInput("");
+    window.history.replaceState(null, "", `/app/courses/${courseId}`);
+    startFresh(draftKey(courseId));
     inputRef.current?.focus();
-  }, [courseId, initialConversationId, router]);
+  }, [courseId, initialConversationId, initialMaterial, materialUnavailable, photos, practiceId, router, startFresh]);
 
   const retry = useCallback(() => {
     if (!failedTurn) return;
@@ -342,7 +381,10 @@ export default function ChatView({
   }, [failedTurn, send]);
 
   // Leaving the course mid-answer stops the stream.
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+  }, []);
 
   // "Check yourself": the tutor poses one related question to try unaided.
   const startMasteryCheck = useCallback(() => {
@@ -372,8 +414,9 @@ export default function ChatView({
         courseId={courseId}
         courseName={courseName}
         policyMode={policyMode}
-        actions={
-          messages.length > 0 ? (
+        actions={<>
+          <ConversationHistory courseId={courseId} userId={userId} current={conversationId} disabled={busy} />
+          {messages.length > 0 ? (
             <button
               type="button"
               onClick={startNewConversation}
@@ -385,8 +428,8 @@ export default function ChatView({
               </span>
               <span className="hidden sm:inline">New conversation</span>
             </button>
-          ) : null
-        }
+          ) : null}
+        </>}
       />
 
       <div className="flex min-h-0 flex-1">
@@ -399,14 +442,41 @@ export default function ChatView({
               {messages.length === 0 && !streaming ? (
                 <div className="flex flex-col items-center pt-16 text-center">
                   <p className="eyebrow">{courseName}</p>
-                  <h2 className="mt-3 text-[19px]">What are you working on?</h2>
-                  <p className="mt-2.5 max-w-sm text-[13px] leading-[1.65] text-ink2">
-                    Ask about a concept, a reading, or a problem you&apos;re
-                    stuck on. Polya answers from your course and works through
-                    it with you.
-                  </p>
+                  {material ? (
+                    <>
+                      <h2 className="mt-3 max-w-lg text-[19px] break-words">{material.title}</h2>
+                      <p className="mt-2.5 max-w-sm text-[13px] leading-[1.65] text-ink2">
+                        {material.unit_id ? "Start with the passage you chose. " : "Start with this reading. "}
+                        Edit the question below or choose a prompt.
+                      </p>
+                      <div className="mt-4 flex max-w-md flex-wrap justify-center gap-2">
+                        {[
+                          ["Find the main idea", "Help me identify the main idea. What detail supports it?"],
+                          ["Work through an example", "Guide me through one example from this reading. Pause so I can try the next step."],
+                          ["Quiz me", "Ask me one question about this reading. Wait for my attempt before giving feedback."],
+                        ].map(([label, prompt]) => (
+                          <button type="button" key={label} className="button-secondary min-h-9 rounded-lg px-3 py-1 text-[12.5px]"
+                            onClick={() => { setInput(prompt); inputRef.current?.focus(); }}>{label}</button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <h2 className="mt-3 text-[19px]">What are you working on?</h2>
+                      {materialUnavailable ? (
+                        <p role="status" className="mt-3 max-w-sm rounded-lg bg-rail p-3 text-[13px] text-ink2">
+                          That reading isn’t available here. <Link href={`/app/courses/${courseId}/materials`} className="font-semibold text-accent-ink underline">Choose another in Materials</Link>.
+                        </p>
+                      ) : (
+                        <p className="mt-2.5 max-w-sm text-[13px] leading-[1.65] text-ink2">
+                          Ask about a concept, a reading, or a problem you&apos;re stuck on.
+                          Polya answers from your course and works through it with you.
+                        </p>
+                      )}
+                    </>
+                  )}
 
-                  {recentConversations.length > 0 ? (
+                  {!material && recentConversations.length > 0 ? (
                     <section
                       aria-labelledby="recent-conversations"
                       className="mt-9 flex w-full max-w-sm flex-col gap-2 text-left"
@@ -504,6 +574,28 @@ export default function ChatView({
               }}
               className="mx-auto flex max-w-[660px] flex-col gap-[7px] rounded-[10px] border border-line bg-surface px-2.5 py-[9px] shadow-card focus-within:border-ink3"
             >
+              {material ? (
+                <div className="flex min-w-0 items-center gap-2 rounded-lg bg-accent-soft py-1 pr-1 pl-2 text-[12px] text-accent-ink">
+                  <BookOpen size={15} aria-hidden className="shrink-0" />
+                  <span className="min-w-0 flex-1 truncate" title={material.title}>
+                    {material.unit_id ? "Passage" : "Reading"}{material.page ? ` · p. ${material.page}` : ""} · {material.title}
+                  </span>
+                  <button type="button" aria-label="Remove reading" title="Search the whole course" disabled={busy}
+                    className="flex size-8 shrink-0 items-center justify-center rounded-md hover:bg-surface disabled:opacity-50"
+                    onClick={() => {
+                      setMaterial(undefined);
+                      setFailedTurn(null);
+                      move(draftKey(courseId, conversationId), draft.value === initialInput ? "" : draft.value);
+                      const url = new URL(window.location.href);
+                      url.searchParams.delete("source");
+                      url.searchParams.delete("unit");
+                      window.history.replaceState(null, "", url);
+                      inputRef.current?.focus();
+                    }}>
+                    <X size={15} aria-hidden />
+                  </button>
+                </div>
+              ) : null}
               {lectureOpen ? (
                 <div className="flex flex-col gap-1 rounded-md bg-accent-soft/40 px-1.5 pt-1.5 pb-1">
                   <label
@@ -523,12 +615,21 @@ export default function ChatView({
                 </div>
               ) : null}
               <PhotoTray photos={photos} />
+              {!answeringCheck && draft.restored ? (
+                <div className="flex items-center justify-between gap-2 rounded-md bg-rail px-2 text-[12px] text-ink2">
+                  <span role="status">Draft restored from this tab</span>
+                  <button type="button" className="min-h-8 cursor-pointer font-semibold text-ink underline"
+                    onClick={() => { draft.change(""); inputRef.current?.focus(); }}>
+                    Discard draft
+                  </button>
+                </div>
+              ) : null}
               <textarea
                 ref={inputRef}
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter" && !event.shiftKey) {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                     event.preventDefault();
                     submitTyped();
                   }
@@ -557,7 +658,7 @@ export default function ChatView({
                     </span>
                     <button
                       type="button"
-                      onClick={() => setMasteryCheckId(null)}
+                      onClick={() => { setCheckAnswer(""); setMasteryCheckId(null); }}
                       className="shrink-0 cursor-pointer text-[11px] text-ink3 underline hover:text-ink"
                     >
                       skip the check
