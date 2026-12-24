@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { BookOpen, Bookmark, Search, X } from "lucide-react";
 import ConversationHistory from "@/components/chat/ConversationHistory";
 import FindInChat from "./FindInChat";
+import MaterialPrompts from "./MaterialPrompts";
 import QuestionStarter from "./QuestionStarter";
 import findStyles from "./FindInChat.module.css";
 import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
@@ -537,16 +538,13 @@ export default function ChatView({
                         {material.unit_id ? "Start with the passage you chose. " : "Start with this reading. "}
                         Edit the question below or choose a prompt.
                       </p>
-                      <div className="mt-4 flex max-w-md flex-wrap justify-center gap-2">
-                        {[
-                          ["Find the main idea", "Help me identify the main idea. What detail supports it?"],
-                          ["Work through an example", "Guide me through one example from this reading. Pause so I can try the next step."],
-                          ["Quiz me", "Ask me one question about this reading. Wait for my attempt before giving feedback."],
-                        ].map(([label, prompt]) => (
-                          <button type="button" key={label} className="button-secondary min-h-9 rounded-lg px-3 py-1 text-[12.5px]"
-                            onClick={() => { setInput(prompt); inputRef.current?.focus(); }}>{label}</button>
-                        ))}
-                      </div>
+                      {!busy && !answeringCheck && (
+                        <MaterialPrompts draft={draft.value} pristine={draft.pristine} onCompose={(text) => {
+                          const box = inputRef.current;
+                          if (text && box?.value === draft.value) change(text);
+                          box?.focus();
+                        }} />
+                      )}
                     </>
                   ) : readiness !== undefined ? (
                     <CourseReadiness courseId={courseId} courseName={courseName} counts={readiness}

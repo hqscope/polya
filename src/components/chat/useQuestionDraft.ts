@@ -70,5 +70,6 @@ export function useQuestionDraft(owner: string, initialKey: string | null, initi
     return key.current && readDraft(owner, key.current) === text ? "ready" : "unsaved";
   }
 
-  return { value, restored: restored !== null, change, consume, returnIfEmpty, move, startFresh, resumeStatus };
+  const pristine = edit === null && restored === null;
+  return { value, pristine, restored: restored !== null, change, consume, returnIfEmpty, move, startFresh, resumeStatus };
 }
