@@ -3,11 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import PracticeClock from "@/components/study/PracticeClock";
+import { ConfidencePicker, ConfidenceRecap, ConfidenceReflection } from "@/components/study/PracticeConfidence";
 import QuestionCard from "@/components/study/QuestionCard";
 import ReviewSheet, { ReviewNoteButton, useReviewSheet } from "@/components/study/ReviewSheet";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import type { PracticeMinutes } from "@/lib/practice-clock";
+import { confidenceSummary, type Confidence } from "@/lib/practice-confidence";
 import type { PracticeItem } from "@/lib/practice-set";
 import { reviewScore } from "@/lib/review-queue";
 import type { TutorSource } from "@/lib/sse";
@@ -34,13 +36,15 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   const [budget, setBudget] = useState(timerMinutes);
   // Scoped to this open set. No browser storage or grading on skip.
   const [drafts, setDrafts] = useState<ReadonlyMap<string, PartResponse[]>>(new Map());
-  const [missedOnly, setMissedOnly] = useState(false);
+  const [predictions, setPredictions] = useState<ReadonlyMap<string, Confidence>>(new Map());
+  const [filter, setFilter] = useState<"all" | "missed" | "confidence">("all");
   const [answers, setAnswers] = useState<ReadonlyMap<string, { graded: GradedAttempt; responses: PartResponse[] }>>(new Map());
   const sheet = useReviewSheet();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const firstReflection = useRef<HTMLButtonElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
   const closeViewer = useCallback(() => setViewing(null), []);
@@ -50,6 +54,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   const missed = items.flatMap((q, i) => answers.get(q.id)?.graded.all_correct === false
     ? [{ id: q.id, number: i + 1, topic: topicTitle(q.topic_id) }] : []);
   const right = answers.size - missed.length;
+  const confidence = confidenceSummary(items, predictions, answers);
   const backLabel = previousScores ? "Back to review queue" : from === "mock" ? "Back to your report" : "Back to your coach";
   const previous = previousScores?.get(question?.id);
 
@@ -57,6 +62,10 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
     scroller.current?.scrollTo({ top: 0 });
     heading.current?.focus({ preventScroll: true });
   }, [question]);
+
+  useEffect(() => {
+    if (filter === "confidence") firstReflection.current?.focus();
+  }, [filter]);
 
   function advance() {
     setViewing(null);
@@ -66,10 +75,18 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   function revisit(first: PracticeItem) {
     setViewing(null);
     setExpanded(null);
-    setMissedOnly(false);
+    setFilter("all");
     setBudget(undefined);
     setQueue([first, ...skipped.filter((q) => q.id !== first.id)]);
     setIndex(0);
+  }
+
+  function review(mode: "missed" | "confidence") {
+    const next = mode === filter ? "all" : mode;
+    setViewing(null);
+    const first = next === "missed" ? missed[0]?.id : next === "confidence" ? [...confidence.revisit][0] : null;
+    setExpanded(first ?? null);
+    setFilter(next);
   }
 
   function onGraded(result: GradedAttempt, responses: PartResponse[]) {
@@ -156,6 +173,15 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                 onCite={(n) => setViewing(graded?.sources.find((s) => s.n === n) ?? null)}
                 onReported={() => onReported(question.id)}
                 talkThrough={false}
+                beforeCheck={
+                  <ConfidencePicker value={predictions.get(question.id)} disabled={checking}
+                    onChange={(value) => {
+                      const next = new Map(predictions);
+                      if (value) next.set(question.id, value);
+                      else next.delete(question.id);
+                      setPredictions(next);
+                    }} />
+                }
               />
               {graded ? (
                 <>
@@ -190,25 +216,24 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
               ) : null}
               {missed.length ? (
                 <button type="button" className="button-secondary cursor-pointer self-start"
-                  aria-pressed={missedOnly} onClick={() => {
-                    setViewing(null);
-                    setExpanded(missedOnly ? null : missed[0].id);
-                    setMissedOnly(!missedOnly);
-                  }}>
-                  {missedOnly ? "Show all questions" : `Review missed questions (${missed.length})`}
+                  aria-pressed={filter === "missed"} onClick={() => review("missed")}>
+                  {filter === "missed" ? "Show all questions" : `Review missed questions (${missed.length})`}
                 </button>
               ) : null}
+              <ConfidenceRecap summary={confidence} reviewing={filter === "confidence"} toggle={() => review("confidence")} />
               <ReviewSheet items={missed} sheet={sheet} />
               <ol className="m-0 list-none rounded-[10px] border border-line-soft bg-rail px-4 py-1">
                 {items.map((q, i) => {
                   const answer = answers.get(q.id);
-                  if (missedOnly && (!answer || answer.graded.all_correct)) return null;
+                  if (filter === "missed" && (!answer || answer.graded.all_correct)) return null;
+                  if (filter === "confidence" && !confidence.revisit.has(q.id)) return null;
                   const open = expanded === q.id;
                   const before = previousScores?.get(q.id);
                   return (
                     <li key={q.id} className="border-b border-line-soft last:border-0">
                       <button
                         type="button"
+                        ref={filter === "confidence" && open ? firstReflection : undefined}
                         aria-expanded={answer ? open : undefined}
                         className="flex w-full cursor-pointer items-baseline gap-3 py-3 text-left text-[13px] hover:text-accent-ink"
                         onClick={() => {
@@ -236,16 +261,19 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                       </button>
                       {answer && open ? (
                         <div className="pb-5">
-                          <QuestionCard
-                            question={q}
-                            courseId={courseId}
-                            graded={answer.graded}
-                            initialResponses={answer.responses}
-                            onGraded={() => undefined}
-                            onCite={(n) => setViewing(answer.graded.sources.find((s) => s.n === n) ?? null)}
-                            onReported={() => onReported(q.id)}
-                          />
-                          {answer.graded.all_correct === false ? <ReviewNoteButton sheet={sheet} id={q.id} /> : null}
+                          <ConfidenceReflection key={filter} question={q}
+                            prediction={filter === "confidence" ? predictions.get(q.id) : undefined}>
+                            <QuestionCard
+                              question={q}
+                              courseId={courseId}
+                              graded={answer.graded}
+                              initialResponses={answer.responses}
+                              onGraded={() => undefined}
+                              onCite={(n) => setViewing(answer.graded.sources.find((s) => s.n === n) ?? null)}
+                              onReported={() => onReported(q.id)}
+                            />
+                            {answer.graded.all_correct === false ? <ReviewNoteButton sheet={sheet} id={q.id} /> : null}
+                          </ConfidenceReflection>
                         </div>
                       ) : null}
                     </li>

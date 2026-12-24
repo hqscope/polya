@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import MathText from "@/components/MathText";
 import MessageBubble from "@/components/chat/MessageBubble";
@@ -38,6 +38,8 @@ interface Props {
   talkThrough?: boolean;
   /** Fold the worked solution away until it's opened. */
   explanationCollapsed?: boolean;
+  /** Optional practice reflection, kept separate from the graded responses. */
+  beforeCheck?: ReactNode;
 }
 
 export default function QuestionCard({
@@ -52,6 +54,7 @@ export default function QuestionCard({
   onDraftChange,
   talkThrough = true,
   explanationCollapsed = false,
+  beforeCheck,
 }: Props) {
   const name = useId();
   const [drafts, setDrafts] = useState<Draft[]>(() => draftsFromResponses(question.parts, initialResponses));
@@ -143,6 +146,7 @@ export default function QuestionCard({
         </p>
       ) : null}
 
+      {!graded && beforeCheck}
       {!graded ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <button
@@ -177,6 +181,7 @@ export default function QuestionCard({
             {talkThrough ? (
               <Link
                 href={`/app/courses/${courseId}?practice=${question.id}`}
+                prefetch={false}
                 className="text-[12.5px] font-semibold text-accent-ink hover:underline"
               >
                 Talk it through with Polya →
