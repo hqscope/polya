@@ -61,5 +61,14 @@ export function useQuestionDraft(owner: string, initialKey: string | null, initi
     setEdit(null);
   }, []);
 
-  return { value, restored: restored !== null, change, consume, returnIfEmpty, move, startFresh };
+  // Check on the click, including changes to the expiry or storage permissions
+  // since the last render. A pristine exercise seed can be recreated on return.
+  function resumeStatus(target: string) {
+    if (key.current === target) return "current";
+    const text = latest.current ?? value;
+    if (!text.trim() || (latest.current === null && restored === null && text === initialText)) return "ready";
+    return key.current && readDraft(owner, key.current) === text ? "ready" : "unsaved";
+  }
+
+  return { value, restored: restored !== null, change, consume, returnIfEmpty, move, startFresh, resumeStatus };
 }

@@ -8,8 +8,10 @@ import {
   conversationPinsKey, historyRow, matchingThreads, pinnedThreads, setThreadPin, type HistoryRow,
 } from "@/lib/conversation-history";
 import type { SavedAnswer } from "@/lib/saved-answers";
+import type { CourseDraft } from "@/lib/question-draft";
 import type { SavedAnswers } from "./useSavedAnswers";
 import SavedAnswerResults from "./SavedAnswerResults";
+import DraftResults from "./DraftResults";
 
 // Search all loaded titles, but keep the number of links and buttons in
 // the initial tab order bounded for courses spanning several semesters.
@@ -22,6 +24,7 @@ interface Props {
   disabled: boolean;
   saved: SavedAnswers;
   keepDraft: boolean;
+  onResume: (target: CourseDraft) => string | null;
   canJump: (answer: SavedAnswer) => boolean;
   onJump: (answer: SavedAnswer) => void;
 }
@@ -31,7 +34,7 @@ export default function ConversationHistory(props: Props) {
   return (
     <>
       <button type="button" disabled={props.disabled} aria-haspopup="dialog" aria-label="Conversation history"
-        title="Conversation history and saved answers" onClick={() => setOpen(true)}
+        title="Conversation history, saved answers and drafts" onClick={() => setOpen(true)}
         className="button-secondary flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[12.5px] disabled:opacity-50">
         <History size={15} aria-hidden />
         <span className="hidden xl:inline">History</span>
@@ -41,11 +44,14 @@ export default function ConversationHistory(props: Props) {
   );
 }
 
-function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, onJump, onDismiss }: Props & { onDismiss: () => void }) {
+function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, onJump, onResume, onDismiss }: Props & { onDismiss: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
-  const [showSaved, setShowSaved] = useState(false);
+  const [view, setView] = useState<"threads" | "saved" | "drafts">("threads");
+  const showSaved = view === "saved";
+  const showDrafts = view === "drafts";
   const [answerText, setAnswerText] = useState("");
+  const [draftText, setDraftText] = useState("");
   const [rows, setRows] = useState<HistoryRow[]>([]);
   const [filter, setFilter] = useState("");
   const [visible, setVisible] = useState(PAGE_SIZE);
@@ -157,27 +163,33 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
           <button type="button" aria-label="Close conversation history" onClick={onDismiss}
             className="flex size-9 items-center justify-center rounded-md text-ink2 hover:bg-rail"><X size={17} aria-hidden /></button>
         </div>
-        <div role="group" aria-label="History view" className="mx-5 mb-3 flex shrink-0 gap-1 rounded-lg bg-rail p-1 text-xs font-medium text-ink2">
-          <button type="button" aria-pressed={!showSaved} onClick={() => setShowSaved(false)}
+        <div role="group" aria-label="History view" className="mx-3 mb-3 flex shrink-0 gap-1 rounded-lg bg-rail p-1 text-xs font-medium text-ink2 sm:mx-5">
+          <button type="button" aria-pressed={view === "threads"} onClick={() => setView("threads")}
             className="min-h-8 flex-1 rounded-md aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-card">Conversations</button>
-          <button type="button" aria-pressed={showSaved} onClick={() => setShowSaved(true)}
+          <button type="button" aria-pressed={showSaved} onClick={() => setView("saved")}
             className="flex min-h-8 flex-1 items-center justify-center gap-1 rounded-md aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-card">
             <Bookmark size={14} className="hidden sm:inline" aria-hidden />
             Saved answers {saved.ids.length > 0 && <span aria-hidden className="text-[11px] text-ink2">{saved.ids.length}</span>}
           </button>
+          <button type="button" aria-pressed={showDrafts} onClick={() => setView("drafts")}
+            className="min-h-8 flex-1 rounded-md aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-card">Drafts</button>
         </div>
         <label className="mx-5 flex shrink-0 items-center gap-2 rounded-lg border border-line px-3 focus-within:border-accent">
           <Search className="shrink-0 text-ink3" size={16} aria-hidden />
-          <input type="search" value={showSaved ? answerText : text}
+          <input type="search" value={showDrafts ? draftText : showSaved ? answerText : text}
             onChange={(e) => {
-              if (showSaved) setAnswerText(e.target.value);
+              if (showDrafts) setDraftText(e.target.value);
+              else if (showSaved) setAnswerText(e.target.value);
               else { setText(e.target.value); restartList(); }
             }}
-            aria-label={showSaved ? "Search saved answers" : "Search conversation titles"}
-            placeholder={showSaved ? "Search answers or titles" : "Search titles"}
+            aria-label={showDrafts ? "Search drafts" : showSaved ? "Search saved answers" : "Search conversation titles"}
+            placeholder={showDrafts ? "Search drafts in this tab" : showSaved ? "Search answers or titles" : "Search titles"}
+            autoComplete="off"
             className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
         </label>
-        {showSaved ? <SavedAnswerResults courseId={courseId} userId={userId} now={now} saved={saved}
+        {showDrafts ? <DraftResults courseId={courseId} userId={userId} text={draftText}
+          onResume={onResume} onDismiss={onDismiss} /> :
+        showSaved ? <SavedAnswerResults courseId={courseId} userId={userId} now={now} saved={saved}
           keepDraft={keepDraft} canJump={canJump} onJump={onJump} text={answerText} onDismiss={onDismiss} /> : <>
           <div className="mx-5 my-1 flex shrink-0 items-center justify-between gap-2 text-xs text-ink2">
             <span role="status">

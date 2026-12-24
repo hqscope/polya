@@ -470,6 +470,20 @@ export default function ChatView({
           )}
           <ConversationHistory courseId={courseId} userId={userId} current={conversationId} disabled={busy}
             saved={saved} keepDraft={!!input.trim() || !!boardText.trim() || answeringCheck || photos.items.length > 0 || !!failedTurn}
+            onResume={(target) => {
+              if (busy || answeringCheck) return "Finish your current turn or check before opening a draft.";
+              const status = draft.resumeStatus(target.key);
+              if (status === "current") {
+                requestAnimationFrame(() => inputRef.current?.focus());
+                return null;
+              }
+              if (photos.items.length || boardText.trim() || failedTurn) {
+                return "Finish your current question first. Photos, board notes and failed turns stay on this page.";
+              }
+              if (status === "unsaved") return "Your current question hasn’t been saved in this tab. Copy it somewhere safe or send it first.";
+              window.location.assign(target.href);
+              return null;
+            }}
             canJump={(answer) => answer.thread === conversationId && answerIndex(messages, answer.id) !== null}
             onJump={(answer) => {
               setFinding(false);

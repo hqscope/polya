@@ -1,5 +1,5 @@
 import { TUTOR_MESSAGE_MAX_CHARS } from "../../supabase/functions/_shared/tutor-limits.ts";
-import type { MaterialFocus } from "../../supabase/functions/_shared/material-focus.ts";
+import { isRecordId, type MaterialFocus } from "../../supabase/functions/_shared/material-focus.ts";
 
 // A bounded, tab-local list. Only the editable question goes in storage.
 // No attachments, board notes, tutor replies, source titles or check answers.
@@ -51,6 +51,41 @@ function records(store: TabStore | null, owner: string, now: number): Entry[] {
 
 export function readDraft(owner: string, key: string, store = browserStore(), now = Date.now()): string | null {
   return records(store, owner, now).find((item) => item.key === key)?.text ?? null;
+}
+
+export type CourseDraft = Entry & { label: string; href: string };
+
+function draftParts(ids: unknown): ids is (string | null)[] {
+  return Array.isArray(ids) && ids.length === 5 && ids.every((id: unknown) => id === null || isRecordId(id));
+}
+
+/** Rebuild a course URL from known IDs. A tab may hold unrelated courses,
+ * malformed keys, or a target that is no longer available on the server. */
+export function courseDrafts(owner: string, course: string, store = browserStore(), now = Date.now()): CourseDraft[] {
+  if (!isRecordId(owner) || !isRecordId(course)) return [];
+  const drafts: CourseDraft[] = [];
+  const seen = new Set<string>();
+  for (const entry of records(store, owner, now)) {
+    if (seen.has(entry.key) || entry.key.length > 200) continue;
+    let ids: unknown;
+    try { ids = JSON.parse(entry.key); } catch { continue; }
+    if (!draftParts(ids) || ids[0] !== course || JSON.stringify(ids) !== entry.key) continue;
+    const [, thread, source, unit, practice] = ids;
+    if ((unit && !source) || (practice && (thread || source))) continue;
+    seen.add(entry.key);
+    const query = new URLSearchParams();
+    if (thread) query.set("c", thread);
+    if (source) query.set("source", source);
+    if (unit) query.set("unit", unit);
+    if (practice) query.set("practice", practice);
+    const label = practice ? "Practice" : unit ? "Passage" : source ? "Reading" : "New question";
+    drafts.push({
+      ...entry,
+      label: thread ? (source ? `Follow-up · ${label}` : "Follow-up") : label,
+      href: `/app/courses/${course}${query.size ? `?${query}` : ""}`,
+    });
+  }
+  return drafts;
 }
 
 export function saveDraft(owner: string, key: string, text: string, store = browserStore(), now = Date.now()): boolean {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  clearDrafts, draftKey, DRAFT_MAX_AGE, DRAFT_STORAGE, readDraft, saveDraft, threadLocation,
+  clearDrafts, courseDrafts, draftKey, DRAFT_MAX_AGE, DRAFT_STORAGE, readDraft, saveDraft, threadLocation,
 } from "../src/lib/question-draft.ts";
 
 const now = Date.parse("2026-12-24T09:00:00.000Z");
@@ -17,6 +17,53 @@ function tab() {
     removeItem: (key: string) => { data.delete(key); },
   };
 }
+
+const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const [user, course, thread, source, unit, practice] = [1, 2, 3, 4, 5, 6].map(uuid);
+
+test("draft history opens the original context without putting a question in the URL", () => {
+  const store = tab();
+  const cases = [
+    [draftKey(course), "New question", ""],
+    [draftKey(course, thread), "Follow-up", `?c=${thread}`],
+    [draftKey(course, undefined, { source_id: source }), "Reading", `?source=${source}`],
+    [draftKey(course, undefined, { source_id: source, unit_id: unit }), "Passage", `?source=${source}&unit=${unit}`],
+    [draftKey(course, thread, { source_id: source, unit_id: unit }), "Follow-up · Passage", `?c=${thread}&source=${source}&unit=${unit}`],
+    [draftKey(course, undefined, undefined, practice), "Practice", `?practice=${practice}`],
+  ];
+  for (const [key] of cases) saveDraft(user, key, text, store, now);
+  const history = courseDrafts(user, course, store, now);
+  assert.deepEqual(history, cases.reverse().map(([key, label, query]) => ({
+    key, label, text, at: now, href: `/app/courses/${course}${query}`,
+  })));
+  saveDraft(user, history[2].key, "", store, now);
+  assert.ok(!courseDrafts(user, course, store, now).some((row) => row.key === history[2].key));
+});
+
+test("draft history excludes other accounts and courses, expired edits and blocked storage", () => {
+  const store = tab();
+  saveDraft(user, draftKey(course), text, store, now);
+  saveDraft(user, draftKey(uuid(9)), "Another course", store, now);
+  assert.equal(courseDrafts(user, course, store, now + DRAFT_MAX_AGE - 1).length, 1);
+  assert.deepEqual(courseDrafts(user, course, store, now + DRAFT_MAX_AGE), []);
+  assert.deepEqual(courseDrafts(uuid(8), course, store, now), []);
+  assert.deepEqual(courseDrafts(user, course, null, now), []);
+  assert.deepEqual(courseDrafts(user, course, { ...store, getItem() { throw new Error("blocked"); } }, now), []);
+});
+
+test("draft history skips malformed keys and impossible context mixes without hiding valid questions", () => {
+  const store = tab();
+  const keys = [
+    "not JSON", " " + draftKey(course), JSON.stringify([course]),
+    draftKey(course, "../other?redirect=1"), draftKey(course, thread, { source_id: source + "#foo" }),
+    JSON.stringify([course, null, null, unit, null]), JSON.stringify([course, thread, null, null, practice]),
+    JSON.stringify([course, null, source, null, practice]), draftKey(course), draftKey(course),
+  ];
+  const entries = keys.map((key) => ({ key, text, at: now }));
+  entries.unshift({ key: draftKey(course, thread), text: "password=example", at: now });
+  store.setItem(DRAFT_STORAGE, JSON.stringify({ owner: user, entries }));
+  assert.deepEqual(courseDrafts(user, course, store, now).map((r) => r.key), [draftKey(course)]);
+});
 
 test("preserves the exact unsent question only for the matching account in that tab", () => {
   const store = tab();
