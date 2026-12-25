@@ -834,7 +834,7 @@ export default function ChatView({
                 }
                 className="max-h-[120px] min-h-[22px] resize-none border-none bg-transparent px-1 pt-1 text-[13.5px] leading-normal outline-none placeholder:text-ink3"
               />
-              <div className="relative flex flex-wrap items-center gap-2 sm:gap-2.5">
+              <div className="relative flex flex-wrap items-center gap-1.5 sm:gap-2.5">
                 <AddPhotoButton photos={photos} disabled={busy} compact={messages.length > 0} />
                 <ComposerMore photos={photos} disabled={busy} compact={messages.length > 0} extra={answeringCheck ? undefined : {
                   name: "board", label: "In class now", detail: "Ask using the example on the board", Icon: Presentation,

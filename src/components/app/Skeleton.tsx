@@ -16,3 +16,18 @@ export function LoadingStatus({ label }: { label: string }) {
     </p>
   );
 }
+
+/** Stands in for the course's top bar at its real height: one row, or two on phones. */
+export function CourseHeaderSkeleton() {
+  return (
+    <div className="shrink-0 border-b border-line px-3 sm:px-[18px]">
+      <div className="flex h-[46px] items-center justify-between">
+        <SkeletonBar className="h-3.5 w-44" />
+        <SkeletonBar className="h-3.5 w-40 max-md:hidden" />
+      </div>
+      <div className="flex h-9 items-center md:hidden">
+        <SkeletonBar className="h-3.5 w-40" />
+      </div>
+    </div>
+  );
+}

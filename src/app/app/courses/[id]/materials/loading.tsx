@@ -1,10 +1,11 @@
-import { LoadingStatus, SkeletonBar } from "@/components/app/Skeleton";
+import { CourseHeaderSkeleton, LoadingStatus, SkeletonBar } from "@/components/app/Skeleton";
 
 // Shown while a course's materials page loads.
 export default function MaterialsLoading() {
   return (
     <div className="h-full overflow-hidden">
       <LoadingStatus label="Loading course materials…" />
+      <CourseHeaderSkeleton />
       <div className="mx-auto flex max-w-[640px] flex-col gap-7 px-5 pt-9 pb-14 sm:px-8">
         <div className="flex flex-col gap-2.5 border-b border-line pb-[18px]">
           <SkeletonBar className="h-3 w-24" />

@@ -3,6 +3,7 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import CitationPill from "@/components/chat/CitationPill";
+import MathText from "@/components/MathText";
 import DistributionExplorer from "@/components/visuals/DistributionExplorer";
 import Flashcards from "@/components/visuals/Flashcards";
 import FunctionPlot from "@/components/visuals/FunctionPlot";
@@ -68,11 +69,11 @@ export default function Visual({ spec, logRef, onCite, activeCitation }: Props) 
   return (
     <figure className="my-3 rounded-lg border border-line bg-surface px-3.5 py-3" aria-label={spec.title}>
       <figcaption className="mb-2">
-        <span className="text-[13.5px] font-semibold text-ink">{spec.title}</span>
+        <span className="text-[13.5px] font-semibold text-ink"><MathText text={spec.title} /></span>
         {spec.cite.map((n) => (
           <CitationPill key={n} n={n} active={activeCitation === n} onClick={onCite} />
         ))}
-        <span className="mt-0.5 block text-[12.5px] leading-normal text-ink3">{spec.summary}</span>
+        <span className="mt-0.5 block text-[12.5px] leading-normal text-ink3"><MathText text={spec.summary} /></span>
       </figcaption>
       <RenderGuard fallback={<p className="m-0 whitespace-pre-wrap text-[13px] text-ink2">{textVersion}</p>} onError={() => {
         if (ref) logVisualEvent(ref, { event: "render_error", errorCode: "render_failed" });

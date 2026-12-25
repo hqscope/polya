@@ -77,3 +77,11 @@ export function splitMath(text: string): MathSegment[] {
   if (text.length > textStart) segments.push({ kind: "text", text: text.slice(textStart) });
   return segments;
 }
+
+const SMALLEST_FIT = 0.75;
+
+/** How much to shrink a displayed equation so all of it shows. One that would get too small to read scrolls instead. */
+export function fitScale(available: number, needed: number): number {
+  const scale = Math.floor((available / needed) * 100) / 100;
+  return scale >= SMALLEST_FIT && scale < 1 ? scale : 1;
+}

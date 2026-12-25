@@ -78,6 +78,7 @@ function QuestionBlock({ question, shared }: { question: CoachQuestion; shared: 
         }}
         onReported={() => undefined}
         talkThrough={false}
+        secondTry={false}
         explanationCollapsed
       />
     </section>
@@ -241,7 +242,7 @@ export default function CoachThread({
       {waiting ? (
         <div role="status" className="flex items-center gap-[9px] text-[12.5px] text-ink3">
           <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent" aria-hidden />
-          {status ? STATUS_COPY[status] : "Thinking…"}
+          {status ? STATUS_COPY[status] : "Working on your answer…"}
         </div>
       ) : null}
     </div>

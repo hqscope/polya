@@ -48,7 +48,8 @@ export interface ParseOptions {
   /**
    * The text is still arriving. Unlocks the partial shapes that only make
    * sense mid-answer: an unclosed display-math run holds the rest together,
-   * and a lone `| a | b |` header line shows as a table before its rows.
+   * a lone `| a | b |` header line shows as a table before its rows, and
+   * half-written math or bold never shows its raw marks.
    */
   streaming?: boolean;
 }
@@ -534,12 +535,25 @@ const EM_UNDER_RE = /(?<![\p{L}\p{N}_])_([^\s_](?:[^_]*[^\s_])?)_(?![\p{L}\p{N}_
 const LINK_RE = /\[([^\]\n]+)\]\(([^()\s]+)\)/g;
 const SAFE_HREF_RE = /^(https?:\/\/|mailto:)/i;
 
-export function parseInline(text: string): MdInline[] {
-  const { masked, atoms } = maskAtoms(text.replace(PLACEHOLDER_RE, ""));
-  return mergeText(parseSpans(masked, 0, atoms));
+// A formula this long without its closer was probably never going to get one.
+const MAX_HELD_MATH = 600;
+
+export function parseInline(text: string, options: ParseOptions = {}): MdInline[] {
+  const streaming = Boolean(options.streaming);
+  const { masked, atoms } = maskAtoms(text.replace(PLACEHOLDER_RE, ""), streaming);
+  return mergeText(parseSpans(streaming ? closeBold(masked) : masked, 0, atoms));
 }
 
-function maskAtoms(text: string): { masked: string; atoms: Atom[] } {
+/** Bold text whose closing ** hasn't arrived yet reads as bold already. */
+function closeBold(text: string): string {
+  if ((text.match(/\*\*/g)?.length ?? 0) % 2 === 0) return text;
+  if (text.endsWith("**")) return text.slice(0, -2);
+  // "2 ** 3" is a power, not bold.
+  if (/^\s/.test(text.slice(text.lastIndexOf("**") + 2))) return text;
+  return `${text.replace(/\*+$/, "").trimEnd()}**`;
+}
+
+function maskAtoms(text: string, streaming: boolean): { masked: string; atoms: Atom[] } {
   const atoms: Atom[] = [];
   let masked = "";
   // Like splitMath: once an opener has no closer, nothing after it is math.
@@ -564,6 +578,8 @@ function maskAtoms(text: string): { masked: string; atoms: Atom[] } {
     if (opener) {
       const close = text.indexOf(MATH_CLOSER[opener]!, i + 2);
       if (close === -1) {
+        // Still arriving: the formula shows once it's whole.
+        if (streaming && text.length - i <= MAX_HELD_MATH) break;
         mathOn = false;
         masked += opener;
         i += 2;
@@ -575,6 +591,7 @@ function maskAtoms(text: string): { masked: string; atoms: Atom[] } {
       i = close + 2;
       continue;
     }
+    if (streaming && ch === "\\" && i === text.length - 1) break;
     if (ch === "\\" && ESCAPABLE.has(text[i + 1] ?? "")) {
       place({ kind: "char", text: text[i + 1]! }, text.slice(i, i + 2));
       i += 2;

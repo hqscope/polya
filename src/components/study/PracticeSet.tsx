@@ -206,19 +206,19 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                       setPredictions(next);
                     }} />
                 }
-              />
-              {graded ? (
-                <>
+                next={(settled) => graded && <>
                   {previous !== undefined ? (
                     <p role="status" className="m-0 text-[13px] tabular-nums text-ink2">
                       Last try {reviewScore(previous)} · <strong className="text-ink">This try {reviewScore(graded.score)}</strong>
                     </p>
                   ) : null}
-                  <button type="button" onClick={advance} className="button-primary cursor-pointer self-start">
+                  <button type="button" onClick={advance}
+                    className={`${settled ? "button-primary" : "button-secondary"} cursor-pointer`}>
                     {index + 1 === queue.length ? "See summary" : "Next question"}
                   </button>
-                </>
-              ) : (
+                </>}
+              />
+              {graded ? null : (
                 <button
                   type="button"
                   onClick={advance}

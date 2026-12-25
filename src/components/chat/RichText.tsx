@@ -81,8 +81,8 @@ function InlineNodes({ nodes, ctx }: { nodes: MdInline[]; ctx: Ctx }) {
   );
 }
 
-function Inline({ text, ctx, caret }: { text: string; ctx: Ctx; caret?: boolean }) {
-  const nodes = useMemo(() => parseInline(text), [text]);
+function Inline({ text, ctx, caret, streaming = caret }: { text: string; ctx: Ctx; caret?: boolean; streaming?: boolean }) {
+  const nodes = useMemo(() => parseInline(text, { streaming }), [text, streaming]);
   return (
     <>
       <InlineNodes nodes={nodes} ctx={ctx} />
@@ -147,7 +147,7 @@ function TableView({ block, ctx, caret }: { block: Extract<MdBlock, { type: "tab
               <tr key={r} className="border-t border-line-soft first:border-t-0">
                 {row.map((cell, col) => (
                   <td key={col} className={`px-2.5 py-1.5 align-top ${align(col)}`}>
-                    <Inline text={cell} ctx={ctx} caret={caret && r === lastRow && col === lastCol} />
+                    <Inline text={cell} ctx={ctx} caret={caret && r === lastRow && col === lastCol} streaming={caret && r === lastRow} />
                   </td>
                 ))}
               </tr>

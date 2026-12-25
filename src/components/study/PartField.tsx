@@ -49,15 +49,17 @@ interface Props {
   /** Set once graded: the card shows results instead of inputs. */
   result?: PartResult | null;
   partKey?: PartKey | null;
+  /** Missed, and open for another try: marked, but still editable and with no answer shown. */
+  again?: boolean;
   /** Written work in a local retry is for the student to compare. */
   selfCheck?: boolean;
 }
 
 // One part of a practice question: its prompt, the answer input for its kind,
 // and once graded, whether it was right and what the key was.
-export default function PartField({ part, index, count, name, draft, onChange, disabled, result, partKey, selfCheck = false }: Props) {
+export default function PartField({ part, index, count, name, draft, onChange, disabled, result, partKey, again = false, selfCheck = false }: Props) {
   const [preview, setPreview] = useState(false);
-  const graded = Boolean(result) || (selfCheck && Boolean(partKey));
+  const graded = (Boolean(result) && !again) || (selfCheck && Boolean(partKey));
   const mark = result ? verdict(result) : null;
   const label = count > 1 ? `part ${String.fromCharCode(97 + index)}` : "";
 

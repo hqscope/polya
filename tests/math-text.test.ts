@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { mathRanges, openMathStart, splitMath } from "../src/lib/math-text.ts";
+import { mathRanges, openMathStart, splitMath, fitScale } from "../src/lib/math-text.ts";
 
 const shape = (text: string) =>
   splitMath(text).map((s) => (s.kind === "math" ? `${s.display ? "D" : "I"}:${s.tex}` : s.text));
@@ -54,4 +54,11 @@ test("openMathStart finds a display opener still waiting for its closer", () => 
   assert.equal(openMathStart("start \\(x + "), -1);
   assert.equal(openMathStart("\\[x\\]"), -1);
   assert.equal(openMathStart("win $5"), -1);
+});
+
+test("an equation a little too wide for the screen shrinks to fit; a much wider one scrolls", () => {
+  assert.equal(fitScale(340, 340), 1);
+  assert.ok(fitScale(340, 395) * 395 <= 340);
+  assert.equal(fitScale(340, 900), 1);
+  assert.equal(fitScale(0, 900), 1);
 });

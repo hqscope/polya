@@ -240,3 +240,24 @@ test("stray private-use characters in the input can't forge atoms", () => {
   const pua = String.fromCharCode(0xe000);
   assert.deepEqual(inline(`a${pua}b \\(x\\)`), ["ab ", "<I:x>"]);
 });
+
+test("an answer still arriving never shows half-written math or stray asterisks", () => {
+  const partial = (text: string) => JSON.stringify(parseInline(text, { streaming: true }));
+  const plain = (text: string) => JSON.stringify([{ type: "text", text }]);
+  assert.equal(partial("Adding \\(\\ce{NaOH}"), plain("Adding "));
+  assert.equal(partial("Adding \\"), plain("Adding "));
+  assert.equal(partial("So \\[ x = \\frac{1}"), plain("So "));
+  assert.equal(partial("Now **"), plain("Now "));
+  const bold = JSON.stringify([{ type: "text", text: "Now " }, { type: "strong", children: [{ type: "text", text: "look here" }] }]);
+  assert.equal(partial("Now **look here"), bold);
+  assert.equal(partial("Now **look here*"), bold);
+  assert.equal(partial("Now **look here**"), bold);
+  assert.equal(partial("2 ** 3"), plain("2 ** 3"));
+});
+
+test("math that never closes comes back into view, and a finished answer is left as written", () => {
+  const long = "\\(" + "x ".repeat(400);
+  assert.equal(JSON.stringify(parseInline(long, { streaming: true })).includes("x x x"), true);
+  assert.deepEqual(inline("Adding \\(\\ce{NaOH}"), ["Adding \\(\\ce{NaOH}"]);
+  assert.deepEqual(inline("2 ** 3"), ["2 ** 3"]);
+});

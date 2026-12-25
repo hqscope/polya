@@ -545,9 +545,11 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
             {notice ? (
               <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-rail px-3.5 py-3 text-[12.5px] text-ink2">
                 <span className="min-w-0 flex-1">{notice}</span>
-                <button type="button" onClick={() => void handIn(left <= 0)} className="button-secondary h-8 cursor-pointer text-[12.5px]">
-                  Try again
-                </button>
+                {reviewing ? null : (
+                  <button type="button" onClick={() => void handIn(left <= 0)} className="button-secondary h-8 cursor-pointer text-[12.5px]">
+                    Try again
+                  </button>
+                )}
               </div>
             ) : null}
             {!locked && questions.length > 0 ? (

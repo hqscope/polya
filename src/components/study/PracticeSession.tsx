@@ -53,6 +53,8 @@ export default function PracticeSession({
   const [notice, setNotice] = useState<Notice>(null);
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const [answered, setAnswered] = useState(0);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const skip = useRef(new Set<string>(reservedIds));
   const topicTitle = topicId ? topics.find((t) => t.id === topicId)?.title : null;
 
@@ -110,6 +112,11 @@ export default function PracticeSession({
     }
   }, [attempts, currentId, questions, topicId, topics, writeFor]);
 
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: 0 });
+    heading.current?.focus({ preventScroll: true });
+  }, [currentId]);
+
   // Pick the first question once, on open.
   const started = useRef(false);
   useEffect(() => {
@@ -144,14 +151,14 @@ export default function PracticeSession({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+      <div ref={scroller} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[680px] flex-col gap-6 px-5 pt-7 pb-14 sm:px-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button type="button" onClick={onBack} className="cursor-pointer text-[12.5px] text-ink3 hover:text-ink">
               ← Back to your exam
             </button>
             <span className="text-[12.5px] text-ink3">·</span>
-            <span className="text-[12.5px] font-semibold">{topicTitle ?? "Weak spots"}</span>
+            <h2 ref={heading} tabIndex={-1} className="text-[12.5px] tracking-normal outline-none">{topicTitle ?? "Weak spots"}</h2>
             {answered > 0 ? (
               <span className="ml-auto text-[11.5px] text-ink3">
                 {answered} answered this session
@@ -169,6 +176,12 @@ export default function PracticeSession({
               onSubmittingChange={setChecking}
               onCite={openCitation}
               onReported={() => onReported(question.id)}
+              next={(settled) => (
+                <button type="button" onClick={next}
+                  className={`${settled ? "button-primary" : "button-secondary"} h-9 cursor-pointer`}>
+                  Next question
+                </button>
+              )}
             />
           ) : null}
 
@@ -202,11 +215,7 @@ export default function PracticeSession({
             </div>
           ) : null}
 
-          {graded ? (
-            <button type="button" onClick={next} className="button-primary h-9 cursor-pointer self-start">
-              Next question
-            </button>
-          ) : question && !writing ? (
+          {!graded && question && !writing ? (
             <button type="button" onClick={next} disabled={checking} className="cursor-pointer self-start text-[12.5px] text-ink3 underline hover:text-ink disabled:opacity-50">
               Skip for now
             </button>

@@ -1,14 +1,11 @@
-import { LoadingStatus, SkeletonBar } from "@/components/app/Skeleton";
+import { CourseHeaderSkeleton, LoadingStatus, SkeletonBar } from "@/components/app/Skeleton";
 
 // Shown while a course opens or you switch between courses.
 export default function CourseLoading() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <LoadingStatus label="Opening your course…" />
-      <div className="flex h-[46px] shrink-0 items-center gap-2.5 border-b border-line px-3 sm:px-[18px]">
-        <SkeletonBar className="h-3.5 w-44" />
-        <SkeletonBar className="ml-auto h-7 w-24 rounded-md" />
-      </div>
+      <CourseHeaderSkeleton />
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col items-center px-4 pt-16 sm:px-7">

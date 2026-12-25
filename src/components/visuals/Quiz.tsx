@@ -1,9 +1,9 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import RichText from "@/components/chat/RichText";
-import { MathSpan } from "@/components/MathText";
+import MathText, { MathSpan } from "@/components/MathText";
 import type { VisualCallbacks } from "@/components/visuals/Visual";
 import { gradePart, type PartResponse } from "../../../supabase/functions/_shared/study-grade.ts";
 import { expressionToLatex } from "../../../supabase/functions/_shared/study-expr.ts";
@@ -49,7 +49,14 @@ function QuizQuestion({
   const [verdict, setVerdict] = useState<Verdict>(null);
   const inputId = useId();
   const name = useId();
-  const locked = verdict !== null && "correct" in verdict;
+  const missed = verdict !== null && "correct" in verdict && !verdict.correct;
+  const [explained, setExplained] = useState(false);
+  const explanation = useRef<HTMLDivElement>(null);
+
+  // The button just used is gone, so carry on from the explanation.
+  useEffect(() => {
+    if (explained) explanation.current?.focus({ preventScroll: true });
+  }, [explained]);
 
   const response = (): PartResponse | null => {
     switch (item.type) {
@@ -73,9 +80,9 @@ function QuizQuestion({
       return;
     }
     setVerdict({ correct: result.correct });
+    if (result.correct) setExplained(true);
     onGraded(result.correct);
   };
-  const retry = () => setVerdict(null);
 
   return (
     <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
@@ -96,11 +103,13 @@ function QuizQuestion({
           <input
             id={inputId}
             type="text"
-            inputMode="decimal"
             autoComplete="off"
             value={typed}
-            disabled={locked}
-            onChange={(e) => setTyped(e.target.value)}
+            disabled={explained}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              setVerdict(null);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -116,13 +125,16 @@ function QuizQuestion({
           {item.options.map((option, j) => (
             <label key={j} className="flex cursor-pointer items-start gap-2 rounded-md px-1.5 py-1 text-[13.5px] text-ink hover:bg-line-soft">
               {item.type === "mc" ? (
-                <input type="radio" name={name} checked={choice === j} disabled={locked} onChange={() => setChoice(j)} className="mt-1 accent-accent" />
+                <input type="radio" name={name} checked={choice === j} disabled={explained} onChange={() => { setChoice(j); setVerdict(null); }} className="mt-1 accent-accent" />
               ) : (
                 <input
                   type="checkbox"
                   checked={choices.includes(j)}
-                  disabled={locked}
-                  onChange={(e) => setChoices((prev) => (e.target.checked ? [...prev, j] : prev.filter((c) => c !== j)))}
+                  disabled={explained}
+                  onChange={(e) => {
+                    setChoices((prev) => (e.target.checked ? [...prev, j] : prev.filter((c) => c !== j)));
+                    setVerdict(null);
+                  }}
                   className="mt-1 accent-accent"
                 />
               )}
@@ -132,7 +144,7 @@ function QuizQuestion({
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {!locked ? (
+        {!explained ? (
           <button
             type="button"
             onClick={check}
@@ -141,28 +153,29 @@ function QuizQuestion({
             Check
           </button>
         ) : null}
+        {missed && !explained ? (
+          <button type="button" onClick={() => setExplained(true)}
+            className="rounded-md border border-line px-3 py-1.5 text-[12.5px] text-ink2 hover:bg-line-soft">
+            Show why
+          </button>
+        ) : null}
         <div aria-live="polite" className="text-[13px]">
           {verdict && "problem" in verdict ? <span className="text-ink2">{verdict.problem}</span> : null}
           {verdict && "correct" in verdict ? (
-            <span className={verdict.correct ? "font-semibold text-accent-ink" : "font-semibold text-danger"}>
-              {verdict.correct ? "Correct." : "Not quite."}
+            <span className={verdict.correct ? "font-semibold text-accent-ink" : "font-semibold text-amber"}>
+              {verdict.correct ? "Correct." : explained ? "Not quite." : "Not quite. Have another go."}
             </span>
           ) : null}
         </div>
       </div>
-      {locked ? (
-        <div className="flex flex-col items-start gap-1.5 rounded-md bg-rail px-3 py-2">
+      {explained ? (
+        <div ref={explanation} tabIndex={-1} className="flex flex-col items-start gap-1.5 rounded-md bg-rail px-3 py-2 outline-none">
           <RichText
             text={item.explanation}
             onCite={callbacks.onCite}
             activeCitation={callbacks.activeCitation}
             className="text-[13px] leading-relaxed text-ink2"
           />
-          {verdict && "correct" in verdict && !verdict.correct ? (
-            <button type="button" onClick={retry} className="text-[12.5px] text-accent-ink underline">
-              Try again
-            </button>
-          ) : null}
         </div>
       ) : null}
     </fieldset>
@@ -170,7 +183,7 @@ function QuizQuestion({
 }
 
 function OptionText({ option }: { option: QuizOption }) {
-  if (option.text.trim()) return <span>{option.text}</span>;
+  if (option.text.trim()) return <span><MathText text={option.text} /></span>;
   const latex = expressionToLatex(option.expr);
   return latex.ok ? <MathSpan tex={latex.latex} /> : <span className="font-mono">{option.expr}</span>;
 }

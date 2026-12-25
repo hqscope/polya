@@ -14,7 +14,7 @@ const item = "flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 p
 export default function ComposerMore({ photos, disabled, compact, extra }: {
   photos: ChatPhotos;
   disabled: boolean;
-  /** Phones show only the last word of the button. */
+  /** Phones show only the icon. */
   compact?: boolean;
   extra?: { name: string; label: string; detail: string; Icon: LucideIcon; onSelect: () => void };
 }) {
@@ -38,9 +38,7 @@ export default function ComposerMore({ photos, disabled, compact, extra }: {
         <button ref={toggle} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}
           className={`${chip} border-line text-ink2 aria-expanded:border-accent aria-expanded:text-accent-ink`}>
           <PenLine size={14} aria-hidden />
-          <span className={compact ? "max-sm:capitalize" : ""}>
-            <span className={compact ? "max-sm:sr-only" : ""}>Sketch or </span>{extra.name}
-          </span>
+          <span className={compact ? "max-sm:sr-only" : ""}>Sketch or {extra.name}</span>
           <ChevronDown size={13} aria-hidden />
         </button>
         <div id={id} hidden={!open}
