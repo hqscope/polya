@@ -1,4 +1,3 @@
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import {
   isPossibleStorageFullError,
   parseStorageUsage,
@@ -18,6 +17,7 @@ export async function detectStorageFull(
 
   let usage: StorageUsage | null = null;
   try {
+    const { createBrowserSupabaseClient } = await import("@/lib/supabase/browser");
     const supabase = createBrowserSupabaseClient();
     const { data, error } = await supabase.rpc("get_my_storage_usage");
     if (!error) usage = parseStorageUsage(data);

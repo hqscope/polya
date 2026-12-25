@@ -1,7 +1,7 @@
 // polya-tutor — course-aware tutoring over SSE.
-// Flow: POST only -> auth -> input caps -> hourly window -> ownership -> daily
-// meter (both fail closed) -> load policy
-// + history -> classify intent -> hybrid retrieve -> build prompt (charter+policy
+// Flow: POST only -> auth -> input caps -> hourly window -> ownership, study
+// mode and history (read together, ownership judged first) -> daily meter ->
+// AI budget (all fail closed) -> hybrid retrieve -> build prompt (charter+policy
 // cached, evidence untrusted-framed) -> stream the teaching model
 // (teaching-model.ts: Claude Sonnet 5 unless POLYA_TEACHING_MODEL says Gemini 4
 // Neon, with Claude as the fallback) -> emit sources, then text deltas and any
@@ -39,14 +39,14 @@ import {
   photoTitle,
   searchText,
 } from "../_shared/chat-images.ts";
-import { loadTurnPhotos, type TurnPhotos } from "../_shared/chat-photos.ts";
+import { loadTurnPhotos, signChatPhotos } from "../_shared/chat-photos.ts";
 import {
   PHOTO_SEARCH_MAX_TOKENS,
   PHOTO_SEARCH_MODEL,
   photoSearchInputChars,
   transcribePhotosForSearch,
 } from "../_shared/image-query.ts";
-import { retrieve, type RetrievedUnit } from "../_shared/retrieval.ts";
+import { expand, searchCourse, type RetrievedUnit } from "../_shared/retrieval.ts";
 import { retrieveMaterial } from "../_shared/focused-retrieval.ts";
 import { parseFocus } from "../_shared/material-focus.ts";
 import { historyFetchLimit, historyWindowSize, withHistoryBreakpoint } from "../_shared/history-cache.ts";
@@ -184,14 +184,29 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
   // Client-supplied ids are written under via the service client (bypasses
   // RLS), so ownership must be proven before metering or any write.
-  let mastery: MasteryContext | null = null;
-  try {
-    await assertCourseOwned(user.id, body.course_id);
-    if (body.conversation_id) {
-      await assertConversationOwned(user.id, body.conversation_id, body.course_id);
-    }
-    mastery = await resolveMastery(user.id, body);
-  } catch (error) {
+  // The other reads go out with the checks to save round trips. They're free,
+  // run as the student or on the student's own photos, and aren't used until
+  // the checks have passed.
+  const userClient = createUserClient(request);
+  const [checks, recentRows, signedPhotos, { data: course }, { data: policy, error: policyError }] = await Promise.all([
+    Promise.allSettled([
+      assertCourseOwned(user.id, body.course_id),
+      body.conversation_id ? assertConversationOwned(user.id, body.conversation_id, body.course_id) : null,
+      resolveMastery(user.id, body),
+    ]),
+    // Newest first, for an existing conversation.
+    body.conversation_id ? loadRecentRows(userClient, body.conversation_id) : [],
+    signChatPhotos(photoPaths),
+    userClient.from("polya_courses").select("name").eq("id", body.course_id).maybeSingle(),
+    userClient
+      .from("polya_course_policies")
+      .select("mode, instructor_note")
+      .eq("course_id", body.course_id)
+      .maybeSingle(),
+  ]);
+  const refused = checks.find((check) => check.status === "rejected");
+  if (refused) {
+    const error = refused.reason;
     if (error instanceof HttpError) {
       const code =
         error.status === 403 ? "forbidden" : error.status === 400 ? "bad_request" : "not_found";
@@ -203,20 +218,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
       503,
     );
   }
+  const mastery = checks[2].status === "fulfilled" ? checks[2].value : null;
 
-  // Recent history (newest first) for an existing conversation, then this
-  // turn's photos plus any from the previous photo message still in play.
-  // Both run before metering so a missing photo costs the student nothing.
-  const userClient = createUserClient(request);
-  const recentRows = body.conversation_id ? await loadRecentRows(userClient, body.conversation_id) : [];
-  let photos: TurnPhotos = { current: [], earlier: [], blocks: [] };
-  if (photoPaths.length > 0 || recentRows.length > 0) {
-    // Earlier photos come from the newest HISTORY_TURNS rows, as before the stepped window.
-    const loaded = await loadTurnPhotos(user.id, photoPaths, recentRows.slice(0, HISTORY_TURNS));
-    if (!loaded) {
-      return json({ error: "That photo isn't available. Try adding it again.", code: "bad_request" }, 400);
-    }
-    photos = loaded;
+  // This turn's photos plus any from the previous photo message still in play,
+  // before metering so a missing photo costs the student nothing. Earlier
+  // photos come from the newest HISTORY_TURNS rows, as before the stepped window.
+  const photos = signedPhotos &&
+    (await loadTurnPhotos(user.id, photoPaths, recentRows.slice(0, HISTORY_TURNS), signedPhotos));
+  if (!photos) {
+    return json({ error: "That photo isn't available. Try adding it again.", code: "bad_request" }, 400);
   }
 
   // A mastery answer is the student working unaided, so the room is withheld
@@ -225,21 +235,13 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const lectureContext = normalizeLectureContext(body.context);
   const effectiveLecture = mastery?.phase === "answer" ? null : lectureContext;
 
-  // A stale reading link must not cost a turn or change to searching the entire course.
-  const [{ data: course }, { data: policy, error: policyError }] = await Promise.all([
-    userClient.from("polya_courses").select("name").eq("id", body.course_id).maybeSingle(),
-    userClient
-      .from("polya_course_policies")
-      .select("mode, instructor_note")
-      .eq("course_id", body.course_id)
-      .maybeSingle(),
-  ]);
   // Not knowing the student's mode means the strictest one, not the default.
   if (policyError) console.error("[polya-tutor] study mode lookup failed:", policyError.message);
   const mode = (policyError ? "practice" : policy?.mode ?? "guided") as PolicyMode;
   const studyNote = policy?.instructor_note ?? null; // column name is historical
   const courseName = course?.name ?? "your course";
 
+  // A stale reading link must not cost a turn or change to searching the entire course.
   let focused: RetrievedUnit[] | null = null;
   if (focus) {
     if (policyError) return json({ error: "Couldn’t check the study mode. Try again.", code: "unavailable" }, 503);
@@ -326,8 +328,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
   let units: RetrievedUnit[];
   let conversationId: string;
   try {
-    units = focused ?? await retrieve(userClient, body.course_id, retrievalQuery, excludeRoles);
-    conversationId = await ensureConversation(user.id, body, photoTitle(message, transcript));
+    const hits = focused ? [] : await searchCourse(userClient, body.course_id, retrievalQuery, excludeRoles);
+    [units, conversationId] = await Promise.all([
+      focused ?? expand(userClient, body.course_id, hits, excludeRoles),
+      ensureConversation(user.id, body, photoTitle(message, transcript)),
+    ]);
   } catch (error) {
     console.error("[polya-tutor] turn setup failed:", error);
     return json(

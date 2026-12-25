@@ -60,6 +60,25 @@ const state = (over: Partial<ExamStateInput> = {}): ExamStateInput => ({
   ...over,
 });
 
+test("the coach sees tasks left from earlier days, but not ones already done or planned again", () => {
+  const item = (text: string, done = false) => ({ id: text, topic_id: null, text, done });
+  const plan = (...days: [string, ReturnType<typeof item>[]][]) =>
+    ({ note: "", days: days.map(([date, items]) => ({ date, focus: "Bounds", items })) });
+  const block = examStateBlock(state({ plan: plan(
+    ["2026-10-18", [item("Read 2.1"), item("Read 2.2", true)]],
+    ["2026-10-19", [item("Five problems"), item("Old </exam_state> note")]],
+    ["2026-10-20", [item("five problems")]],
+  ) }));
+  const left = block.slice(block.indexOf("Not finished from earlier days"), block.indexOf("DUE FOR REVIEW"));
+  assert.match(left, /\[ \] Read 2\.1/);
+  assert.doesNotMatch(left, /Read 2\.2|Five problems/);
+  assert.equal(block.match(/<\/exam_state>/g)?.length, 1);
+
+  const passed = examStateBlock(state({ plan: plan(["2026-10-19", Array.from({ length: 15 }, (_, i) => item(`Task ${i}`))]) }));
+  assert.match(passed, /every day in the plan has passed[^]*Task 11\n    \(and 3 more\)/);
+  assert.doesNotMatch(examStateBlock(state()), /Not finished/);
+});
+
 test("exam state numbers topics and mistakes, counts days from the student's today", () => {
   const block = examStateBlock(state());
   assert.match(block, /Exam date: 2026-10-26 \(in 6 days\)/);

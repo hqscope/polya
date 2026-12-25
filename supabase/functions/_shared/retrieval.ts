@@ -16,14 +16,20 @@ const CANDIDATES_ASKED = 24;
 const EVIDENCE_MAX = 8;
 const MIN_VECTOR_SIMILARITY = 0.25; // vector-only hits below this are dropped
 
-// Runs the two RPCs (as the user, via their JWT client), fuses, filters, and
-// expands. `excludeRoles` drops e.g. solution keys in practice mode.
+/** A course search with the passages around each hit. */
+export async function retrieve(...args: Parameters<typeof searchCourse>): Promise<RetrievedUnit[]> {
+  const [userClient, courseId, , excludeRoles = [], forUserId] = args;
+  return await expand(userClient, courseId, await searchCourse(...args), excludeRoles, forUserId);
+}
+
+// Runs the two RPCs (as the user, via their JWT client), fuses and filters.
+// `excludeRoles` drops e.g. solution keys in practice mode.
 //
 // `forUserId` is for a caller with no student session (polya-study's iMessage
 // path passes the service-role client, where auth.uid() is null): it switches
 // to the user-scoped twins of the two RPCs
 // (20261015195047_polya_imessage.sql) and filters expansions by that user.
-export async function retrieve(
+export async function searchCourse(
   userClient: SupabaseClient,
   courseId: string,
   query: string,
@@ -81,16 +87,14 @@ export async function retrieve(
     RRF_K,
     (hit) => roleWeight(hit.content_role),
   );
-  const evidence = dedupeBySignature(fused).slice(0, EVIDENCE_MAX);
-
-  return await expand(userClient, courseId, evidence, excludeRoles, forUserId);
+  return dedupeBySignature(fused).slice(0, EVIDENCE_MAX);
 }
 
 // Expand the fused hits: pull ±1 ordinal neighbors (same source) and, for a
 // procedure_step hit, its parent procedure + all sibling steps. Expansions
 // honor `excludeRoles` too: a solution key sitting next to a material hit must
 // not ride in as a neighbor in practice mode.
-async function expand(
+export async function expand(
   userClient: SupabaseClient,
   courseId: string,
   hits: RetrievedUnit[],
@@ -116,25 +120,17 @@ async function expand(
     if (hit.procedure_id) procedureIds.add(hit.procedure_id);
   }
 
-  // Neighbor ordinals
-  if (neighborKeys.length > 0) {
-    const orFilter = neighborKeys
-      .map((key) => `and(source_id.eq.${key.source_id},ordinal.eq.${key.ordinal})`)
-      .join(",");
-    const { data, error } = await units().or(orFilter);
-    if (error) console.error("[polya] neighbor passages failed:", error.message);
-    for (const row of (data ?? []) as unknown as RetrievedUnit[]) {
-      if (keep(row)) byId.set(row.unit_id, { ...row, score: 0 });
-    }
-  }
-
-  // Procedure parent + sibling steps
-  if (procedureIds.size > 0) {
-    const { data, error } = await units().in("procedure_id", Array.from(procedureIds));
-    if (error) console.error("[polya] method steps failed:", error.message);
-    for (const row of (data ?? []) as unknown as RetrievedUnit[]) {
-      if (keep(row)) byId.set(row.unit_id, { ...row, score: 0 });
-    }
+  const orFilter = neighborKeys
+    .map((key) => `and(source_id.eq.${key.source_id},ordinal.eq.${key.ordinal})`)
+    .join(",");
+  const [neighbors, steps] = await Promise.all([
+    neighborKeys.length > 0 ? units().or(orFilter) : null,
+    procedureIds.size > 0 ? units().in("procedure_id", Array.from(procedureIds)) : null,
+  ]);
+  if (neighbors?.error) console.error("[polya] neighbor passages failed:", neighbors.error.message);
+  if (steps?.error) console.error("[polya] method steps failed:", steps.error.message);
+  for (const row of [...(neighbors?.data ?? []), ...(steps?.data ?? [])] as unknown as RetrievedUnit[]) {
+    if (keep(row)) byId.set(row.unit_id, { ...row, score: 0 });
   }
 
   // Order: original fused hits first (by their fused rank), then expansions,

@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect } from "react";
+
 import type { TutorSource } from "@/lib/sse";
 import { MessagePhotos, type ChatPhoto } from "@/components/chat/Photos";
 import RichText from "@/components/chat/RichText";
-import MathText from "@/components/MathText";
+import MathText, { loadMath } from "@/components/MathText";
 import Visual, { VisualPlaceholder } from "@/components/visuals/Visual";
 import type { VisualSpec } from "../../../supabase/functions/_shared/visuals.ts";
 
@@ -47,6 +49,8 @@ export default function MessageBubble({
   caret,
   conversationId = null,
 }: Props) {
+  // Any message can be followed by math, so have it ready.
+  useEffect(loadMath, []);
   if (message.role === "user") {
     return (
       <div className="flex flex-col items-end gap-1.5">

@@ -69,6 +69,8 @@ interface Options {
   budget?: "allow" | "deny";
   exams?: unknown[];
   conversations?: unknown[];
+  /** A table whose reads fail. */
+  down?: string;
   messageCount?: number;
   claude?: Response[];
   policy?: () => Response;
@@ -104,6 +106,7 @@ function backend(options: Options = {}): Call[] {
     }
     const body = request.method === "GET" ? undefined : await request.json().catch(() => undefined);
     calls.push({ what: `${request.method} ${table}${request.method === "GET" ? url.search : ""}`, body });
+    if (request.method === "GET" && table === options.down) return jsonResponse({ message: "down" }, 500);
     switch (`${request.method} ${table}`) {
       case "GET polya_exams":
         return jsonResponse(options.exams ?? [EXAM]);
@@ -212,7 +215,25 @@ Deno.test("someone else's exam is a 404 before any cap or model call", async () 
   const response = await handler(post({ exam_id: EXAM_ID, message: "hi" }));
   assertEquals(response.status, 404);
   await response.body?.cancel();
-  assertEquals(names(calls), ["rpc claim_rate_limit", "GET polya_exams"]);
+  assertEquals(names(calls).sort(), ["GET polya_conversations", "GET polya_exams", "rpc claim_rate_limit"]);
+});
+
+Deno.test("a conversation from another exam is a 404 before any cap or model call", async () => {
+  const calls = backend({ conversations: [{ id: CONV_ID, exam_id: TOPIC_A }] });
+  const response = await handler(post({ exam_id: EXAM_ID, conversation_id: CONV_ID, message: "hi" }));
+  assertEquals(response.status, 404);
+  await response.body?.cancel();
+  assertEquals(names(calls).filter((name) => name !== "rpc claim_rate_limit" && !name.startsWith("GET")), []);
+});
+
+Deno.test("an exam or chat that can't be read stops the turn, counts nothing and starts no second chat", async () => {
+  for (const down of ["polya_exams", "polya_conversations"]) {
+    const calls = backend({ down });
+    const response = await handler(post({ exam_id: EXAM_ID, message: "hi" }));
+    assertEquals(response.status, 500, down);
+    await response.body?.cancel();
+    assertEquals(names(calls).filter((name) => name !== "rpc claim_rate_limit" && !name.startsWith("GET")), []);
+  }
 });
 
 Deno.test("opening a coach that already has messages is refused", async () => {

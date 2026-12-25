@@ -268,36 +268,26 @@ async function handleTurn(request: Request, userId: string, body: CoachBody, isA
   }
 
   // --- ownership ---------------------------------------------------------------
-  const { data: examData } = await service
-    .from("polya_exams")
-    .select("id, course_id, title, exam_date, scope_note, examples_note, plan")
-    .eq("id", body.exam_id)
-    .eq("user_id", userId)
-    .maybeSingle();
+  const conversations = service.from("polya_conversations").select("id, exam_id").eq("user_id", userId);
+  const [{ data: examData, error: examError }, { data: conversation, error: conversationError }] = await Promise.all([
+    service
+      .from("polya_exams")
+      .select("id, course_id, title, exam_date, scope_note, examples_note, plan")
+      .eq("id", body.exam_id)
+      .eq("user_id", userId)
+      .maybeSingle(),
+    isRecordId(body.conversation_id)
+      ? conversations.eq("id", body.conversation_id).maybeSingle()
+      : conversations.eq("exam_id", body.exam_id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  // A failed read isn't a missing exam, and treated as "no chat yet" it would start a second one.
+  if (examError || conversationError) throw examError ?? conversationError;
   if (!examData) throw new HttpError("That exam isn't available.", 404);
   const exam = examData as ExamRow;
-
-  let conversationId: string | null = null;
-  if (isRecordId(body.conversation_id)) {
-    const { data } = await service
-      .from("polya_conversations")
-      .select("id, exam_id")
-      .eq("id", body.conversation_id)
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (!data || data.exam_id !== exam.id) throw new HttpError("That conversation isn't available.", 404);
-    conversationId = data.id as string;
-  } else {
-    const { data } = await service
-      .from("polya_conversations")
-      .select("id")
-      .eq("exam_id", exam.id)
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    conversationId = (data?.id as string | undefined) ?? null;
+  if (isRecordId(body.conversation_id) && conversation?.exam_id !== exam.id) {
+    throw new HttpError("That conversation isn't available.", 404);
   }
+  let conversationId = (conversation?.id as string | undefined) ?? null;
 
   const target = await loadEventTarget(userId, exam, event, conversationId);
 

@@ -45,7 +45,7 @@ test("moving unfinished tasks needs a day left to move them to", () => {
   assert.equal(at("2026-12-25")!.canRefit, false);
 });
 
-test("the request names each unfinished task, because the coach only sees the days ahead", () => {
+test("the request names each unfinished task", () => {
   const text = refitRequest([task("a", "Read section 2.1"), task("b", "Do five problems")]);
   assert.match(text, /- Read section 2\.1\n- Do five problems/);
   const many = refitRequest(Array.from({ length: 40 }, (_, i) => task(String(i), "x".repeat(300))));

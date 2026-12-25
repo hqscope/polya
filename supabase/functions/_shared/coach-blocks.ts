@@ -154,6 +154,22 @@ export function asPlan(value: unknown): StudyPlan | null {
   return { days, note: isString(value.note) ? cap(value.note, 600) : "" };
 }
 
+/** Unfinished tasks from days before `today`, unless a later day repeats or finishes them. */
+export function unfinishedTasks(plan: StudyPlan | null, today: string): PlanItem[] {
+  const days = plan?.days ?? [];
+  const key = (task: PlanItem) => task.text.trim().toLowerCase();
+  const planned = new Set(days.filter((day) => day.date >= today).flatMap((day) => day.items.map(key)));
+  const late = new Map<string, PlanItem>();
+  for (const day of days) {
+    if (day.date >= today) continue;
+    for (const task of day.items) {
+      if (task.done) late.delete(key(task));
+      else if (!planned.has(key(task))) late.set(key(task), task);
+    }
+  }
+  return [...late.values()];
+}
+
 function asError(value: unknown): LoggedError | null {
   if (!isObject(value) || !isString(value.id) || !isString(value.what)) return null;
   return {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { datesOnEarth, dueToday, upcomingExams, type DueExam } from "../src/lib/due-today.ts";
+import { datesOnEarth, dueToday, plannedNear, todayByExam, upcomingExams, type DueRow, type DueExam } from "../src/lib/due-today.ts";
 import { reservedQuestions } from "../src/lib/review-queue.ts";
 import type { QuestionRow } from "../src/lib/study.ts";
 import { RETRY_AFTER_MS } from "../supabase/functions/_shared/study-progress.ts";
@@ -66,6 +66,34 @@ test("an exam counts as past by the student's own calendar date", () => {
 test("before the student's date is known, the range covers every time zone", () => {
   assert.deepEqual(datesOnEarth(Date.parse("2026-12-24T05:00:00Z")), { earliest: "2026-12-23", latest: "2026-12-24" });
   assert.deepEqual(datesOnEarth(Date.parse("2026-12-24T18:00:00Z")), { earliest: "2026-12-24", latest: "2026-12-25" });
+});
+
+const task = (id: string, done = false) => ({ id, topic_id: null, text: id, done });
+const planned = (id: string, exam_date: string | null, ...days: [string, ReturnType<typeof task>[]][]) =>
+  ({ ...exam(id, exam_date), plan: { note: "", days: days.map(([date, items]) => ({ date, focus: "Vectors", items })) } });
+const dates = { earliest: "2026-12-24", latest: "2026-12-25" };
+const missed = (examId: string, exam_date: string | null): DueRow =>
+  ({ examId, courseId: "course-" + examId, examTitle: "Exam " + examId, exam_date, due: 2, first: 2, href: "" });
+
+test("today's plan tasks and missed questions share one entry per exam, soonest exam first", () => {
+  const plans = plannedNear([
+    planned("later", "2027-01-20", ["2026-12-24", [task("a"), task("b", true)]]),
+    planned("soon", "2026-12-28", ["2026-12-23", [task("old")]], ["2026-12-25", [task("c")]]),
+    planned("none", null), { ...exam("broken"), plan: { days: "?" } },
+  ], dates);
+  const rows = [missed("later", "2027-01-20"), missed("soon", "2026-12-28")];
+  const at = (today: string) => todayByExam({ rows, planned: plans, today })
+    .map(({ exam, tasks, review }) => [exam.examId, tasks.map((item) => item.id), review?.due]);
+  assert.deepEqual(at("2026-12-24"), [["soon", [], 2], ["later", ["a", "b"], 2]]);
+  assert.deepEqual(at("2026-12-25"), [["soon", ["c"], 2], ["later", [], 2]]);
+  assert.deepEqual(todayByExam({ rows: [], planned: plans, today: "2026-12-26" }), []);
+  const unknown = todayByExam({ rows: [], planned: plans, today: "2026-12-25", planDay: "2026-12-24" });
+  assert.deepEqual(unknown.map(({ exam }) => exam.examId), ["later"]);
+});
+
+test("a plan left behind by a past exam doesn't show", () => {
+  const plans = plannedNear([planned("over", "2026-12-24", ["2026-12-25", [task("a")]])], dates);
+  assert.deepEqual(todayByExam({ rows: [missed("over", "2026-12-24")], planned: plans, today: "2026-12-25" }), []);
 });
 
 test("a finished mock releases its questions", () => {

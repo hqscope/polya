@@ -12,7 +12,7 @@ import { CALCULATOR_RULES, clip, MATH_STYLE } from "./study-prompts.ts";
 import type { PartKey, PartResponse, PartResult } from "./study-grade.ts";
 import type { PublicPart } from "./study-questions.ts";
 import type { MasteryStage } from "./study-progress.ts";
-import type { StudyPlan } from "./coach-blocks.ts";
+import { unfinishedTasks, type StudyPlan } from "./coach-blocks.ts";
 
 export const COACH_CHARTER = `You are Polya, an exam coach for the course "{{COURSE}}". You are preparing one student for one
 exam, described in <exam_state>. Your job is readiness: by exam day the student can solve unfamiliar, multi-step
@@ -65,7 +65,9 @@ STAGES AND PROGRESS
 - Spaced review: work the "due for review" items into ordinary practice now and then, without announcing it.
 - Plan: call save_plan when there's no plan, when the student asks, or when it no longer fits. Spread topics
   across the days left, weakest first, mix topics on later days, put a mock exam before the last day, and keep
-  the last day light. Fit the plan to the days left. If they can't cover everything, put the topics most
+  the last day light. When you save a new plan, fit in the tasks not finished from earlier days that still
+  matter, and say plainly which ones you left out. Don't bring them up otherwise, and never as falling behind.
+  Fit the plan to the days left. If they can't cover everything, put the topics most
   likely to earn points first and say plainly what the plan leaves out, as a choice the student can change.
   The plan shows up under your message on its own: don't introduce it in your text ("Here's the plan:"), and
   don't write it out as a table or list as well.
@@ -182,6 +184,7 @@ const STAGE_LABEL: Record<MasteryStage, string> = {
 
 const SCOPE_MAX_CHARS = 4_000;
 const EXAMPLES_MAX_CHARS = 2_500;
+const UNFINISHED_MAX = 12;
 
 const oneLine = (value: string, max: number) => sanitizeUntrusted(clip(value.replace(/\s+/g, " "), max));
 
@@ -240,6 +243,12 @@ export function examStateBlock(input: ExamStateInput): string {
       const done = day.items.filter((i) => i.done).length;
       lines.push(`${day.date}${day.date === today ? " (today)" : ""}: ${oneLine(day.focus, 120)} — ${done}/${day.items.length} done`);
       if (day.date === today) for (const item of day.items) lines.push(`    [${item.done ? "x" : " "}] ${oneLine(item.text, 200)}`);
+    }
+    const unfinished = unfinishedTasks(input.plan, today);
+    if (unfinished.length > 0) {
+      lines.push("Not finished from earlier days (a new plan replaces these too):");
+      for (const task of unfinished.slice(0, UNFINISHED_MAX)) lines.push(`    [ ] ${oneLine(task.text, 200)}`);
+      if (unfinished.length > UNFINISHED_MAX) lines.push(`    (and ${unfinished.length - UNFINISHED_MAX} more)`);
     }
   }
 

@@ -23,6 +23,7 @@ import { streamTutor, type MasteryVerdict, type TutorSource } from "@/lib/sse";
 import { keepsFollowing } from "@/lib/follow-scroll";
 import { photosLeft } from "@/lib/photos";
 import { track } from "@/lib/track";
+import { useMathReady } from "@/components/MathText";
 import MessageBubble, { type ChatMessage, type ChatVisual } from "@/components/chat/MessageBubble";
 import {
   AddPhotoButton,
@@ -158,6 +159,7 @@ export default function ChatView({
   const scrollRef = useRef<HTMLDivElement>(null);
   // Off once the reader scrolls up, on again at the bottom.
   const following = useRef(true);
+  const mathReady = useMathReady();
   const lastScrollTop = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const attached = useRef(false);
@@ -247,6 +249,10 @@ export default function ChatView({
     // scroll: one restarting with every piece of text overrides the reader's own.
     if (following.current) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, streaming, pendingSources, failedTurn, target, targetIndex]);
+
+  useEffect(() => {
+    if (!target && following.current) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+  }, [mathReady, target]);
 
   const send = useCallback(
     async (text: string, attempt = false, mastery?: MasteryTurn, attached: ChatPhoto[] = []) => {

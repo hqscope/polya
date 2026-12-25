@@ -1,18 +1,26 @@
+import { asPlan, type PlanDay, type PlanItem } from "../../supabase/functions/_shared/coach-blocks.ts";
 import { reservedQuestions, reviewQueue, shortReview } from "./review-queue.ts";
 import type { AttemptRow, ExamRow, MockRow, QuestionRow, TopicRow } from "./study.ts";
 
 export type DueExam = Pick<ExamRow, "id" | "course_id" | "title" | "exam_date">;
 type InExam<T> = T & { exam_id: string };
 
-export interface DueRow {
+interface ExamLink {
   examId: string;
   courseId: string;
   examTitle: string;
+  exam_date: string | null;
+  href: string;
+}
+
+export interface DueRow extends ExamLink {
   due: number;
   /** How many the first short set holds. */
   first: number;
-  href: string;
-  exam_date: string | null;
+}
+
+export interface PlannedExam extends ExamLink {
+  days: PlanDay[];
 }
 
 /** Leaves out exams dated before `today` (YYYY-MM-DD). */
@@ -58,4 +66,38 @@ export function dueToday(input: {
         exam_date: exam.exam_date,
       }];
     });
+}
+
+/** Each exam's plan for the dates it could be today, wherever the student is. */
+export function plannedNear(exams: readonly (DueExam & { plan: unknown })[], dates: { earliest: string; latest: string }): PlannedExam[] {
+  return exams.flatMap((exam) => {
+    const days = (asPlan(exam.plan)?.days ?? []).filter((day) =>
+      day.items.length > 0 && day.date >= dates.earliest && day.date <= dates.latest);
+    return days.length === 0 ? [] : [{
+      examId: exam.id,
+      courseId: exam.course_id,
+      examTitle: exam.title,
+      exam_date: exam.exam_date,
+      href: `/app/courses/${exam.course_id}/study/${exam.id}`,
+      days,
+    }];
+  });
+}
+
+/** The day's plan tasks and missed questions together, one entry per exam not dated before `today`, soonest exam first. */
+export function todayByExam({ rows, planned, today, planDay = today }: {
+  rows: readonly DueRow[];
+  planned: readonly PlannedExam[];
+  today: string;
+  planDay?: string;
+}): { exam: ExamLink; tasks: PlanItem[]; review: DueRow | null }[] {
+  const reviews = new Map(rows.map((row) => [row.examId, row]));
+  const withTasks = planned.flatMap((exam) => {
+    const tasks = exam.days.filter((day) => day.date === planDay).flatMap((day) => day.items);
+    return tasks.length === 0 ? [] : [{ exam, tasks, review: reviews.get(exam.examId) ?? null }];
+  });
+  const shown = new Set(withTasks.map(({ exam }) => exam.examId));
+  return [...withTasks, ...rows.filter((row) => !shown.has(row.examId)).map((row) => ({ exam: row, tasks: [], review: row }))]
+    .filter(({ exam }) => !exam.exam_date || exam.exam_date >= today)
+    .sort((a, b) => (a.exam.exam_date ?? "9999").localeCompare(b.exam.exam_date ?? "9999"));
 }

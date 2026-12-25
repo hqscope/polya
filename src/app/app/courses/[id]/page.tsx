@@ -62,7 +62,7 @@ export default async function CoursePage({
   // Only the blank chat needs a starting point.
   const blank = !conversationId && !practiceId && source === undefined;
 
-  const [{ data: course, error: courseError }, { data: policy, error: policyError }, { data: recentRows }, counts, files] = await Promise.all([
+  const [{ data: course, error: courseError }, { data: policy, error: policyError }, { data: recentRows }, counts, files, thread, history] = await Promise.all([
     supabase
       .from("polya_courses")
       .select("name, code, term_name")
@@ -98,6 +98,23 @@ export default async function CoursePage({
           .eq("user_id", user.id).eq("course_id", id).eq("status", "ready")
           .order("created_at", { ascending: false }).order("id").limit(60)
       : null,
+    conversationId
+      ? supabase.from("polya_conversations")
+          .select("exam_id")
+          .eq("id", conversationId)
+          .eq("course_id", id)
+          .eq("user_id", user.id)
+          .maybeSingle()
+      : null,
+    // Each assistant row carries its own sources so [n] citations keep
+    // resolving against the right evidence. Not used unless the thread above is theirs.
+    conversationId
+      ? supabase.from("polya_messages")
+          .select("id, role, content, sources, meta")
+          .eq("conversation_id", conversationId)
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: true })
+      : null,
   ]);
 
   // Couldn't load it: the retry notice, not a bounce to the course list.
@@ -109,28 +126,13 @@ export default async function CoursePage({
     redirect("/app");
   }
 
-  // Load history if resuming a conversation. Each assistant row carries its
-  // own sources so [n] citations keep resolving against the right evidence.
   let initialMessages: ChatMessage[] = [];
-  if (conversationId) {
-    const { data: thread, error: threadError } = await supabase
-      .from("polya_conversations")
-      .select("exam_id")
-      .eq("id", conversationId)
-      .eq("course_id", id)
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (threadError) throw new Error("conversation-unavailable");
-    if (!thread) redirect(`/app/courses/${id}`);
-    if (thread.exam_id) redirect(`/app/courses/${id}/study/${thread.exam_id}`);
-    const { data: rows, error: messageError } = await supabase
-      .from("polya_messages")
-      .select("id, role, content, sources, meta")
-      .eq("conversation_id", conversationId)
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: true });
-    if (messageError) throw new Error("conversation-unavailable");
-    initialMessages = ((rows ?? []) as Array<ChatMessage & { id: string; sources: unknown; meta: unknown }>).map((row) => {
+  if (thread && history) {
+    if (thread.error) throw new Error("conversation-unavailable");
+    if (!thread.data) redirect(`/app/courses/${id}`);
+    if (thread.data.exam_id) redirect(`/app/courses/${id}/study/${thread.data.exam_id}`);
+    if (history.error) throw new Error("conversation-unavailable");
+    initialMessages = ((history.data ?? []) as Array<ChatMessage & { id: string; sources: unknown; meta: unknown }>).map((row) => {
       const photos = imagesFromMeta(row.meta).map((path) => ({ path }));
       const visuals = row.role === "assistant" ? storedVisuals(row.meta) : [];
       return {

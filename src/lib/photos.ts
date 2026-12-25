@@ -2,14 +2,15 @@
 // upload it to the student's own storage folder, and get viewing links for
 // photos already saved. Used by the tutor, the exam coach, and Add materials.
 
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
-
 const BUCKET = "polya_documents";
 const JPEG_QUALITY = 0.86;
 /** Viewing links for saved photos last an hour; the page refreshes them on reload. */
 const VIEW_LINK_SECONDS = 3600;
 
 const IMAGE_NAME_RE = /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i;
+
+// Fetched on first use, so showing a message without photos doesn't need it.
+const database = async () => (await import("@/lib/supabase/browser")).createBrowserSupabaseClient();
 
 /** True for anything the browser might be able to open as a picture. */
 export function isImageFile(file: File): boolean {
@@ -56,7 +57,7 @@ export async function shrinkToJpeg(file: File, maxEdge: number): Promise<Blob> {
 
 /** The signed-in student's id, or a PhotoError asking them to sign in. */
 export async function currentUserId(): Promise<string> {
-  const supabase = createBrowserSupabaseClient();
+  const supabase = await database();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -66,7 +67,7 @@ export async function currentUserId(): Promise<string> {
 
 /** Upload a prepared JPEG under the student's folder; returns its storage path. Throws the storage error as-is. */
 export async function uploadJpeg(blob: Blob, path: string): Promise<string> {
-  const supabase = createBrowserSupabaseClient();
+  const supabase = await database();
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg" });
   if (error) throw error;
   return path;
@@ -86,7 +87,7 @@ export function photosLeft<T extends { path: string }>(sent: readonly T[] | unde
 /** Viewing links for saved photos, keyed by path, without any that are gone. Null when they couldn't be fetched. */
 export async function photoLinks(paths: readonly string[]): Promise<Record<string, string> | null> {
   if (paths.length === 0) return {};
-  const supabase = createBrowserSupabaseClient();
+  const supabase = await database();
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls([...paths], VIEW_LINK_SECONDS);
   if (error || !data) {
     console.warn("[polya] photo links didn't load:", error?.message);

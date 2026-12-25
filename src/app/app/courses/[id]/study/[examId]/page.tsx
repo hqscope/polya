@@ -25,6 +25,57 @@ export const metadata = { title: "Study" };
 
 const THREAD_LIMIT = 100;
 
+type Supabase = Awaited<ReturnType<typeof getAuthenticatedAppUser>>["supabase"];
+
+/**
+ * The coach thread, newest 100 rows in order, and every card in it rebuilt
+ * with its latest answer and the key that answer unlocked. Null when any of it
+ * can't be read: a failed read isn't an empty thread, and without the answers,
+ * answered questions would come back looking unanswered.
+ */
+async function loadThread(supabase: Supabase, examId: string) {
+  const conversation = await supabase
+    .from("polya_conversations")
+    .select("id")
+    .eq("exam_id", examId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (conversation.error) return null;
+  const conversationId = (conversation.data?.id as string | undefined) ?? null;
+  const thread = { conversationId, messages: [] as ReturnType<typeof toCoachMessages>, cards: {} as Record<string, CardState> };
+  if (!conversationId) return thread;
+
+  const { data: rows, error } = await supabase
+    .from("polya_messages")
+    .select("id, role, content, sources, blocks, meta")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .limit(THREAD_LIMIT);
+  if (error) return null;
+  const messages = toCoachMessages(((rows ?? []) as StoredMessage[]).reverse());
+  const ids = questionIdsIn(messages);
+  if (ids.length === 0) return { ...thread, messages };
+
+  const [attempts, keys, sourceRows] = await Promise.all([
+    supabase
+      .from("polya_practice_attempts")
+      .select("question_id, responses, results, score, all_correct, created_at")
+      .in("question_id", ids),
+    supabase.from("polya_practice_keys").select("question_id, answers, explanation").in("question_id", ids),
+    supabase.from("polya_practice_questions").select("id, sources").in("id", ids),
+  ]);
+  if (attempts.error || keys.error) return null;
+  if (sourceRows.error) console.warn("[polya] question sources didn't load:", sourceRows.error.message);
+  const sourcesBy = new Map(((sourceRows.data ?? []) as { id: string; sources: TutorSource[] }[]).map((q) => [q.id, q.sources ?? []]));
+  const cards = gradedFromRows(
+    (attempts.data ?? []) as AttemptForCard[],
+    (keys.data ?? []) as { question_id: string; answers: GradedAttempt["answers"]; explanation: string }[],
+    (questionId) => sourcesBy.get(questionId) ?? [],
+  );
+  return { ...thread, messages, cards: Object.fromEntries(cards) };
+}
+
 export default async function ExamPage({
   params,
   searchParams,
@@ -38,7 +89,7 @@ export default async function ExamPage({
   const { id, examId } = await params;
   const { review } = await searchParams;
 
-  const [course, exam, topics, questions, attempts, marks, files, conversation, errors, mocks, policy] = await Promise.all([
+  const [course, exam, topics, questions, attempts, marks, files, thread, errors, mocks, policy] = await Promise.all([
     supabase.from("polya_courses").select("name").eq("id", id).maybeSingle(),
     supabase
       .from("polya_exams")
@@ -69,13 +120,7 @@ export default async function ExamPage({
       .select("id, title, status, content_role, module_name, folder_path")
       .eq("course_id", id)
       .order("created_at", { ascending: true }),
-    supabase
-      .from("polya_conversations")
-      .select("id")
-      .eq("exam_id", examId)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+    loadThread(supabase, examId),
     supabase
       .from("polya_study_errors")
       .select("id, topic_id, question_id, what, why, fix, created_at")
@@ -94,7 +139,7 @@ export default async function ExamPage({
   ]);
 
   // A failed load shows the retry notice, not an empty exam.
-  if (course.error || exam.error || topics.error || questions.error || attempts.error || conversation.error) {
+  if (course.error || exam.error || topics.error || questions.error || attempts.error || !thread) {
     throw new Error("study-unavailable");
   }
   if (!course.data) redirect("/app");
@@ -102,44 +147,6 @@ export default async function ExamPage({
   // The mistake log and mock exams are extras: the coach still opens without them.
   if (errors.error) console.warn("[polya] mistakes didn't load:", errors.error.message);
   if (mocks.error) console.warn("[polya] mock exams didn't load:", mocks.error.message);
-
-  // The coach thread, newest 100 rows in order, and every card in it rebuilt
-  // with its latest answer and the key that answer unlocked.
-  const conversationId = (conversation.data?.id as string | undefined) ?? null;
-  let initialMessages: ReturnType<typeof toCoachMessages> = [];
-  let initialCards: Record<string, CardState> = {};
-  if (conversationId) {
-    const { data: rows, error: rowsError } = await supabase
-      .from("polya_messages")
-      .select("id, role, content, sources, blocks, meta")
-      .eq("conversation_id", conversationId)
-      .order("created_at", { ascending: false })
-      .limit(THREAD_LIMIT);
-    // A failed read isn't an empty thread.
-    if (rowsError) throw new Error("study-unavailable");
-    initialMessages = toCoachMessages(((rows ?? []) as StoredMessage[]).reverse());
-    const ids = questionIdsIn(initialMessages);
-    if (ids.length > 0) {
-      const [cardAttempts, keys, sourceRows] = await Promise.all([
-        supabase
-          .from("polya_practice_attempts")
-          .select("question_id, responses, results, score, all_correct, created_at")
-          .in("question_id", ids),
-        supabase.from("polya_practice_keys").select("question_id, answers, explanation").in("question_id", ids),
-        supabase.from("polya_practice_questions").select("id, sources").in("id", ids),
-      ]);
-      // Without these, answered questions would come back looking unanswered.
-      if (cardAttempts.error || keys.error) throw new Error("study-unavailable");
-      if (sourceRows.error) console.warn("[polya] question sources didn't load:", sourceRows.error.message);
-      const sourcesBy = new Map(((sourceRows.data ?? []) as { id: string; sources: TutorSource[] }[]).map((q) => [q.id, q.sources ?? []]));
-      const rebuilt = gradedFromRows(
-        (cardAttempts.data ?? []) as AttemptForCard[],
-        (keys.data ?? []) as { question_id: string; answers: GradedAttempt["answers"]; explanation: string }[],
-        (questionId) => sourcesBy.get(questionId) ?? [],
-      );
-      initialCards = Object.fromEntries(rebuilt);
-    }
-  }
 
   // With the study mode unread, no file is offered: a key could slip through.
   const askable = policy.error ? [] : (files.data ?? [])
@@ -163,9 +170,9 @@ export default async function ExamPage({
         errors={(errors.data ?? []) as StudyErrorRow[]}
         mocks={(mocks.data ?? []) as MockRow[]}
         mocksAvailable={!mocks.error}
-        conversationId={conversationId}
-        initialMessages={initialMessages}
-        initialCards={initialCards}
+        conversationId={thread.conversationId}
+        initialMessages={thread.messages}
+        initialCards={thread.cards}
         reviewMockId={reviewMockId}
         startReview={startReview}
       />

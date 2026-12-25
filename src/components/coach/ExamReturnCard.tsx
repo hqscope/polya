@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
+import PlanTasks from "@/components/coach/PlanTasks";
 import { refitRequest, type ExamReturn } from "@/lib/exam-return";
 
 const LATE_SHOWN = 4;
@@ -12,25 +13,6 @@ function Row({ children, action }: { children: ReactNode; action?: ReactNode }) 
       <p className="m-0 min-w-0 flex-1 basis-44 text-[13px] text-ink2">{children}</p>
       {action}
     </div>
-  );
-}
-
-function Tasks({ tasks, onToggle }: {
-  tasks: { id: string; text: string; done: boolean }[];
-  onToggle: (id: string, done: boolean) => void;
-}) {
-  return (
-    <ul className="m-0 flex list-none flex-col p-0">
-      {tasks.map((task) => (
-        <li key={task.id}>
-          <label className="flex min-h-10 cursor-pointer items-start gap-2.5 py-2 text-[13.5px] leading-normal">
-            <input type="checkbox" checked={task.done} onChange={(event) => onToggle(task.id, event.target.checked)}
-              className="mt-[3px] size-4 shrink-0 accent-accent" />
-            <span className={`min-w-0 wrap-anywhere ${task.done ? "text-ink3 line-through" : ""}`}>{task.text}</span>
-          </label>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -56,7 +38,7 @@ export default function ExamReturnCard({ back, due, first, onToggle, onAsk, onRe
       {back.today.length > 0 ? (
         <div className="border-t border-line-soft px-4 pt-3 pb-1.5">
           <h4 className="m-0 text-[12px] font-semibold text-ink2">Today’s plan</h4>
-          <Tasks tasks={back.today} onToggle={onToggle} />
+          <PlanTasks label="Today’s plan" tasks={back.today} onToggle={onToggle} />
         </div>
       ) : back.hasPlan ? (
         <Row>Nothing planned for today.</Row>
@@ -68,7 +50,7 @@ export default function ExamReturnCard({ back, due, first, onToggle, onAsk, onRe
       {late.length > 0 ? (
         <div className="border-t border-line-soft px-4 pt-3 pb-3">
           <h4 className="m-0 text-[12px] font-semibold text-amber">Left from earlier days</h4>
-          <Tasks tasks={late.slice(0, LATE_SHOWN).map((task) => ({ ...task, done: !undone.has(task.id) }))} onToggle={onToggle} />
+          <PlanTasks label="Left from earlier days" tasks={late.slice(0, LATE_SHOWN).map((task) => ({ ...task, done: !undone.has(task.id) }))} onToggle={onToggle} />
           {late.length > LATE_SHOWN ? <p className="m-0 pb-2 text-[12.5px] text-ink2">And {late.length - LATE_SHOWN} more.</p> : null}
           {back.canRefit ? (
             <button type="button" className={button} onClick={() => onAsk(refitRequest(back.late))}>Fit into the days left</button>

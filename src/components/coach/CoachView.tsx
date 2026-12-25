@@ -29,6 +29,7 @@ import ReviewQueue from "@/components/study/ReviewQueue";
 import TopicMap from "@/components/study/TopicMap";
 import MaterialUpload from "@/components/import/MaterialUpload";
 import BottomSheet from "@/components/ui/BottomSheet";
+import { useMathReady } from "@/components/MathText";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import { AI_BUSY_POLYA_STUDY } from "@/lib/ai-busy";
 import {
@@ -71,6 +72,7 @@ import {
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
 import { useToday } from "@/lib/use-today";
+import { tickTask } from "@/lib/tick-task";
 import { POLYA_ERROR_OFFLINE, userMessage } from "@/lib/user-message";
 import { errorStatus, progressByTopic, stagesByTopic } from "../../../supabase/functions/_shared/study-progress.ts";
 import type { CoachQuestion } from "../../../supabase/functions/_shared/coach-blocks.ts";
@@ -93,7 +95,7 @@ interface Props {
   initialCards: Record<string, CardState>;
   /** Back from a handed-in mock exam ("Review with Polya"). */
   reviewMockId: string | null;
-  /** From "Due today": open straight on the first missed question. */
+  /** From the home page: open straight on the first missed question. */
   startReview: boolean;
 }
 
@@ -217,6 +219,7 @@ export default function CoachView(props: Props) {
   const returningToReview = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const nearBottom = useRef(true);
+  const mathReady = useMathReady();
   const lastScrollTop = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const queue = useRef<Turn[]>([]);
@@ -452,7 +455,7 @@ export default function CoachView(props: Props) {
   useEffect(() => {
     const el = scrollRef.current;
     if (el && nearBottom.current) el.scrollTo({ top: el.scrollHeight });
-  }, [messages, status, practice, drill, today]);
+  }, [messages, status, practice, drill, today, mathReady]);
 
   useLayoutEffect(() => {
     const box = inputRef.current;
@@ -522,11 +525,9 @@ export default function CoachView(props: Props) {
 
   const onTogglePlan = useCallback(
     (itemId: string, done: boolean) => {
-      setRail((current) => (current.plan ? { ...current, plan: togglePlanItem(current.plan, itemId, done) } : current));
-      invokeFunction("polya-study", { action: "toggle_plan_item", exam_id: exam.id, item_id: itemId, done }).catch((err) => {
-        setRail((current) => (current.plan ? { ...current, plan: togglePlanItem(current.plan, itemId, !done) } : current));
-        setNotice(userMessage(err));
-      });
+      const show = (shown: boolean) =>
+        setRail((current) => (current.plan ? { ...current, plan: togglePlanItem(current.plan, itemId, shown) } : current));
+      tickTask(exam.id, itemId, done, show).catch((err) => setNotice(userMessage(err)));
     },
     [exam.id],
   );

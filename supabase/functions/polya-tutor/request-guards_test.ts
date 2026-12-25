@@ -91,12 +91,12 @@ Deno.test("the window is claimed per user in the tutor's hourly bucket", async (
   assertEquals(TUTOR_HOURLY_LIMIT, 40);
 });
 
-Deno.test("an allowed claim moves on to the ownership check", async () => {
+Deno.test("an allowed claim moves on to the ownership check, and a refusal there stops before the meter", async () => {
   const calls = backend(() => jsonResponse(true));
   const response = await handler(turn());
   assertEquals(response.status, 404, "the fake backend says the course isn't the caller's");
   await response.body?.cancel();
-  assertEquals(calls.map((call) => call.name), ["claim_rate_limit", "select polya_courses"]);
+  assertEquals(calls.map((call) => call.name), ["claim_rate_limit", "select polya_courses", "select polya_courses"]);
 });
 
 Deno.test("no session is still a 401, before the limiter", async () => {

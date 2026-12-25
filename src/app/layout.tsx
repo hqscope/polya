@@ -14,8 +14,15 @@ import "./globals.css";
 
 const instrumentSans = Instrument_Sans({
   subsets: ["latin"],
-  style: ["normal", "italic"],
   variable: "--font-instrument",
+});
+
+// The same family's italics, fetched only by pages that show some.
+const instrumentSansItalic = Instrument_Sans({
+  subsets: ["latin"],
+  style: "italic",
+  variable: "--font-instrument-italic",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -65,7 +72,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={instrumentSans.variable}>
+    <html lang="en" className={`${instrumentSans.variable} ${instrumentSansItalic.variable}`}>
       <body className="antialiased">{children}</body>
     </html>
   );

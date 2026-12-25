@@ -43,6 +43,7 @@ export default function SampleChat({ lecture }: { lecture: string }) {
 
   useEffect(() => {
     void loadMessage();
+    void import("@/components/MathText").then(({ loadMath }) => loadMath(), () => {});
   }, []);
 
   useEffect(() => {

@@ -1,4 +1,3 @@
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import type { VisualKind } from "../../supabase/functions/_shared/visuals.ts";
 
 export type VisualSurface = "tutor" | "coach" | "study";
@@ -24,8 +23,9 @@ export type VisualEvent =
  * reported to the console and never interrupts the student.
  */
 export function logVisualEvent(ref: VisualRef, event: VisualEvent): void {
-  const supabase = createBrowserSupabaseClient();
-  void supabase.auth.getUser().then(async ({ data: { user } }) => {
+  void import("@/lib/supabase/browser").then(async ({ createBrowserSupabaseClient }) => {
+    const supabase = createBrowserSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
     if (!user) return;
     const { error } = await supabase.from("polya_visual_events").insert({
       user_id: user.id,
@@ -41,5 +41,5 @@ export function logVisualEvent(ref: VisualRef, event: VisualEvent): void {
       thumbs: event.event === "feedback" ? event.thumbs : null,
     });
     if (error) console.warn("[visuals] event not recorded:", error.message);
-  }, (error: unknown) => console.warn("[visuals] event not recorded:", error));
+  }).catch((error: unknown) => console.warn("[visuals] event not recorded:", error));
 }
