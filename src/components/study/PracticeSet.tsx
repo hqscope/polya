@@ -60,7 +60,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   const retryIndex = retryId ? retries.indexOf(retryId) : -1;
   const retry = retryIndex < 0 ? null : items.find((item) => item.id === retryId);
   const retryKeys = retry && answers.get(retry.id)?.graded.answers;
-  const backLabel = previousScores ? "Back to review queue" : from === "mock" ? "Back to your report" : "Back to your coach";
+  const backLabel = previousScores ? "Back to review queue" : from === "mock" ? "Back to your report" : "Back to your exam";
   const previous = previousScores?.get(question?.id);
 
   useEffect(() => {

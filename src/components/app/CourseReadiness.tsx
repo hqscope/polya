@@ -7,20 +7,20 @@ import { ArrowUpRight, ChevronRight, RotateCw } from "lucide-react";
 import type { Readiness } from "@/lib/course-readiness";
 
 function introduction(counts: Readiness | null) {
-  if (!counts) return ["What are you working on?", "We couldn’t check which materials are ready. You can still open your library."];
+  if (!counts) return ["What are you working on?", "We couldn’t check which files are ready. You can still ask a question."];
   if (counts.ready) return [
     "What are you working on?",
     counts.working
-      ? "You can start with the materials that are ready while the rest import."
-      : "Pick a place to start, or ask your own question.",
+      ? `You can start with ${counts.ready === 1 ? "the file that’s" : `the ${counts.ready} files that are`} ready while the rest come in.`
+      : `Pick a place to start, or ask about anything in your ${counts.ready === 1 ? "file" : `${counts.ready} files`}.`,
   ];
   if (counts.working) return [
     "Polya is reading your files",
     "This page updates when they’re ready. To start now, add a photo of the problem below.",
   ];
   if (counts.attention) return [
-    "No materials are ready yet",
-    "Check which items Polya couldn’t read, or upload a copy with selectable text.",
+    "No files are ready yet",
+    "Check which files Polya couldn’t read, or upload a copy with selectable text.",
   ];
   return [
     "What are you stuck on?",
@@ -59,12 +59,15 @@ export default function CourseReadiness({ courseId, courseName, counts, chat, ke
           <p className="mt-2.5 max-w-sm text-[13px] leading-[1.65] text-ink2">{detail}</p>
         </>
       )}
-      <nav aria-label={`Material status for ${courseName}`}
+      {chat && counts?.ready && !counts.working && !counts.attention ? null : <div role="group" aria-label={`Files in ${courseName}`}
         className={`flex flex-wrap items-center gap-x-3 ${chat ? "mt-3 max-w-md justify-center" : ""}`}>
         {counts ? (
           <>
-            {counts.ready > 0 && link("?status=ready",
-              chat ? `${counts.ready} ${counts.ready === 1 ? "file" : "files"} ready` : `${counts.ready} ready`)}
+            {!chat && counts.ready > 0 && (
+              <span className="inline-flex min-h-10 items-center text-[12px] text-ink2 tabular-nums">
+                {counts.ready} {counts.ready === 1 ? "file" : "files"} ready
+              </span>
+            )}
             {counts.working > 0 && link("?status=working", `${counts.working} in progress`, "text-ink2")}
             {counts.attention > 0 && link("?status=attention",
               `${counts.attention} ${counts.attention === 1 ? "needs" : "need"} attention`, "text-amber")}
@@ -79,7 +82,7 @@ export default function CourseReadiness({ courseId, courseName, counts, chat, ke
             </button>
           </>
         )}
-      </nav>
+      </div>}
     </>
   );
 }

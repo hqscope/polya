@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
       <Logo />
       <h1 className="text-[21px]">This page doesn&apos;t exist</h1>
       <p className="max-w-sm text-[13px] leading-relaxed text-ink2">
@@ -20,6 +20,6 @@ export default function NotFound() {
       <Link href="/" className="button-secondary mt-2 h-9 px-4 text-[13px]">
         Go home
       </Link>
-    </div>
+    </main>
   );
 }

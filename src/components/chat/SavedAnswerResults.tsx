@@ -108,7 +108,7 @@ function CourseAnswers({
   const status = (
     <>
       {!matches.length ? "No matching answers. Try a shorter search." :
-        anotherTab ? "Other conversations open in a new tab to keep your draft here." :
+        anotherTab ? "Other chats open in a new tab to keep your draft here." :
         `${matches.length} saved in this browser`}
       {saved.error && <p className="m-0 mt-1 text-amber">{saved.error.message}</p>}
     </>
@@ -116,7 +116,7 @@ function CourseAnswers({
   return (
     <SavedAnswerRecall key={text} status={status} matches={matches} answers={rows}
       openOriginal={(answer) => openAnswer(answer, <>
-        Open conversation {keepDraft && !canJump(answer) && <ExternalLink size={13} aria-hidden />}
+        Open chat {keepDraft && !canJump(answer) && <ExternalLink size={13} aria-hidden />}
       </>, "inline-flex min-h-9 items-center gap-1 font-semibold hover:underline")}>
       <ul className="m-0 min-h-0 list-none overflow-y-auto overscroll-contain px-2 pb-3">
         {matches.map((id) => {

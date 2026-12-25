@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookOpen, Files, MessagesSquare, Pin } from "lucide-react";
 
 import { invokeFunction } from "@/lib/functions";
+import { useDismiss } from "@/lib/use-dismiss";
 import type { Readiness } from "@/lib/course-readiness";
 import CourseReadiness from "./CourseReadiness";
 
@@ -35,29 +36,14 @@ export default function CourseCard({ course, pinned, onPin }: {
   const [error, setError] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  // Close the menu on outside click or Escape.
-  useEffect(() => {
-    // While a delete runs the menu stays, so a failure message has somewhere to show.
-    if (!menuOpen || deleting) return;
-    function onDown(event: MouseEvent) {
-      if (!wrapRef.current?.contains(event.target as Node)) closeMenu();
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") closeMenu();
-    }
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen, deleting]);
-
-  function closeMenu() {
+  const options = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => {
     setMenuOpen(false);
     setConfirming(false);
     setError(null);
-  }
+  }, []);
+  // While a delete runs the menu stays, so a failure message has somewhere to show.
+  useDismiss(wrapRef, menuOpen && !deleting, closeMenu);
 
   async function handleDelete() {
     setDeleting(true);
@@ -70,7 +56,7 @@ export default function CourseCard({ course, pinned, onPin }: {
       router.refresh();
     } catch {
       setDeleting(false);
-      setError("Couldn't remove that course. Try again.");
+      setError("Couldn't delete that course. Try again.");
     }
   }
 
@@ -85,14 +71,15 @@ export default function CourseCard({ course, pinned, onPin }: {
           deleting ? "pointer-events-none opacity-50" : ""
         }`}
       >
-        <span className="pr-[68px] font-mono text-[10.5px] text-ink3 wrap-anywhere">{course.meta}</span>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        {course.meta ? <span className="pr-9 font-mono text-[10.5px] text-ink3 wrap-anywhere">{course.meta}</span> : null}
+        <div className="flex pr-9 flex-wrap items-center gap-x-2 gap-y-1">
           <h2 className="text-[15.5px] tracking-[-0.015em] wrap-anywhere">{course.name}</h2>
           {course.modeLabel ? (
             <span className="rounded bg-accent-soft px-[7px] py-0.5 text-[10px] font-[650] uppercase tracking-[0.07em] text-accent-ink">
               {course.modeLabel}
             </span>
           ) : null}
+          {pinned ? <Pin size={13} fill="currentColor" className="text-accent-ink" aria-label="Pinned" /> : null}
         </div>
       </Link>
 
@@ -110,18 +97,10 @@ export default function CourseCard({ course, pinned, onPin }: {
         ))}
       </nav>
 
-      {onPin && (
-        <button type="button" aria-label={`Pin ${course.name}`} aria-pressed={pinned} disabled={deleting}
-          title={pinned ? "Unpin course" : "Pin course on this device"}
-          onClick={() => onPin(!pinned)}
-          className={`absolute top-1 right-10 flex size-9 cursor-pointer items-center justify-center rounded-lg hover:bg-line-soft ${pinned ? "text-accent-ink" : "text-ink2"}`}>
-          <Pin aria-hidden size={15} fill={pinned ? "currentColor" : "none"} />
-        </button>
-      )}
       <button
+        ref={options}
         type="button"
         aria-label={`Course options for ${course.name}`}
-        aria-haspopup="menu"
         aria-expanded={menuOpen}
         disabled={deleting}
         onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
@@ -136,13 +115,12 @@ export default function CourseCard({ course, pinned, onPin }: {
 
       {menuOpen ? (
         <div
-          role="menu"
           className="absolute right-2 top-9 z-10 w-52 rounded-[9px] border border-line bg-surface p-1.5 shadow-card"
         >
           {confirming ? (
             <div className="flex flex-col gap-2 p-1.5">
               <p className="text-[12px] leading-[1.4] text-ink2">
-                Remove <span className="font-semibold text-ink wrap-anywhere">{course.name}</span>{" "}
+                Delete <span className="font-semibold text-ink wrap-anywhere">{course.name}</span>{" "}
                 and everything imported for it?
               </p>
               {error ? (
@@ -155,10 +133,11 @@ export default function CourseCard({ course, pinned, onPin }: {
                   onClick={handleDelete}
                   className="flex-1 cursor-pointer rounded-md bg-danger px-2 py-1.5 text-[12px] font-semibold text-bg hover:opacity-90 disabled:opacity-60"
                 >
-                  {deleting ? "Removing…" : "Delete"}
+                  {deleting ? "Deleting…" : "Delete"}
                 </button>
                 <button
                   type="button"
+                  autoFocus
                   disabled={deleting}
                   onClick={() => {
                     setConfirming(false);
@@ -171,17 +150,24 @@ export default function CourseCard({ course, pinned, onPin }: {
               </div>
             </div>
           ) : (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => setConfirming(true)}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] font-medium text-danger hover:bg-line-soft"
-            >
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                <path d="M2.5 4h11M6 4V2.5h4V4M12.5 4l-.6 9a1 1 0 0 1-1 .9H5.1a1 1 0 0 1-1-.9L3.5 4M6.5 7v4M9.5 7v4" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Delete course
-            </button>
+            <>
+              {onPin ? (
+                <button type="button" onClick={() => { closeMenu(); options.current?.focus(); onPin(!pinned); }}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] font-medium hover:bg-line-soft">
+                  <Pin aria-hidden size={14} /> {pinned ? "Unpin course" : "Pin to the top"}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setConfirming(true)}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] font-medium text-danger hover:bg-line-soft"
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                  <path d="M2.5 4h11M6 4V2.5h4V4M12.5 4l-.6 9a1 1 0 0 1-1 .9H5.1a1 1 0 0 1-1-.9L3.5 4M6.5 7v4M9.5 7v4" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                Delete course
+              </button>
+            </>
           )}
         </div>
       ) : null}

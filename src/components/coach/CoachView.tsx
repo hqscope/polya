@@ -1,5 +1,6 @@
 "use client";
 
+import { FileUp } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -15,7 +16,7 @@ import {
   useChatPhotos,
   type ChatPhoto,
 } from "@/components/chat/Photos";
-import { SketchButton } from "@/components/chat/SketchPad";
+import ComposerMore from "@/components/chat/ComposerMore";
 import FailedReply from "@/components/chat/FailedReply";
 import { keepsFollowing } from "@/lib/follow-scroll";
 import { photosLeft } from "@/lib/photos";
@@ -51,7 +52,8 @@ import { examReturn } from "@/lib/exam-return";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { BuildState } from "@/lib/mock-client";
 import type { PracticeMinutes } from "@/lib/practice-clock";
-import type { PracticeItem } from "@/lib/practice-set";
+import { PRACTICE_MINUTES } from "@/lib/practice-clock";
+import { quickPractice, type PracticeItem } from "@/lib/practice-set";
 import { reservedQuestions, reviewQueue, shortReview, type ReviewEntry } from "@/lib/review-queue";
 import type { TutorSource } from "@/lib/sse";
 import {
@@ -104,7 +106,7 @@ type Failure = {
   message: string;
   canRetry: boolean;
   turn: Turn;
-  /** The button's label, when it isn't "Try Again". */
+  /** The button's label, when it isn't "Try again". */
   action?: string;
   /** The answer is already saved: the button reloads the page to show it. */
   reload?: boolean;
@@ -133,14 +135,14 @@ async function openingConflict(conversationId: string | null, turn: Turn): Promi
       .limit(1);
     if (!error && data.length === 0) {
       return {
-        message: "Your coach's first message didn't come through.",
+        message: "Polya's first message didn't come through.",
         canRetry: true,
         action: "Start now",
         turn: { message: "Let's get started." },
       };
     }
   }
-  return { message: "Your coach has already started. Reload the page to see it.", canRetry: true, action: "Reload", reload: true, turn };
+  return { message: "Polya has already started. Reload the page to see it.", canRetry: true, action: "Reload", reload: true, turn };
 }
 
 const isOpening = (turn: Turn) => "event" in turn && turn.event.kind === "open";
@@ -207,6 +209,7 @@ export default function CoachView(props: Props) {
     const { due } = reviewQueue({ ...props, reservedIds: reserved.ids, now: Date.now() });
     return due.length > 0 ? reviewPractice(shortReview(due)) : null;
   });
+  const [choosing, setChoosing] = useState(false);
   const [editingExam, setEditingExam] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [activeCitation, setActiveCitation] = useState<{ messageId: string; n: number } | null>(null);
@@ -217,6 +220,7 @@ export default function CoachView(props: Props) {
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const returningToReview = useRef(false);
+  const practiceButton = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const nearBottom = useRef(true);
   const mathReady = useMathReady();
@@ -455,14 +459,14 @@ export default function CoachView(props: Props) {
   useEffect(() => {
     const el = scrollRef.current;
     if (el && nearBottom.current) el.scrollTo({ top: el.scrollHeight });
-  }, [messages, status, practice, drill, today, mathReady]);
+  }, [messages, status, practice, drill, choosing, today, mathReady]);
 
   useLayoutEffect(() => {
     const box = inputRef.current;
     if (!box) return;
     box.style.height = "auto";
     box.style.height = `${box.scrollHeight}px`;
-  }, [input]);
+  }, [input, practice, drill, choosing]);
 
   const onGraded = useCallback(
     (question: CoachQuestion, graded: GradedAttempt, responses: PartResponse[]) => {
@@ -522,6 +526,9 @@ export default function CoachView(props: Props) {
     if (wide) setOverride({ kind: "details" });
     else setSheet("details");
   }, [wide]);
+
+  // Closing the details or a source takes its Back button away with it.
+  const focusTab = () => requestAnimationFrame(() => document.getElementById(`coach-tab-${tab}`)?.focus());
 
   const onTogglePlan = useCallback(
     (itemId: string, done: boolean) => {
@@ -614,7 +621,7 @@ export default function CoachView(props: Props) {
   );
   const due = review?.due ?? [];
   // A tab left open overnight should show the next due question without a reload.
-  const reviewVisible = tab === "mistakes" && !practice && !drill && (wide || sheet === "rail");
+  const reviewVisible = tab === "mistakes" && !practice && !drill && !choosing && (wide || sheet === "rail");
   useEffect(() => {
     if (!reviewVisible || !returningToReview.current) return;
     // The mobile sheet takes initial focus as it opens. Move to the active
@@ -734,6 +741,7 @@ export default function CoachView(props: Props) {
 
   const railProps = {
     tab,
+    onDetails: openDetails,
     onTab: (next: RailTab) => {
       setNow(Date.now());
       setTab(next);
@@ -742,20 +750,6 @@ export default function CoachView(props: Props) {
     courseId,
     exam: { id: exam.id, title: exam.title, exam_date: exam.exam_date, plan: rail.plan },
     today,
-    quickPractice: reservationsKnown ? (
-      <QuickPractice
-        topics={rail.topics}
-        questions={questions}
-        attempts={attempts}
-        reservedIds={reserved}
-        now={now}
-        busy={busy}
-        onStart={(items, timerMinutes) => {
-          setSheet(null);
-          setPractice({ items, timerMinutes });
-        }}
-      />
-    ) : null,
     review: !review ? (
       <p role="status" className="m-0 text-[12.5px] leading-relaxed text-ink2">
         {mocksAvailable
@@ -793,6 +787,25 @@ export default function CoachView(props: Props) {
     onSelectSource: (n: number) => sourcesMessage && onCite(sourcesMessage.localId, n),
   };
 
+  function openPractice() {
+    const at = Date.now();
+    setNow(at);
+    const set = reservationsKnown
+      ? quickPractice({ topics: rail.topics, questions, attempts, reservedIds: reserved, now: at, minutes: PRACTICE_MINUTES[0] })
+      : null;
+    // With no saved questions to make a set from, practice writes them one at a time.
+    if (set?.newBudget || set?.reviewBudget) setChoosing(true);
+    else setDrill({ topicId: null });
+  }
+
+  function leavePractice() {
+    setChoosing(false);
+    setDrill(null);
+    setPractice(null);
+    setNow(Date.now());
+    requestAnimationFrame(() => practiceButton.current?.focus());
+  }
+
   function recordPractice(attempt: AttemptRow) {
     setAttempts((current) => [attempt, ...current]);
     setNow(Date.now());
@@ -812,12 +825,14 @@ export default function CoachView(props: Props) {
         topicTitle={topicTitle}
         from="coach"
         onBack={() => {
+          if (!practice.previousScores) {
+            leavePractice();
+            return;
+          }
           setPractice(null);
           setNow(Date.now());
-          if (practice.previousScores) {
-            returningToReview.current = true;
-            if (!wide) setSheet("rail");
-          }
+          returningToReview.current = true;
+          if (!wide) setSheet("rail");
         }}
         onAttempt={recordPractice}
         onReported={flagPractice}
@@ -828,11 +843,6 @@ export default function CoachView(props: Props) {
   if (drill) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex h-10 shrink-0 items-center border-b border-line-soft px-4 sm:px-7">
-          <button type="button" onClick={() => setDrill(null)} className="cursor-pointer text-[12.5px] font-medium text-ink3 hover:text-ink">
-            ← Back to your coach
-          </button>
-        </div>
         <PracticeSession
           courseId={courseId}
           examId={exam.id}
@@ -841,10 +851,34 @@ export default function CoachView(props: Props) {
           attempts={attempts}
           topicId={drill.topicId}
           reservedIds={reserved}
-          onBack={() => setDrill(null)}
+          onBack={leavePractice}
           onQuestionsAdded={(added) => setQuestions((current) => [...added, ...current])}
           onAttempt={recordPractice}
           onReported={flagPractice}
+        />
+      </div>
+    );
+  }
+
+  if (choosing) {
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <QuickPractice
+          topics={rail.topics}
+          questions={questions}
+          attempts={attempts}
+          reservedIds={reserved}
+          now={now}
+          busy={busy}
+          onStart={(items, timerMinutes) => {
+            setChoosing(false);
+            setPractice({ items, timerMinutes });
+          }}
+          onOpenEnded={() => {
+            setChoosing(false);
+            setDrill({ topicId: null });
+          }}
+          onBack={leavePractice}
         />
       </div>
     );
@@ -871,13 +905,13 @@ export default function CoachView(props: Props) {
         ) : null}
         <div className="ml-auto flex max-w-full flex-wrap items-center gap-1.5">
           <button
+            ref={practiceButton}
             type="button"
-            aria-label="Practice weak spots"
-            onClick={() => setDrill({ topicId: null })}
+            onClick={openPractice}
             disabled={rail.topics.length === 0}
             className="button-secondary h-7 cursor-pointer rounded-md px-2.5 text-[12px] disabled:opacity-50"
           >
-            <span>Practice<span className="max-[400px]:hidden"> weak spots</span></span>
+            Practice
           </button>
           {canStartMock ? (
             <Link href={`/app/courses/${courseId}/study/${exam.id}/mock/${openMock.id}`} className="button-secondary h-7 rounded-md px-2.5 text-[12px]">
@@ -893,9 +927,6 @@ export default function CoachView(props: Props) {
               Mock exam
             </button>
           )}
-          <button type="button" onClick={openDetails} className="button-secondary hidden h-7 cursor-pointer rounded-md px-2.5 text-[12px] lg:inline-flex">
-            Exam details
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -932,7 +963,7 @@ export default function CoachView(props: Props) {
               ) : null}
               <CoachThread messages={messages} busy={busy} status={status} activeCitation={activeCitation} shared={shared} />
               {back ? (
-                <ExamReturnCard key={today} back={back} due={due.length} first={shortReview(due).length} onToggle={onTogglePlan} onAsk={send}
+                <ExamReturnCard key={today} back={back} planBeside={wide} due={due.length} first={shortReview(due).length} onToggle={onTogglePlan} onAsk={send}
                   onReview={() => {
                     setTab("mistakes");
                     setPractice(reviewPractice(shortReview(due)));
@@ -984,23 +1015,15 @@ export default function CoachView(props: Props) {
                     void photos.add(pasted);
                   }}
                   rows={1}
-                  aria-label="Message your exam coach"
+                  aria-label="Ask about this exam"
                   placeholder="Ask about this exam…"
                   className="max-h-[140px] min-h-[22px] resize-none border-none bg-transparent px-1 pt-1 text-[13.5px] leading-normal outline-none placeholder:text-ink3"
                 />
-                <div className="flex items-center gap-2">
+                <div className="relative flex items-center gap-2">
                   <AddPhotoButton photos={photos} disabled={busy} />
-                  <SketchButton photos={photos} disabled={busy} />
-                  <button
-                    type="button"
-                    onClick={openDetails}
-                    className="h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink"
-                  >
-                    + Add materials
-                  </button>
-                  <span className="hidden min-w-0 flex-1 truncate text-[11px] text-ink3 sm:block">
-                    Teach → practice → mix it up → mock exam.
-                  </span>
+                  <ComposerMore photos={photos} disabled={busy} extra={{
+                    name: "file", label: "Add files", detail: "Formula sheets, past exams and your own notes", Icon: FileUp, onSelect: openDetails,
+                  }} />
                   <SendButton
                     busy={busy}
                     disabled={(!input.trim() && photos.ready.length === 0) || photos.uploading}
@@ -1013,7 +1036,10 @@ export default function CoachView(props: Props) {
         </PhotoDropZone>
 
         <aside className="hidden min-h-0 w-[340px] shrink-0 flex-col border-l border-line bg-rail lg:flex">
-          {wide ? <CoachRail {...railProps} override={override} onCloseOverride={() => setOverride(null)} /> : null}
+          {wide ? <CoachRail {...railProps} override={override} onCloseOverride={() => {
+            setOverride(null);
+            focusTab();
+          }} /> : null}
         </aside>
       </div>
 
@@ -1022,7 +1048,10 @@ export default function CoachView(props: Props) {
           <CoachRail
             {...railProps}
             override={sheet === "details" ? { kind: "details" } : null}
-            onCloseOverride={() => setSheet(null)}
+            onCloseOverride={() => {
+              setSheet("rail");
+              focusTab();
+            }}
             onClose={() => setSheet(null)}
           />
         </BottomSheet>

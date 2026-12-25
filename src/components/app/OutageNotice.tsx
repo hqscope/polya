@@ -5,7 +5,7 @@ import { useTransition } from "react";
 
 // Shown when we couldn't confirm the session (an outage, not a sign-out); see
 // src/lib/auth/outage.ts. Fixed, neutral copy; never redirects or touches
-// cookies. Try Again re-runs the server render, so the page comes back as
+// cookies. Try again re-runs the server render, so the page comes back as
 // soon as the service does.
 //
 // `fullScreen` is for `app/app/layout.tsx`, which renders this in place of the
@@ -43,7 +43,7 @@ export default function OutageNotice({
         }
         className="button-secondary mt-2 h-9 px-4 text-[13px]"
       >
-        Try Again
+        Try again
       </button>
     </Wrapper>
   );

@@ -38,7 +38,7 @@ interface Place {
 
 type Original = Extract<Reading, { state: "ready" }>["original"];
 
-function ReaderFooter({ original, askPath, children }: { original: Original; askPath?: string; children?: ReactNode }) {
+function ReaderFooter({ original, children }: { original: Original; children?: ReactNode }) {
   const label = children ? "sr-only sm:not-sr-only sm:truncate" : "truncate";
   return (
     <footer className={`flex shrink-0 items-center justify-between gap-1 border-t border-line bg-rail sm:gap-3 sm:px-6 ${children
@@ -53,13 +53,6 @@ function ReaderFooter({ original, askPath, children }: { original: Original; ask
         </a>
       ) : null}
       {children}
-      {askPath ? (
-        <Link prefetch={false} className={children ? iconButton + " sm:w-auto sm:gap-1.5 sm:text-[13px] sm:font-semibold" : "button-primary ml-auto shrink-0"}
-          href={askPath} title="Ask about file">
-          <MessageCircle size={16} aria-hidden />
-          <span className={label}>Ask about file</span>
-        </Link>
-      ) : null}
     </footer>
   );
 }
@@ -233,10 +226,10 @@ function ReaderText({ passages, original, askPath, sourceId, initialUnit, readin
                 {highlighted(passageTitle(passage, hasGaps), pattern)}
               </h3>
               <div className="flex min-w-0 items-center gap-2">
-                <Link href={`${askPath}&unit=${encodeURIComponent(passage.unitId)}`} prefetch={false} onClick={() => remember(passage.unitId)}
+                <Link href={passages.length > 1 ? `${askPath}&unit=${encodeURIComponent(passage.unitId)}` : askPath} prefetch={false} onClick={() => remember(passage.unitId)}
                   className="inline-flex min-h-10 items-center gap-1 text-[12.5px] font-semibold">
                   <MessageCircle size={13} aria-hidden="true" />
-                  Ask about passage <span className="sr-only">{passage.ordinal + 1}</span>
+                  Ask about this<span className="sr-only">, passage {passage.ordinal + 1}</span>
                 </Link>
                 <button type="button" className={iconButton + " aria-pressed:bg-accent-soft aria-pressed:text-accent-ink"}
                   aria-label={`Save passage ${passage.ordinal + 1}`} aria-pressed={saved.has(passage.unitId)}
@@ -263,7 +256,7 @@ function ReaderText({ passages, original, askPath, sourceId, initialUnit, readin
           </div>
         ) : null}
       </div>
-      <ReaderFooter original={original} askPath={askPath}>
+      {original || focusMode ? <ReaderFooter original={original}>
         {focusMode ? (
           <div className="mx-auto flex min-w-0 items-center gap-1">
             <button type="button" aria-label="Previous passage" className={iconButton} title="Previous passage (←)"
@@ -288,7 +281,7 @@ function ReaderText({ passages, original, askPath, sourceId, initialUnit, readin
             </button>
           </div>
         ) : null}
-      </ReaderFooter>
+      </ReaderFooter> : null}
     </>
   );
 }

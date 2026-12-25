@@ -23,10 +23,12 @@ const primary = "button-primary min-h-11 cursor-pointer disabled:cursor-default 
 const isUnsupported = (err: unknown) => err instanceof FunctionError && err.message === "Unknown action";
 
 /** Replace or remove a file the student added, once Polya has read it. */
-export default function ManageUpload({ courseId, sourceId, title, onDone, onClose }: {
+export default function ManageUpload({ courseId, sourceId, title, saved, onSave, onDone, onClose }: {
   courseId: string;
   sourceId: string;
   title: string;
+  saved: boolean;
+  onSave: () => void;
   /** The new copy is being read, or the file was removed. */
   onDone: () => void;
   onClose: () => void;
@@ -128,7 +130,7 @@ export default function ManageUpload({ courseId, sourceId, title, onDone, onClos
   }
 
   return (
-    <div role="group" aria-label={`Replace or remove ${title}`}
+    <div role="group" aria-label={`Options for ${title}`}
       className="flex flex-col gap-2 pr-2 pb-3 pl-3 text-[13px] leading-relaxed text-ink2 sm:pl-16"
       onKeyDown={(event) => {
         if (event.key !== "Escape" || busy) return;
@@ -169,16 +171,18 @@ export default function ManageUpload({ courseId, sourceId, title, onDone, onClos
         </>
       ) : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <label className="button-secondary min-h-11 cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
-            Replace with a new copy
-            <input ref={picker} autoFocus type="file" accept={ACCEPT} className="sr-only" onChange={(event) => {
+          <button type="button" autoFocus aria-pressed={saved} className={quiet} onClick={onSave}>
+            {saved ? "Remove from saved" : "Save"}
+          </button>
+          <label className="flex min-h-11 cursor-pointer items-center rounded-md px-1 text-[13px] font-semibold text-ink2 hover:underline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+            Replace
+            <input ref={picker} type="file" accept={ACCEPT} className="sr-only" onChange={(event) => {
               const files = Array.from(event.target.files ?? []);
               event.target.value = "";
               choose(files);
             }} />
           </label>
           <button ref={removeButton} type="button" className={quiet} onClick={() => { setError(null); setRemoving(true); }}>Remove</button>
-          <button type="button" className={quiet} onClick={onClose}>Cancel</button>
         </div>
       )}
       {storageFull ? <StorageFullNotice state={storageFull} /> : null}

@@ -27,8 +27,8 @@ test("relative time buckets", () => {
 
 test("titles are tidied and a cut-off question gets an ellipsis", () => {
   assert.equal(conversationTitle("  Why is   the sky blue? "), "Why is the sky blue?");
-  assert.equal(conversationTitle(null), "Conversation");
-  assert.equal(conversationTitle("   "), "Conversation");
+  assert.equal(conversationTitle(null), "Chat");
+  assert.equal(conversationTitle("   "), "Chat");
   const cut = "x".repeat(60);
   const shown = conversationTitle(cut);
   assert.equal(shown.length, 60);

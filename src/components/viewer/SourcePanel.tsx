@@ -153,7 +153,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
       <div className="flex shrink-0 flex-col gap-1.5 border-b border-line-soft px-3.5 py-3">
         <div className="flex min-w-0 items-center gap-[7px]">
           {source.n > 0 ? (
-            <span className="inline-flex h-[15px] min-w-[15px] shrink-0 items-center justify-center rounded bg-accent px-1 text-[10px] font-bold text-on-accent">
+            <span className="inline-flex min-h-[15px] min-w-[15px] shrink-0 items-center justify-center rounded bg-accent px-1 text-[10px] font-bold text-on-accent">
               {source.n}
             </span>
           ) : null}

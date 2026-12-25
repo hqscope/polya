@@ -161,13 +161,6 @@ export default function CourseGrid({ courses, userId, handoff }: {
           <CourseCard key={course.id} course={course} pinned={pins.includes(course.id)}
             onPin={key ? (on) => pin(course, on) : undefined} />
         ))}
-        <Link
-          href="/app/connect"
-          className={`flex min-h-12 items-center justify-center gap-2 rounded-[10px] border border-dashed border-line p-3 text-ink2 hover:border-ink3 hover:text-ink ${courses.length % 2 === 0 ? "sm:col-span-2" : ""}`}
-        >
-          <span aria-hidden className="text-[17px] leading-none font-medium">+</span>
-          <span className="text-[12.5px] font-semibold">Add another course</span>
-        </Link>
       </div>
     </>
   );

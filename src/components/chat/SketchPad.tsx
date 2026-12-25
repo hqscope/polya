@@ -1,7 +1,7 @@
 "use client";
 
 import { Eraser, Grid3x3, PenLine, Trash2, Undo2, X, type LucideIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 
 import { CHAT_IMAGES_MAX } from "../../../supabase/functions/_shared/chat-images.ts";
 import type { ChatPhotos } from "@/components/chat/Photos";
@@ -67,32 +67,8 @@ async function sketchFile(sketch: Sketch, paper: PaperSize): Promise<File> {
   return new File([blob], "sketch.png", { type: "image/png" });
 }
 
-/** Opens the sketch pad. What's drawn stays until it's sent. */
-export function SketchButton({ photos, disabled, compact }: { photos: ChatPhotos; disabled?: boolean; compact?: boolean }) {
-  const [open, setOpen] = useState(false);
-  const { waiting } = photos.sketch;
-  return (
-    <>
-      <button
-        type="button"
-        disabled={disabled || photos.uploading}
-        aria-haspopup="dialog"
-        aria-label={waiting ? "Sketch, not added yet" : "Sketch"}
-        title={waiting ? "Your sketch isn't in the message yet" : "Draw a graph, a mechanism or your working"}
-        onClick={() => setOpen(true)}
-        className={`flex h-[26px] shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 text-[12px] font-semibold hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40 ${
-          waiting ? "border-accent bg-accent-soft text-accent-ink" : "border-line text-ink2"
-        }`}
-      >
-        <PenLine size={14} strokeWidth={1.75} aria-hidden />
-        <span className={compact ? "max-sm:sr-only" : ""}>Sketch</span>
-      </button>
-      {open ? <SketchDialog photos={photos} onClose={() => setOpen(false)} /> : null}
-    </>
-  );
-}
-
-function SketchDialog({ photos, onClose }: { photos: ChatPhotos; onClose: () => void }) {
+/** The sketch pad. What's drawn stays until it's sent. */
+export function SketchDialog({ photos, onClose }: { photos: ChatPhotos; onClose: () => void }) {
   const { page: sketch, change, add, inMessage } = photos.sketch;
   const dialog = useRef<HTMLDialogElement>(null);
   const desk = useRef<HTMLDivElement>(null);
@@ -109,7 +85,8 @@ function SketchDialog({ photos, onClose }: { photos: ChatPhotos; onClose: () => 
   const drawn = hasDrawing(sketch);
   const full = !inMessage && photos.items.length >= CHAT_IMAGES_MAX;
 
-  useEffect(() => {
+  // Closed while still on the page, so the browser hands focus back to the button that opened it.
+  useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
     return () => element.close();

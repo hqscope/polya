@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import SourceRail from "@/components/chat/SourceRail";
@@ -28,10 +29,10 @@ interface Props {
   onCloseOverride: () => void;
   /** The exam's details panel (edit, files, topics, uploads). */
   details: ReactNode;
+  onDetails: () => void;
   courseId: string;
   exam: CalendarExam;
   today: string;
-  quickPractice: ReactNode;
   review: ReactNode;
   dueCount: number;
   onTogglePlan: (itemId: string, done: boolean) => void;
@@ -82,7 +83,7 @@ export default function CoachRail(props: Props) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <div className="flex h-10 shrink-0 items-center border-b border-line-soft px-3.5">
-          <button type="button" onClick={props.onCloseOverride} className="cursor-pointer py-2.5 pr-3 text-[12px] font-medium text-ink3 hover:text-ink">
+          <button type="button" autoFocus onClick={props.onCloseOverride} className="cursor-pointer py-2.5 pr-3 text-[12px] font-medium text-ink3 hover:text-ink">
             ← Back
           </button>
           <span className="text-[12px] font-semibold">Exam details</span>
@@ -98,34 +99,36 @@ export default function CoachRail(props: Props) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div role="tablist" aria-label="Your exam" className="flex h-10 shrink-0 items-stretch gap-0.5 border-b border-line-soft px-2">
-        {TABS.map((t, i) => (
-          <button
-            key={t.id}
-            ref={(el) => {
-              tabRefs.current[t.id] = el;
-            }}
-            id={`coach-tab-${t.id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`coach-panel-${t.id}`}
-            tabIndex={tab === t.id ? 0 : -1}
-            onClick={() => onTab(t.id)}
-            onKeyDown={(e) => onTabKey(e, i)}
-            className={`cursor-pointer border-b-2 px-1.5 text-[12px] font-semibold min-[380px]:px-2.5 ${
-              tab === t.id ? "border-accent text-ink" : "border-transparent text-ink3 hover:text-ink"
-            }`}
-          >
-            {t.label}
-            {t.id === "mistakes" && (props.dueCount || open.length) > 0 ? (
-              <span className="ml-1 font-mono text-[10.5px] text-amber">
-                {props.dueCount || open.length}
-                <span className="sr-only">{props.dueCount ? " due for review" : " open notes"}</span>
-              </span>
-            ) : null}
-          </button>
-        ))}
+      <div className="flex min-h-10 shrink-0 items-stretch border-b border-line-soft px-2">
+        <div role="tablist" aria-label="Your exam" className="flex flex-wrap items-stretch gap-0.5">
+          {TABS.map((t, i) => (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
+              id={`coach-tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls={`coach-panel-${t.id}`}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => onTab(t.id)}
+              onKeyDown={(e) => onTabKey(e, i)}
+              className={`min-h-10 cursor-pointer border-b-2 px-1.5 text-[12px] font-semibold min-[380px]:px-2.5 ${
+                tab === t.id ? "border-accent text-ink" : "border-transparent text-ink3 hover:text-ink"
+              }`}
+            >
+              {t.label}
+              {t.id === "mistakes" && (props.dueCount || open.length) > 0 ? (
+                <span className="ml-1 font-mono text-[10.5px] text-amber">
+                  {props.dueCount || open.length}
+                  <span className="sr-only">{props.dueCount ? " due for review" : " open notes"}</span>
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
         {props.onClose ? (
           <button type="button" onClick={props.onClose} className="ml-auto cursor-pointer px-1.5 text-[12px] font-medium text-ink2 hover:text-ink">
             Close
@@ -141,10 +144,10 @@ export default function CoachRail(props: Props) {
         className="min-h-0 flex-1 overflow-y-auto px-3.5 pt-3 pb-6"
       >
         {tab === "plan" ? (
-          <>
-            {props.quickPractice}
-            <StudyCalendar courseId={props.courseId} exams={[props.exam]} />
-          </>
+          <button type="button" onClick={props.onDetails}
+            className="mb-3 flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 text-left text-[12.5px] font-medium text-accent-ink hover:underline">
+            Exam details, topics and files <ChevronRight size={15} aria-hidden />
+          </button>
         ) : null}
         {tab === "plan" ? (
           props.exam.plan ? (
@@ -162,6 +165,12 @@ export default function CoachRail(props: Props) {
               </button>
             </div>
           )
+        ) : null}
+
+        {tab === "plan" ? (
+          <div className="mt-4 border-t border-line pt-2">
+            <StudyCalendar courseId={props.courseId} exams={[props.exam]} />
+          </div>
         ) : null}
 
         {tab === "progress" ? (
@@ -199,11 +208,11 @@ export default function CoachRail(props: Props) {
           <div className="flex flex-col gap-2">
             {props.review}
             {props.review && props.errors.length > 0 ? (
-              <h3 className="mt-2 border-t border-line pt-4 text-[14px]">Coach notes</h3>
+              <h3 className="mt-2 border-t border-line pt-4 text-[14px]">Polya’s notes</h3>
             ) : null}
             {!props.review && props.errors.length === 0 ? (
               <p className="m-0 text-[12.5px] leading-[1.6] text-ink2">
-                Missed practice questions and your coach’s notes will appear here.
+                Questions you miss and Polya’s notes on them show up here.
               </p>
             ) : null}
             {open.map((error) => (
@@ -241,7 +250,7 @@ export default function CoachRail(props: Props) {
           props.sources.length > 0 ? (
             <SourceRail sources={[...props.sources]} activeCitation={props.activeCitation} onSelect={props.onSelectSource} />
           ) : (
-            <p className="m-0 text-[12.5px] text-ink3">The course passages behind Polya&apos;s latest answer show up here.</p>
+            <p className="m-0 text-[12.5px] text-ink3">The parts of your course behind each answer show up here.</p>
           )
         ) : null}
       </div>

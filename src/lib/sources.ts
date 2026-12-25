@@ -47,3 +47,11 @@ export function sourceKindBadge(kind: string, origin?: string): string {
     ? kind.slice("transcript_".length)
     : kind;
 }
+
+/** The same, as shown beside a file. */
+export function sourceKindLabel(kind: string, origin?: string): string {
+  const badge = sourceKindBadge(kind, origin);
+  if (badge === "pdf") return "PDF";
+  if (kind.startsWith("transcript_") && badge !== "video" && badge !== "document") return "Transcript";
+  return badge.charAt(0).toUpperCase() + badge.slice(1);
+}

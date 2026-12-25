@@ -18,13 +18,13 @@ import {
   defaultFilters, filterMaterials, isOwnUpload, materialGroup, materialKind, readingFiles, statusGroup,
   type LibraryFilters, type Material, type MaterialStatus,
 } from "@/lib/materials";
-import { sourceKindBadge, sourceStatusClass, sourceStatusLabel } from "@/lib/sources";
+import { sourceKindBadge, sourceKindLabel, sourceStatusClass, sourceStatusLabel } from "@/lib/sources";
 import { availableMaterialStatus } from "@/lib/course-readiness";
 import { storageSubscriber } from "@/lib/storage-events";
 
 const PAGE_SIZE = 8;
 const FILTERS: [MaterialStatus, string][] = [
-  ["all", "All"], ["ready", "Ready"], ["attention", "Needs attention"], ["working", "In progress"], ["saved", "Saved files"],
+  ["all", "All"], ["ready", "Ready"], ["attention", "Needs attention"], ["working", "In progress"], ["saved", "Saved"],
 ];
 const ACTIVITY = { all: "Any activity", opened: "Opened here", passages: "With saved passages" };
 const selectStyle = "h-10 w-full min-w-0 rounded-lg border border-line bg-surface px-2 text-[13px] font-medium text-ink";
@@ -64,7 +64,7 @@ function useBookmarks(key: string) {
 
 function sourceDetail(source: Material): string {
   if (source.status === "skipped" && source.origin === "canvas_media") return "No transcript yet.";
-  if (source.status === "skipped") return "Polya skipped this item during import.";
+  if (source.status === "skipped") return "Polya skipped this file.";
   return "";
 }
 
@@ -146,12 +146,15 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
   if (!sources.length) {
     return (
       <div className="rounded-xl border border-dashed border-line bg-rail px-5 py-6 text-center text-[14px] text-ink2">
-        <p className="mb-2 font-semibold text-ink">Your library is empty</p>
-        Add a course website or upload files below. Once Polya has read them, you can search and open them here.
+        <p className="mb-2 font-semibold text-ink">No files yet</p>
+        Upload files or add a course website below, then search and open them here.
       </div>
     );
   }
 
+  // A filter that would show every file, or none, isn't a choice.
+  const shownFilters = FILTERS.filter(([status]) => status === "all" || filters.status === status ||
+    (counts[status] > 0 && (status === "saved" || counts[status] < counts.all)));
   const countFilters = Number(Boolean(filters.group)) + Number(Boolean(filters.kind)) +
     Number(filters.sort !== "recent") + Number(filters.activity !== "all");
   return (
@@ -239,7 +242,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           className={`${buttonStyle} h-[46px] shrink-0 gap-2 sm:px-3 ${expanded ? "border-accent text-accent-ink" : ""}`}
           aria-expanded={expanded}
           aria-controls="material-filters"
-          aria-label="Filter and sort materials"
+          aria-label="Filter and sort"
           onClick={() => setExpanded(!expanded)}
         >
           <SlidersHorizontal size={16} aria-hidden="true" />
@@ -297,9 +300,8 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           {ACTIVITY[filters.activity]} <X size={14} aria-hidden />
         </button>
       ) : null}
-      <div role="group" aria-label="Filter by status or saved items" className="flex flex-wrap gap-1">
-        {FILTERS.map(([status, label]) =>
-          status !== "all" && status !== "saved" && !counts[status] && filters.status !== status ? null : (
+      {shownFilters.length > 1 ? <div role="group" aria-label="Show" className="flex flex-wrap gap-1">
+        {shownFilters.map(([status, label]) => (
             <button
               key={status}
               type="button"
@@ -310,24 +312,24 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
               {status === "saved" ? <Bookmark size={13} aria-hidden="true" /> : null}
               {label} <span className="text-[11px] tabular-nums">{counts[status]}</span>
             </button>
-          )
-        )}
-      </div>
+        ))}
+      </div> : null}
       {retryable.length > 1 && (filters.status === "all" || filters.status === "attention") ? (
         <RetryUnread courseId={courseId} sourceIds={retryable} />
       ) : null}
       {filters.status === "saved" || temporary ? (
-        <p className="text-[12px] text-ink2">{temporary ? "Storage is off. Saved materials last until you leave this page." : "Your bookmarks are saved on this device."}</p>
+        <p className="text-[12px] text-ink2">{temporary ? "Storage is off. Saved files last until you leave this page." : "Saved on this device."}</p>
       ) : null}
       {filters.activity === "passages" && results.length > 0 ? (
         <p className="text-[12px] text-ink2">Each file opens at the last passage you saved.</p>
       ) : null}
 
       <div ref={list} tabIndex={-1} className="scroll-mt-4 outline-none">
-        <div className="mb-2 flex min-h-6 flex-wrap items-center justify-between gap-2 text-[12px] text-ink2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink2">
+          {/* The page heading already counts the whole library. */}
           <span role="status" className="tabular-nums">
             {results.length > PAGE_SIZE ? `${start + 1}–${start + visible.length} of ` : ""}
-            {results.length} item{results.length === 1 ? "" : "s"}
+            {results.length > PAGE_SIZE || results.length < sources.length ? `${results.length} file${results.length === 1 ? "" : "s"}` : null}
           </span>
           {filters.query || filters.status !== "all" || countFilters ? (
             <button type="button" className="cursor-pointer font-semibold text-accent-ink" onClick={() => {
@@ -344,6 +346,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
             const detail = replacing.has(item.id) ? "Polya is reading a new copy. This one stays until that’s done."
               : replaced && replacing.has(item.replaces) ? `Takes the place of “${replaced}” once Polya has read it.` : sourceDetail(item);
             const badge = sourceKindBadge(item.source_kind, item.origin);
+            const manageable = ready && isOwnUpload(item) && !replacing.has(item.id);
             const Icon = badge === "photo" ? Photo : badge !== "document" && item.source_kind.startsWith("transcript") ? Headphones : FileText;
             return (
               <li key={item.id} data-material="" tabIndex={-1}
@@ -361,14 +364,21 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="line-clamp-2 text-[14px] leading-snug font-semibold [overflow-wrap:anywhere] group-enabled:group-hover:text-accent-ink">{item.title}</span>
                     <span className="flex min-w-0 items-center gap-2 text-[12px] text-ink2">
-                      <span className={`shrink-0 font-medium ${statusColor}`}>{sourceStatusLabel(item.status)}</span>
-                      <span className="truncate">{[badge.toUpperCase(), materialGroup(item)].filter(Boolean).join(" · ")}</span>
+                      {ready ? null : <span className={`shrink-0 font-medium ${statusColor}`}>{sourceStatusLabel(item.status)}</span>}
+                      <span className="truncate">{[sourceKindLabel(item.source_kind, item.origin), materialGroup(item)].filter(Boolean).join(" · ")}</span>
+                      {manageable && saved.has(item.id) ? <Bookmark size={12} fill="currentColor" className="shrink-0 text-accent-ink" aria-label="Saved" /> : null}
                     </span>
                     {detail ? <span className="text-[12px] text-ink2">{detail}</span> : null}
                   </span>
                   {ready ? <ChevronRight size={15} className="shrink-0 text-ink3" aria-hidden="true" /> : null}
                 </button>
-                <button
+                {manageable ? (
+                  <button type="button" aria-label={`Options for ${item.title}`} title="Save, replace or remove"
+                    aria-expanded={managing === item.id} onClick={() => setManaging(managing === item.id ? null : item.id)}
+                    className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink2 hover:bg-accent-soft hover:text-accent-ink aria-expanded:text-accent-ink">
+                    <MoreHorizontal size={17} aria-hidden="true" />
+                  </button>
+                ) : <button
                   type="button"
                   aria-label={`Save ${item.title}`}
                   aria-pressed={saved.has(item.id)}
@@ -377,17 +387,10 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
                   className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink2 hover:bg-accent-soft hover:text-accent-ink aria-pressed:text-accent-ink"
                 >
                   <Bookmark size={16} fill={saved.has(item.id) ? "currentColor" : "none"} aria-hidden="true" />
-                </button>
-                {ready && isOwnUpload(item) && !replacing.has(item.id) ? (
-                  <button type="button" aria-label={`Replace or remove ${item.title}`} title="Replace or remove"
-                    aria-expanded={managing === item.id} onClick={() => setManaging(managing === item.id ? null : item.id)}
-                    className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink2 hover:bg-accent-soft hover:text-accent-ink aria-expanded:text-accent-ink">
-                    <MoreHorizontal size={17} aria-hidden="true" />
-                  </button>
-                ) : null}
-                {ready && managing === item.id && !replacing.has(item.id) ? (
+                </button>}
+                {manageable && managing === item.id ? (
                   <div className="basis-full">
-                    <ManageUpload courseId={courseId} sourceId={item.id} title={item.title}
+                    <ManageUpload courseId={courseId} sourceId={item.id} title={item.title} saved={saved.has(item.id)} onSave={() => toggle(item.id)}
                       onDone={() => { setManaging(null); list.current?.focus({ preventScroll: true }); }}
                       onClose={() => {
                         setManaging(null);
@@ -407,18 +410,18 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           {!visible.length ? (
             <li className={`px-5 text-center text-[14px] text-ink2 ${inside ? "py-3" : "py-8"}`}>
               {filters.status === "saved" && !filters.query && !filters.kind && !filters.group && filters.activity === "all"
-                ? "Use the bookmark beside any item to save it here."
-                : inside ? "No file names match." : "No materials match. Try another search or reset your filters."}
+                ? "Save a file to find it here."
+                : inside ? "No file names match." : "No files match. Try another search or reset your filters."}
             </li>
           ) : null}
         </ul>
         {lastPage > 0 ? (
           <nav aria-label="Library pages" className="mt-3 flex items-center justify-between gap-1">
-            <button type="button" aria-label="Previous materials" className={buttonStyle} disabled={current === 0} onClick={() => go(current - 1)}>
+            <button type="button" aria-label="Previous page" className={buttonStyle} disabled={current === 0} onClick={() => go(current - 1)}>
               <ChevronLeft size={15} aria-hidden="true" /><span className="hidden sm:inline">Previous</span>
             </button>
             <span className="text-[12px] text-ink2 tabular-nums">Page {current + 1} of {lastPage + 1}</span>
-            <button type="button" aria-label="Next materials" className={buttonStyle} disabled={current === lastPage} onClick={() => go(current + 1)}>
+            <button type="button" aria-label="Next page" className={buttonStyle} disabled={current === lastPage} onClick={() => go(current + 1)}>
               <span className="hidden sm:inline">Next</span><ChevronRight size={15} aria-hidden="true" />
             </button>
           </nav>

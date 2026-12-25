@@ -69,7 +69,7 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
   if (items.length === 0) {
     return (
       <p className="m-0 px-5 pt-9 text-center text-[13.5px] text-ink2">
-        Nothing to print yet. Your conversations and practice in this course will show up here.
+        Nothing to print yet. Your chats and practice in this course will show up here.
       </p>
     );
   }

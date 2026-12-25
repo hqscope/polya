@@ -1,6 +1,7 @@
 "use client";
 
 import { sourceLocation } from "@/lib/citations";
+import { UNIT_TYPE_LABELS } from "../../../supabase/functions/_shared/source-labels.ts";
 import type { TutorSource as Source } from "@/lib/sse";
 
 interface Props {
@@ -15,8 +16,7 @@ export default function SourceRail({ sources, activeCitation, onSelect }: Props)
   if (sources.length === 0) {
     return (
       <p className="m-0 px-[3px] pt-1 text-[11px] leading-[1.6] text-ink3">
-        Sources for each answer show up here. Every claim Polya makes points
-        back to where it came from in your course.
+        The parts of your course behind each answer show up here.
       </p>
     );
   }
@@ -35,25 +35,22 @@ export default function SourceRail({ sources, activeCitation, onSelect }: Props)
           }`}
         >
           <span className="flex min-w-0 items-center gap-[7px]">
-            <span className="inline-flex h-[15px] min-w-[15px] shrink-0 items-center justify-center rounded bg-accent-soft px-1 text-[10px] font-bold text-accent-ink">
+            <span className="inline-flex min-h-[15px] min-w-[15px] shrink-0 items-center justify-center rounded bg-accent-soft px-1 text-[10px] font-bold text-accent-ink">
               {source.n}
             </span>
             <span className="truncate text-[12.5px] font-semibold">
               {source.title}
             </span>
           </span>
-          <span className="font-mono text-[10.5px] text-ink3">
-            {sourceLocation(source)}
-          </span>
+          {/* "passage" says nothing the card doesn't: only a page, time or section is worth a line. */}
+          {sourceLocation(source) !== UNIT_TYPE_LABELS.chunk ? (
+            <span className="font-mono text-[10.5px] text-ink3">{sourceLocation(source)}</span>
+          ) : null}
           <span className="line-clamp-2 text-[11.5px] leading-[1.55] text-ink2">
             {source.snippet}
           </span>
         </button>
       ))}
-      <p className="m-0 mt-1.5 px-[3px] text-[11px] leading-[1.6] text-ink3">
-        Every claim points back to where it came from in your course. Click a
-        citation to see it.
-      </p>
     </div>
   );
 }

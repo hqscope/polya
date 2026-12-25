@@ -148,7 +148,7 @@ export default function PracticeSession({
         <div className="mx-auto flex max-w-[680px] flex-col gap-6 px-5 pt-7 pb-14 sm:px-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <button type="button" onClick={onBack} className="cursor-pointer text-[12.5px] text-ink3 hover:text-ink">
-              ← Topics
+              ← Back to your exam
             </button>
             <span className="text-[12.5px] text-ink3">·</span>
             <span className="text-[12.5px] font-semibold">{topicTitle ?? "Weak spots"}</span>

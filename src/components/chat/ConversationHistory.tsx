@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Bookmark, ExternalLink, History, Pin, Search, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import {
   conversationPinsKey, historyRow, matchingThreads, pinnedThreads, setThreadPin, type HistoryRow,
@@ -29,14 +29,16 @@ interface Props {
   onResume: (target: CourseDraft) => string | null;
   canJump: (answer: SavedAnswer) => boolean;
   onJump: (answer: SavedAnswer) => void;
+  /** Search the text of the open chat; left out when it has none. */
+  onFind?: (text: string) => void;
 }
 
 export default function ConversationHistory(props: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" disabled={props.disabled} aria-haspopup="dialog" aria-label="Conversation history"
-        title="Conversation history, saved answers and drafts" onClick={() => setOpen(true)}
+      <button id="chat-history" type="button" disabled={props.disabled} aria-haspopup="dialog" aria-label="History"
+        title="Chats, saved answers and drafts" onClick={() => setOpen(true)}
         className="button-secondary flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[12.5px] disabled:opacity-50">
         <History size={15} aria-hidden />
         <span className="hidden xl:inline">History</span>
@@ -46,7 +48,7 @@ export default function ConversationHistory(props: Props) {
   );
 }
 
-function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, onJump, onResume, onDismiss }: Props & { onDismiss: () => void }) {
+function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, onJump, onResume, onFind, onDismiss }: Props & { onDismiss: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
   const [view, setView] = useState<"threads" | "saved" | "drafts">("threads");
@@ -97,7 +99,8 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
     setVisible(PAGE_SIZE);
     list.current?.scrollTo(0, 0);
   }
-  useEffect(() => {
+  // Closed while still on the page, so the browser hands focus back to the button that opened it.
+  useLayoutEffect(() => {
     const element = dialog.current!;
     element.showModal();
     const viewport = window.visualViewport;
@@ -162,13 +165,13 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
       className="m-auto w-[min(520px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/25">
       <div className="flex max-h-[min(var(--history-height,70dvh),620px)] flex-col overflow-y-auto">
         <div className="flex items-center justify-between gap-3 px-5 pt-3 pb-2">
-          <h2 className="m-0 text-[17px] font-[650]" id="chat-history-title">Conversation history</h2>
-          <button type="button" aria-label="Close conversation history" onClick={onDismiss}
+          <h2 className="m-0 text-[17px] font-[650]" id="chat-history-title">History</h2>
+          <button type="button" aria-label="Close history" onClick={onDismiss}
             className="flex size-9 items-center justify-center rounded-md text-ink2 hover:bg-rail"><X size={17} aria-hidden /></button>
         </div>
         <div role="group" aria-label="History view" className="mx-3 mb-3 flex shrink-0 gap-1 rounded-lg bg-rail p-1 text-xs font-medium text-ink2 sm:mx-5">
           <button type="button" aria-pressed={view === "threads"} onClick={() => setView("threads")}
-            className="min-h-8 flex-1 rounded-md aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-card">Conversations</button>
+            className="min-h-8 flex-1 rounded-md aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-card">Chats</button>
           <button type="button" aria-pressed={showSaved} onClick={() => setView("saved")}
             className="flex min-h-8 flex-1 items-center justify-center gap-1 rounded-md aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:shadow-card">
             <Bookmark size={14} className="hidden sm:inline" aria-hidden />
@@ -185,8 +188,8 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
               else if (showSaved) setAnswerText(e.target.value);
               else { setText(e.target.value); restartList(); }
             }}
-            aria-label={showDrafts ? "Search drafts" : showSaved ? "Search saved answers" : "Search conversations"}
-            placeholder={showDrafts ? "Search drafts in this tab" : showSaved ? "Search answers or titles" : "Search conversations"}
+            aria-label={showDrafts ? "Search drafts" : showSaved ? "Search saved answers" : "Search chats"}
+            placeholder={showDrafts ? "Search drafts in this tab" : showSaved ? "Search answers or titles" : "Search chats"}
             autoComplete="off"
             className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
         </label>
@@ -194,14 +197,18 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
           onResume={onResume} onDismiss={onDismiss} /> :
         showSaved ? <SavedAnswerResults courseId={courseId} userId={userId} now={now} saved={saved}
           keepDraft={keepDraft} canJump={canJump} onJump={onJump} text={answerText} onDismiss={onDismiss} /> : <>
+          {onFind && <button type="button" onClick={() => { onDismiss(); requestAnimationFrame(() => onFind(text.trim())); }}
+            className="mx-5 min-h-10 shrink-0 cursor-pointer truncate text-left text-[13px] font-semibold text-accent-ink hover:underline">
+            Find {text.trim() ? `“${text.trim()}”` : "text"} in this chat
+          </button>}
           <div className="mx-5 my-1 flex shrink-0 items-center justify-between gap-2 text-xs text-ink2">
             <span role="status">
-              {progress === "loading" ? "Loading…" : progress === "failed" ? "Couldn’t load all chats. " :
-                `${matches.length} ${matches.length === 1 ? "conversation" : "conversations"}`}
+              {progress === "loading" ? "Loading…" : progress === "failed" ? "Couldn’t load all your chats. " :
+                `${matches.length} ${matches.length === 1 ? "chat" : "chats"}`}
               {progress === "failed" && <button type="button" className="font-medium text-accent-ink underline"
                 onClick={() => { setProgress("loading"); setVersion((v) => v + 1); }}>Try again</button>}
             </span>
-            <select aria-label="Filter conversations" className="min-h-10 max-w-[54%] cursor-pointer rounded-md bg-transparent px-1 font-medium hover:bg-rail"
+            <select aria-label="Filter chats" className="min-h-10 max-w-[54%] cursor-pointer rounded-md bg-transparent px-1 font-medium hover:bg-rail"
               value={filter} onChange={(e) => { setFilter(e.target.value); restartList(); }}>
               <option value="">All dates</option>
               <option value="pinned">Pinned</option>
@@ -215,9 +222,9 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
           {keepDraft && matches.some((row) => row.id !== current) &&
             <p className="m-0 px-5 pb-2 text-xs text-ink2">Other chats open in a new tab to keep your draft here.</p>}
           {progress === "ready" && !matches.length && <p className="m-0 px-5 pb-5 text-sm text-ink2">
-            {!rows.length ? "Your first conversation will appear here after Polya replies." :
-              filter === "pinned" && !text.trim() ? "Pin a conversation to find it here in this browser." :
-              !text.trim() ? "No conversations in this period. Choose a different date." :
+            {!rows.length ? "Your first chat will appear here after Polya replies." :
+              filter === "pinned" && !text.trim() ? "Pin a chat to find it here in this browser." :
+              !text.trim() ? "No chats in this period. Choose a different date." :
               searching ? "No titles match." : "No matching titles. Try a longer search or a different filter."}
           </p>}
           <ul ref={list} className="m-0 min-h-16 list-none overflow-y-auto overscroll-contain px-2 pb-3 empty:hidden">
@@ -239,7 +246,7 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
                     </span>
                   </Link>
                   <button type="button" className="mx-0.5 flex size-11 shrink-0 items-center justify-center rounded-lg text-ink3 hover:bg-line aria-pressed:text-accent-ink"
-                    title={pins.has(row.id) ? "Unpin conversation" : "Pin in this browser"}
+                    title={pins.has(row.id) ? "Unpin chat" : "Pin in this browser"}
                     aria-pressed={pins.has(row.id)} aria-label={`Pin ${row.title}`}
                     onClick={(e) => pin(row.id, !pins.has(row.id), e.currentTarget)}>
                     <Pin size={15} fill={pins.has(row.id) ? "currentColor" : "none"} aria-hidden />
@@ -252,12 +259,12 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
                 onClick={() => {
                   setVisible(visible + PAGE_SIZE);
                   requestAnimationFrame(() => list.current?.children[visible]?.querySelector("a")?.focus());
-                }}>Show more conversations</button>
+                }}>Show more chats</button>
             </li>}
             {searching && <li><MessageResults userId={userId} courseId={courseId} query={text.trim()} now={now}
               keepDraft={keepDraft} canJump={canJump} onJump={onJump} onDismiss={onDismiss} /></li>}
           </ul>
-          {rows.length > 0 && <p className="m-0 flex shrink-0 flex-wrap items-center gap-x-1.5 border-t border-line-soft px-5 text-[12.5px] text-ink2">
+          {rows.length > 0 && <p className="mx-5 my-0 flex shrink-0 flex-wrap items-center gap-x-1.5 border-t border-line-soft text-[12.5px] text-ink2">
             How I used Polya:
             {[...(current ? [["This chat", `?c=${current}`]] : []), ["Whole course", ""]].map(([label, query]) => (
               <Link key={label} prefetch={false} href={`/app/courses/${courseId}/usage${query}`}

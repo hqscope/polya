@@ -14,9 +14,12 @@ interface Props {
   now: number;
   busy: boolean;
   onStart: (items: PracticeItem[], timerMinutes?: PracticeMinutes) => void;
+  /** One question at a time, for as long as the student likes. */
+  onOpenEnded: () => void;
+  onBack: () => void;
 }
 
-export default function QuickPractice({ topics, questions, attempts, reservedIds, now, busy, onStart }: Props) {
+export default function QuickPractice({ topics, questions, attempts, reservedIds, now, busy, onStart, onOpenEnded, onBack }: Props) {
   const [minutes, setMinutes] = useState<PracticeMinutes>(15);
   const [timed, setTimed] = useState(false);
   const [reviewOnly, setReviewOnly] = useState(false);
@@ -29,14 +32,15 @@ export default function QuickPractice({ topics, questions, attempts, reservedIds
   const titles = new Set(plan.items.map((q) => q.hide_topic ? "Mixed practice" : topics.find((t) => t.id === q.topic_id)?.title));
   const focus = [...titles].filter(Boolean);
 
-  // Keep longer questions reachable even if nothing fits the default 15 min.
-  if (!plan.newBudget && !plan.reviewBudget) return null;
   const nextBudget = reviewOnly ? plan.reviewBudget : Math.min(plan.reviewBudget ?? Infinity, plan.newBudget ?? Infinity);
 
   return (
-    <section aria-label="Quick practice" className="mb-4 flex flex-col gap-2.5 border-b border-line pb-4">
+    <section aria-label="Practice" className="mx-auto flex w-full max-w-[460px] flex-col gap-3 px-5 pt-7 pb-14">
+      <button type="button" autoFocus onClick={onBack} className="min-h-8 cursor-pointer self-start text-[12.5px] text-ink3 hover:text-ink">
+        ← Back to your exam
+      </button>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[14px]">Quick practice</h3>
+        <h2 className="text-[17px]">Practice</h2>
         {count ? <span className="text-[11.5px] text-ink2">About {plan.minutes} min</span> : null}
       </div>
       <div role="group" aria-label="Time available" className="flex gap-1 rounded-lg border border-line-soft bg-surface p-1">
@@ -96,6 +100,10 @@ export default function QuickPractice({ topics, questions, attempts, reservedIds
           Start {count} question{count === 1 ? "" : "s"}
         </button>
       ) : null}
+      <button type="button" onClick={onOpenEnded}
+        className="min-h-9 cursor-pointer rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-ink hover:border-ink3">
+        Practice weak spots, no set length
+      </button>
     </section>
   );
 }

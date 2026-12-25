@@ -243,7 +243,7 @@ export function AddPhotoButton({ photos, disabled, compact }: { photos: ChatPhot
   return (
     <label
       title="Add a photo of a problem, your work, or a slide"
-      className={`flex h-[26px] shrink-0 items-center gap-1 rounded-md border border-line px-2 text-[12px] font-semibold text-ink2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${
+      className={`flex min-h-[26px] shrink-0 items-center gap-1 rounded-md border border-line px-2 text-[12px] font-semibold text-ink2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${
         disabled ? "cursor-default opacity-40" : "cursor-pointer hover:border-accent hover:bg-accent-soft hover:text-accent-ink"
       }`}
     >

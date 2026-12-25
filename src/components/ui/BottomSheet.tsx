@@ -40,7 +40,11 @@ export default function BottomSheet({
       const first = items[0]!;
       const last = items[items.length - 1]!;
       const active = document.activeElement;
-      if (event.shiftKey && (active === first || active === sheetRef.current)) {
+      // What had focus can be gone, for example when the sheet's content changes.
+      if (!sheetRef.current.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && (active === first || active === sheetRef.current)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && active === last) {

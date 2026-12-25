@@ -95,14 +95,9 @@ export default function CourseSiteImport({ courseId, siteUrl = null, courses = [
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">
-          Course website
-        </span>
-        <h2 className="text-[15.5px] tracking-[-0.015em]">
-          {siteUrl ? "Studying your course website" : "Add your course website"}
-        </h2>
-      </div>
+      <h2 className="text-[15.5px] tracking-[-0.015em]">
+        {siteUrl ? "Course website" : "Add a course website"}
+      </h2>
 
       {siteUrl ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -126,9 +121,7 @@ export default function CourseSiteImport({ courseId, siteUrl = null, courses = [
       ) : (
         <>
           <p className="m-0 text-[13px] leading-[1.65] text-ink2">
-            If your class keeps its schedule, slides, and worksheets on its own
-            website, paste the address. Polya studies the pages and the files
-            they link to, so its help matches what your class covers.
+            Paste the address of your class page. Polya reads it and the files it links to.
             {!courseId && courses.length > 0
               ? " If the class is already in Polya, pick it so everything stays in one place."
               : ""}

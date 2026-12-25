@@ -17,7 +17,7 @@ import MaterialUpload from "@/components/import/MaterialUpload";
 import CourseSiteImport from "@/components/import/CourseSiteImport";
 import CourseHeader from "@/components/course/CourseHeader";
 
-export const metadata = { title: "Course materials" };
+export const metadata = { title: "Materials" };
 
 export default async function MaterialsPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -87,22 +87,19 @@ export default async function MaterialsPage({ params, searchParams }: {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <CourseHeader courseId={id} courseName={course.name} />
+      <CourseHeader courseId={id} courseName={course.name} policyMode={mode} />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[720px] flex-col gap-6 px-4 pt-7 pb-14 sm:px-8 sm:pt-9">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-1.5">
-              <h2 className="text-[22px]">Course materials</h2>
+              <h2 className="text-[22px]">Materials</h2>
               {total > 0 ? (
                 <p className="m-0 text-[13px] text-ink2">
-                  {ready} of {total} item{total === 1 ? "" : "s"} ready
+                  {ready < total ? `${ready} of ` : ""}{total} file{total === 1 ? "" : "s"}{ready < total ? " ready" : ""}
                 </p>
               ) : null}
             </div>
-            <nav aria-label="Manage course materials" className="flex flex-wrap items-center gap-4 text-[13px] font-semibold">
-              <a href="#study-mode">Study mode</a>
-              {ownFiles ? null : <a href="#add-materials" className="button-secondary">Add materials</a>}
-            </nav>
+            {ownFiles ? null : <a href="#add-materials" className="button-secondary">Add materials</a>}
           </div>
 
           {ownFiles ? (
@@ -135,17 +132,11 @@ export default async function MaterialsPage({ params, searchParams }: {
                 ) : null}
               </div>
             )}
-            <CourseSiteImport courseId={id} siteUrl={(course.site_url as string | null) ?? null} />
             {ownFiles ? null : <MaterialUpload courseId={id} files={sources} askable={askable} />}
+            <CourseSiteImport courseId={id} siteUrl={(course.site_url as string | null) ?? null} />
           </section>
 
-          <div id="study-mode" className="scroll-mt-5 border-t border-line pt-6">
-            <PolicyPanel
-              courseId={id}
-              initialMode={mode}
-              initialNote={policy?.instructor_note ?? null}
-            />
-          </div>
+          <PolicyPanel courseId={id} initialMode={mode} initialNote={policy?.instructor_note ?? null} />
 
           {completedChecks.length > 0 ? (
             <section className="flex flex-col gap-2.5 border-t border-line pt-6">

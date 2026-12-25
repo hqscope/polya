@@ -55,7 +55,7 @@ test("history rejects other viewers, other courses, exam chats and malformed thr
     assert.equal(historyRow({ ...sample, ...patch }, user, course, now), null);
   }
   assert.equal(historyRow(sample, user, course, now)?.title, "Week 05 graphs");
-  assert.equal(historyRow({ ...sample, title: null }, user, course, now)?.title, "Conversation");
+  assert.equal(historyRow({ ...sample, title: null }, user, course, now)?.title, "Chat");
 });
 
 test("filter by last local calendar date, including midnight, clock changes and month boundaries", () => {

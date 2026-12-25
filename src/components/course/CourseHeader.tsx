@@ -5,13 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { courseTab, type CourseTab } from "@/lib/app-nav";
-
-const POLICY_CHIP: Record<string, [string, string]> = {
-  open: ["Open", "full answers on request"],
-  guided: ["Guided", "hints first"],
-  practice: ["Practice", "commit before reveal"],
-  review: ["Review", "full solutions"],
-};
+import { normalizeMode, studyRulesFor } from "../../../supabase/functions/_shared/study-rules.ts";
 
 const TABS: { tab: CourseTab; label: string; suffix: string }[] = [
   { tab: "chat", label: "Chat", suffix: "" },
@@ -24,7 +18,7 @@ interface Props {
   courseName: string;
   /** The course's study mode; the chip shows only when it's given. */
   policyMode?: string;
-  /** Page-specific buttons on the right (e.g. "New conversation"). */
+  /** Page-specific buttons on the right (e.g. "New chat"). */
   actions?: ReactNode;
 }
 
@@ -35,7 +29,9 @@ export default function CourseHeader({ courseId, courseName, policyMode, actions
   const pathname = usePathname();
   const active = courseTab(pathname, courseId);
   const base = `/app/courses/${courseId}`;
-  const chip = policyMode ? (POLICY_CHIP[policyMode] ?? POLICY_CHIP.guided) : null;
+  // On Materials itself a plain link, so the browser tells the page to open Study mode.
+  const ChipLink = active === "materials" ? "a" : Link;
+  const chip = policyMode ? studyRulesFor(normalizeMode(policyMode)).label : null;
 
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-2.5 border-b border-line px-3 sm:px-[18px]">
@@ -46,14 +42,13 @@ export default function CourseHeader({ courseId, courseName, policyMode, actions
         <span className="hidden text-[13px] text-ink3 sm:inline md:hidden lg:inline">/</span>
         <h1 className="m-0 truncate text-[13.5px] font-semibold tracking-[-0.01em]">{courseName}</h1>
         {chip ? (
-          <Link
-            href={`${base}/materials#study-mode`}
+          <ChipLink
+            href={active === "materials" ? "#study-mode" : `${base}/materials#study-mode`}
             title="Change how much help you get in this course"
             className="shrink-0 rounded bg-accent-soft px-2 py-[3px] text-[10px] font-[650] uppercase tracking-[0.07em] text-accent-ink hover:text-accent-ink"
           >
-            {chip[0]}
-            <span className="hidden lg:inline"> · {chip[1]}</span>
-          </Link>
+            {chip}<span className="max-lg:sr-only"> mode</span>
+          </ChipLink>
         ) : null}
       </div>
 

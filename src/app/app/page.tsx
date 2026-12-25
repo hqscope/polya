@@ -114,7 +114,7 @@ export default async function AppHomePage({
     return {
       id: course.id,
       name: course.name,
-      meta: [course.code, course.term_name].filter(Boolean).join(" · ") || "Course",
+      meta: [course.code, course.term_name].filter(Boolean).join(" · "),
       readiness: readiness(course.id),
       // Unread modes show no label, not a wrong "Guided".
       modeLabel: policiesError ? null : studyRulesFor(normalizeMode(policyByCourse.get(course.id))).label,
@@ -125,7 +125,7 @@ export default async function AppHomePage({
     <div className="h-full overflow-y-auto">
       <div className="mx-auto flex max-w-[860px] flex-col gap-4 px-5 pt-5 pb-12 sm:gap-[22px] sm:px-9 sm:pt-9">
         <div className="flex flex-wrap items-center gap-3 border-b border-line pb-3 sm:pb-[18px]">
-          <h1 className="text-[21px]">Your courses</h1>
+          <h1 className="text-[21px]">My courses</h1>
           <Link
             href="/app/connect"
             className="button-primary ml-auto h-8 rounded-[7px] px-[13px] text-[12.5px]"

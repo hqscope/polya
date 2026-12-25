@@ -66,9 +66,7 @@ export default async function ConnectPage({
             </p>
           ) : (
             <p className="m-0 text-[13px] leading-[1.65] text-ink2">
-              Bring in readings, slides and assignments from Canvas or{" "}
-              <Link href="/app/connect?method=website" className="font-semibold text-accent-ink underline">add a course website</Link>.
-              No Canvas? <Link href="/app/connect?method=files" className="font-semibold text-accent-ink underline">Upload your own files</Link>.
+              Bring in a class from Canvas, or add its website below. No Canvas? <Link href="/app/connect?method=files" className="font-semibold text-accent-ink underline">Upload your own files</Link>.
             </p>
           )}
         </div>

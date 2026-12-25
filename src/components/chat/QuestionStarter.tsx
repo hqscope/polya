@@ -48,7 +48,7 @@ export default function QuestionStarter({ occupied, onCompose }: {
       }
     }}>
       <button type="button" ref={toggle} aria-expanded={open} aria-controls={id}
-        className="button-secondary min-h-11 cursor-pointer gap-1.5"
+        className="inline-flex min-h-11 cursor-pointer items-center gap-1 px-2 text-[13px] font-semibold text-accent-ink hover:underline"
         onClick={() => open ? close() : setOpen(true)}>
         Build a question
         <ChevronDown aria-hidden size={15} className={open ? "rotate-180" : ""} />

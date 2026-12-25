@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CornerDownLeft, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { findInChat, stepMatch, type ChatMatch } from "@/lib/chat-find";
 import findStyles from "./FindInChat.module.css";
@@ -63,19 +63,21 @@ function reveal(view: HTMLElement, row: ReturnType<typeof readMessage>, match: C
 }
 
 interface Props {
+  /** What to look for to start with. */
+  text: string;
   pane: RefObject<HTMLDivElement | null>;
-  onDismiss: () => void;
-  onJump: (message: number) => void;
+  /** Closed, with the message the current match is in, if there is one. */
+  onClose: (message?: number) => void;
 }
 
 const control = "flex size-9 shrink-0 items-center justify-center rounded-md text-ink2 hover:bg-rail hover:text-ink disabled:opacity-40";
 
-export default function FindInChat({ pane, onDismiss, onJump }: Props) {
+export default function FindInChat({ text, pane, onClose }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const rows = useRef<ReturnType<typeof readMessage>[]>([]);
   const [matches, setMatches] = useState<ChatMatch[]>([]);
   const [position, setPosition] = useState(0);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(text);
   const current = matches[position];
 
   useLayoutEffect(() => {
@@ -100,45 +102,42 @@ export default function FindInChat({ pane, onDismiss, onJump }: Props) {
     };
   }, [current, pane]);
 
+  function search(value: string) {
+    setQuery(value);
+    setPosition(0);
+    setMatches(findInChat(rows.current.map((row) => row.text), value));
+  }
+
   function step(direction: 1 | -1) {
     setPosition((index) => stepMatch(index, matches.length, direction));
   }
 
-  function jump() {
-    if (!current || !pane.current) return;
-    // The student may have scrolled away after previewing the match.
-    reveal(pane.current, rows.current[current.message], current);
-    onJump(current.message);
-  }
+  const close = () => onClose(current?.message);
 
   return (
-    <div role="search" aria-label="Find in this conversation"
+    <div role="search" aria-label="Find in this chat"
       className="shrink-0 border-b border-line bg-surface px-2 py-1.5 sm:px-7"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {
           event.preventDefault();
-          onDismiss();
+          close();
         }
       }}>
       <div className="mx-auto flex max-w-[660px] items-center gap-0.5 sm:gap-1">
         <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-line bg-rail px-2 focus-within:border-accent">
           <Search size={15} className="hidden shrink-0 text-ink2 sm:block" aria-hidden />
           <input ref={input} type="search" maxLength={120} value={query}
-            aria-label="Find in conversation" aria-describedby="chat-find-help" placeholder="Find text"
+            aria-label="Find in this chat" aria-describedby="chat-find-help" placeholder="Find in this chat"
             autoComplete="off" autoCapitalize="off" spellCheck={false}
             className="h-9 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm"
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPosition(0);
-              setMatches(findInChat(rows.current.map((row) => row.text), event.target.value));
-            }}
+            onFocus={() => { if (!matches.length) search(query); }}
+            onChange={(event) => search(event.target.value)}
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
               event.preventDefault();
-              if (event.ctrlKey || event.metaKey) jump();
-              else step(event.shiftKey ? -1 : 1);
+              step(event.shiftKey ? -1 : 1);
             }} />
-          <span id="chat-find-help" className="sr-only">Enter for next, Shift and Enter for previous. Control or Command and Enter to jump. Escape to close.</span>
+          <span id="chat-find-help" className="sr-only">Enter for next, Shift and Enter for previous. Escape to close and stay at the match.</span>
           <span aria-live="polite" aria-atomic="true" className="shrink-0 text-[12px] text-ink2 tabular-nums">
             {current ? <>{position + 1} of {matches.length}<span className="sr-only"> matches</span></> : query.trim() ? "No match" : null}
           </span>
@@ -147,13 +146,8 @@ export default function FindInChat({ pane, onDismiss, onJump }: Props) {
           disabled={matches.length < 2} onClick={() => step(-1)}><ArrowUp size={16} aria-hidden /></button>
         <button type="button" aria-label="Next match" title="Next match (Enter)" className={control}
           disabled={matches.length < 2} onClick={() => step(1)}><ArrowDown size={16} aria-hidden /></button>
-        <button type="button" aria-label="Jump to message" title="Jump to message (Ctrl or Command + Enter)" disabled={!current}
-          className={control + " gap-1.5 text-[13px] font-medium text-accent-ink sm:w-auto sm:px-2"}
-          onClick={jump}>
-          <CornerDownLeft size={15} aria-hidden /><span className="hidden sm:inline">Jump</span>
-        </button>
         <button type="button" aria-label="Close find" title="Close find (Esc)" className={control}
-          onClick={onDismiss}><X size={16} aria-hidden /></button>
+          onClick={close}><X size={16} aria-hidden /></button>
       </div>
     </div>
   );

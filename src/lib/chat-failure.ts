@@ -10,7 +10,7 @@ import { POLYA_ERROR_OFFLINE } from "./user-message.ts";
 // `polya.chat.failed`
 export const POLYA_CHAT_FAILED = "Couldn't get an answer just now.";
 // `polya.chat.retry`
-export const POLYA_CHAT_RETRY = "Try Again";
+export const POLYA_CHAT_RETRY = "Try again";
 // `polya.chat.stop`
 export const POLYA_CHAT_STOP = "Stop";
 

@@ -54,7 +54,7 @@ export default function RemoveReading({ noun, disabled, remove, onRemoved }: {
           </h3>
           {notice?.kind === "choose" ? (
             <>
-              <p className="text-ink2">Your question about this {noun.toLowerCase()} will stay in this tab under Conversation history → Drafts.</p>
+              <p className="text-ink2">Your question about this {noun.toLowerCase()} will stay in this tab under History → Drafts.</p>
               <p className="max-h-[22dvh] overflow-auto rounded-lg bg-rail p-3 leading-relaxed wrap-anywhere whitespace-pre-wrap"
                 tabIndex={0} dir="auto">{notice.course}</p>
               <button type="button" className="button-primary min-h-11 cursor-pointer"

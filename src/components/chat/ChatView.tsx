@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 
-import { BookOpen, Bookmark, Search } from "lucide-react";
+import { BookOpen, Bookmark, Presentation, X } from "lucide-react";
 import ConversationHistory from "@/components/chat/ConversationHistory";
 import AnswerCheck from "./AnswerCheck";
 import FindInChat from "./FindInChat";
@@ -15,7 +15,7 @@ import RemoveReading from "./RemoveReading";
 import WaitingReply from "./WaitingReply";
 import findStyles from "./FindInChat.module.css";
 import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
-import { draftKey, threadLocation } from "@/lib/question-draft";
+import { draftKey, readDraft, threadLocation } from "@/lib/question-draft";
 import { TUTOR_MESSAGE_MAX_CHARS } from "../../../supabase/functions/_shared/tutor-limits.ts";
 import { useQuestionDraft, type DraftNotice } from "./useQuestionDraft";
 import { useSavedAnswers, type SavedAnswers } from "./useSavedAnswers";
@@ -36,7 +36,7 @@ import {
 } from "@/components/chat/Photos";
 import FailedReply from "@/components/chat/FailedReply";
 import SendButton from "@/components/chat/SendButton";
-import { SketchButton } from "@/components/chat/SketchPad";
+import ComposerMore from "@/components/chat/ComposerMore";
 import SourceRail from "@/components/chat/SourceRail";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
@@ -70,7 +70,7 @@ interface Props {
 
 type MasteryTurn = { phase: "start"; concept: string } | { phase: "answer"; check_id: string };
 
-// A turn that didn't get an answer, kept so Try Again can resend it as-is.
+// A turn that didn't get an answer, kept so Try again can resend it as-is.
 interface FailedTurn extends ChatFailure {
   text: string;
   attempt: boolean;
@@ -117,8 +117,7 @@ export default function ChatView({
   );
   const targetIndex = target && "message" in target ? target.message : messageIndex(messages, target?.id);
   const targetRef = useRef<HTMLDivElement>(null);
-  const [finding, setFinding] = useState(false);
-  const findButton = useRef<HTMLButtonElement>(null);
+  const [finding, setFinding] = useState<string | null>(null);
   const [streaming, setStreaming] = useState("");
   const [streamingVisuals, setStreamingVisuals] = useState<ChatVisual[]>([]);
   // Sources for the answer currently streaming in (they arrive first).
@@ -275,7 +274,7 @@ export default function ChatView({
       setStreamingVisuals([]);
       setBusy(true);
       setSearching(true);
-      setFinding(false);
+      setFinding(null);
       setTarget(null);
       setPendingSources([]);
       setRailIndex(null);
@@ -288,7 +287,7 @@ export default function ChatView({
       const controller = new AbortController();
       abortRef.current = controller;
       // A typed question goes back into the box if it doesn't get an answer;
-      // the preset turns ("I'm stuck", "Check yourself") just get Try Again.
+      // the preset turns ("I'm stuck", "Check yourself") just get Try again.
       const typed = !attempt && mastery?.phase !== "start";
 
       // The finished (or stopped) answer, with the visuals that arrived whole.
@@ -432,7 +431,7 @@ export default function ChatView({
   // this visit is cleared in place.
   const router = useRouter();
   const startNewConversation = useCallback(() => {
-    setFinding(false);
+    setFinding(null);
     if (initialConversationId || initialMaterial || materialUnavailable || practiceId) {
       router.push(`/app/courses/${courseId}`);
       return;
@@ -491,6 +490,24 @@ export default function ChatView({
     );
   };
 
+  // A passage's question can be widened to its whole file. What's typed or added comes along.
+  const wholeFile = material?.unit_id ? { source_id: material.source_id, title: material.title, noun: material.noun } : null;
+  const wholeFileHref = wholeFile && (conversationId ? threadLocation(courseId, conversationId, wholeFile)
+    : `/app/courses/${courseId}?source=${wholeFile.source_id}`);
+  const askWholeFile = (event: MouseEvent) => {
+    if (!wholeFile || !wholeFileHref || ((draft.pristine || !input.trim()) && !hasPhotos && !boardText.trim())) return;
+    event.preventDefault();
+    const key = draftKey(courseId, conversationId, wholeFile);
+    // That file already has a draft of its own, so neither one is replaced.
+    if (readDraft(userId, key)) {
+      window.open(wholeFileHref, "_blank", "noopener");
+      return;
+    }
+    move(key);
+    setMaterial(wholeFile);
+    window.history.replaceState(null, "", wholeFileHref);
+    inputRef.current?.focus();
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -499,15 +516,8 @@ export default function ChatView({
         courseName={courseName}
         policyMode={policyMode}
         actions={<>
-          {messages.length > 0 && (
-            <button type="button" aria-label="Find in conversation" title="Find in conversation"
-              ref={findButton} disabled={busy} aria-expanded={finding} onClick={() => setFinding(!finding)}
-              className="button-secondary flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[12.5px] aria-expanded:border-accent aria-expanded:text-accent-ink disabled:opacity-50">
-              <Search size={15} aria-hidden />
-              <span className="hidden xl:inline">Find</span>
-            </button>
-          )}
           <ConversationHistory courseId={courseId} userId={userId} current={conversationId} disabled={busy}
+            onFind={messages.length > 0 ? setFinding : undefined}
             saved={saved} keepDraft={!!input.trim() || !!boardText.trim() || answeringCheck || hasPhotos || !!failedTurn}
             onResume={(target) => {
               if (busy || answeringCheck) return "Finish your current turn or check before opening a draft.";
@@ -525,7 +535,7 @@ export default function ChatView({
             }}
             canJump={(answer) => answer.thread === conversationId && messageIndex(messages, answer.id) !== null}
             onJump={(answer) => {
-              setFinding(false);
+              setFinding(null);
               closeViewer();
               setRailIndex(answerIndex(messages, answer.id));
               setTarget({ id: answer.id });
@@ -541,9 +551,9 @@ export default function ChatView({
               className="button-secondary h-7 shrink-0 cursor-pointer rounded-md px-[11px] text-[12.5px] disabled:cursor-default disabled:opacity-50"
             >
               <span className="lg:hidden">
-                New<span className="sr-only"> conversation</span>
+                New<span className="sr-only"> chat</span>
               </span>
-              <span className="hidden lg:inline">New conversation</span>
+              <span className="hidden lg:inline">New chat</span>
             </button>
           ) : null}
         </>}
@@ -551,11 +561,14 @@ export default function ChatView({
 
       <div className="flex min-h-0 flex-1">
         <PhotoDropZone onFiles={(files) => void photos.add(files)} className="flex min-w-0 flex-1 flex-col">
-          {finding && (
-            <FindInChat pane={scrollRef}
-              onDismiss={() => { setFinding(false); findButton.current?.focus({ preventScroll: true }); }}
-              onJump={(message) => {
-                setFinding(false);
+          {finding !== null && (
+            <FindInChat text={finding} pane={scrollRef}
+              onClose={(message) => {
+                setFinding(null);
+                if (message === undefined) {
+                  document.getElementById("chat-history")?.focus({ preventScroll: true });
+                  return;
+                }
                 if (!viewing && messages[message].role === "assistant") setRailIndex(message);
                 setTarget({ message });
               }} />
@@ -572,7 +585,6 @@ export default function ChatView({
             <div className="mx-auto flex max-w-[660px] flex-col gap-[22px]">
               {messages.length === 0 && !streaming ? (
                 <div className="flex flex-col items-center pt-16 text-center">
-                  <p className="eyebrow">{courseName}</p>
                   {material ? (
                     <>
                       <h2 className="mt-3 max-w-lg text-[19px] break-words">{material.title}</h2>
@@ -617,13 +629,13 @@ export default function ChatView({
                     </>
                   )}
 
-                  {!material && recentConversations.length > 0 ? (
+                  {!material && !failedTurn && recentConversations.length > 0 ? (
                     <section
                       aria-labelledby="recent-conversations"
                       className="mt-9 flex w-full max-w-sm flex-col gap-2 text-left"
                     >
                       <h3 id="recent-conversations" className="eyebrow m-0 px-0.5 font-[650]">
-                        Recent conversations
+                        Recent chats
                       </h3>
                       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                         {recentConversations.map((conversation) => (
@@ -652,7 +664,7 @@ export default function ChatView({
                   tabIndex={targetIndex === i ? -1 : undefined}
                   role={targetIndex === i ? "group" : undefined}
                   aria-label={targetIndex === i ? message.role === "assistant" ? "Selected answer" : "Selected question" : undefined}
-                  className={`flex flex-col gap-2 ${targetIndex === i && !finding ? "rounded-lg ring-1 ring-accent/50 ring-offset-4 outline-none" : ""}`}>
+                  className={`flex flex-col gap-2 ${targetIndex === i && finding === null ? "rounded-lg ring-1 ring-accent/50 ring-offset-4 outline-none" : ""}`}>
                   {verdicts[i] ? (
                     <span
                       className={`self-start rounded-md px-2 py-[3px] text-[11px] font-bold uppercase tracking-[0.06em] ${VERDICT_BADGE[verdicts[i]!].className}`}
@@ -679,7 +691,7 @@ export default function ChatView({
               ))}
               {target && targetIndex === null && (
                 <p role="status" className="m-0 rounded-lg bg-rail p-3 text-[13px] text-ink2">
-                  That message isn’t available in this conversation.
+                  That message isn’t available in this chat.
                 </p>
               )}
 
@@ -720,6 +732,12 @@ export default function ChatView({
                   <span className="min-w-0 flex-1 truncate" title={material.title}>
                     {material.unit_id ? "Passage" : material.noun}{material.page ? ` · p. ${material.page}` : ""} · {material.title}
                   </span>
+                  {wholeFileHref && !busy && !answeringCheck ? (
+                    <Link href={wholeFileHref} prefetch={false} onClick={askWholeFile}
+                      className="inline-flex min-h-8 shrink-0 items-center rounded-md px-1.5 font-semibold underline hover:bg-surface">
+                      Use whole file
+                    </Link>
+                  ) : null}
                   <RemoveReading noun={material.unit_id ? "Passage" : material.noun} disabled={busy || answeringCheck} remove={draft.removeReading}
                     onRemoved={() => {
                       setMaterial(undefined);
@@ -735,12 +753,19 @@ export default function ChatView({
               ) : null}
               {lectureOpen ? (
                 <div className="flex flex-col gap-1 rounded-md bg-accent-soft/40 px-1.5 pt-1.5 pb-1">
-                  <label
-                    htmlFor="board-text"
-                    className="text-[10.5px] font-semibold uppercase tracking-wide text-accent-ink"
-                  >
-                    On the board
-                  </label>
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="board-text"
+                      className="text-[10.5px] font-semibold uppercase tracking-wide text-accent-ink"
+                    >
+                      On the board
+                    </label>
+                    <button type="button" aria-label="Close In class now"
+                      onClick={() => { setLectureOpen(false); inputRef.current?.focus(); }}
+                      className="-my-1 flex size-8 cursor-pointer items-center justify-center rounded-md text-accent-ink hover:bg-accent-soft">
+                      <X size={15} aria-hidden />
+                    </button>
+                  </div>
                   <p id="board-help" className="m-0 text-[12px] leading-normal text-ink2">
                     Polya explains using the example from class.
                   </p>
@@ -806,9 +831,15 @@ export default function ChatView({
                 }
                 className="max-h-[120px] min-h-[22px] resize-none border-none bg-transparent px-1 pt-1 text-[13.5px] leading-normal outline-none placeholder:text-ink3"
               />
-              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+              <div className="relative flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <AddPhotoButton photos={photos} disabled={busy} compact={messages.length > 0} />
-                <SketchButton photos={photos} disabled={busy} compact={messages.length > 0} />
+                <ComposerMore photos={photos} disabled={busy} compact={messages.length > 0} extra={answeringCheck ? undefined : {
+                  name: "board", label: "In class now", detail: "Ask using the example on the board", Icon: Presentation,
+                  onSelect: () => {
+                    setLectureOpen(true);
+                    requestAnimationFrame(() => document.getElementById("board-text")?.focus());
+                  },
+                }} />
                 {answeringCheck ? (
                   <>
                     <span className="min-w-0 truncate text-[11px] font-semibold text-accent-ink">
@@ -829,30 +860,18 @@ export default function ChatView({
                         type="button"
                         disabled={busy}
                         onClick={() => void send("I'm stuck. Can you give me the next step?", true)}
-                        className="h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
+                        className="min-h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
                       >
                         I&apos;m stuck
                       </button>
                     ) : null}
-                    <button
-                      type="button"
-                      onClick={() => setLectureOpen((open) => !open)}
-                      aria-pressed={lectureOpen}
-                      className={`h-[26px] shrink-0 cursor-pointer rounded-md border px-2.5 text-[12px] font-semibold ${
-                        lectureOpen
-                          ? "border-accent bg-accent-soft text-accent-ink"
-                          : "border-line text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink"
-                      }`}
-                    >
-                      In class now
-                    </button>
                     {assistantTurns >= 2 ? (
                       <button
                         type="button"
                         disabled={busy}
                         onClick={startMasteryCheck}
                         title="Polya gives you a related question to solve on your own"
-                        className="h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
+                        className="min-h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
                       >
                         Check yourself
                       </button>
@@ -874,7 +893,7 @@ export default function ChatView({
           </div>
         </PhotoDropZone>
 
-        <aside className="hidden min-h-0 w-[320px] shrink-0 flex-col border-l border-line bg-rail lg:flex">
+        {viewing || latestSourcedIndex !== null || pendingSources.length > 0 ? <aside className="hidden min-h-0 w-[320px] shrink-0 flex-col border-l border-line bg-rail lg:flex">
           {viewing && wide ? (
             <SourcePanel source={viewing} onBack={closeViewer} />
           ) : (
@@ -893,11 +912,6 @@ export default function ChatView({
                     earlier answer · back to latest
                   </button>
                 ) : null}
-                {railSources.length > 0 ? (
-                  <span className="ml-auto font-mono text-[10.5px] text-ink3">
-                    {railSources.length} cited
-                  </span>
-                ) : null}
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-2.5 pb-3.5">
                 <SourceRail
@@ -910,7 +924,7 @@ export default function ChatView({
               </div>
             </>
           )}
-        </aside>
+        </aside> : null}
       </div>
 
       {viewing && !wide ? <SourceSheet source={viewing} onClose={closeViewer} /> : null}

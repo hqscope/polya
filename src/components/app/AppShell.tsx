@@ -33,7 +33,7 @@ export default function AppShell({
       <CourseSwitcher courses={courses}>
         <MobileNav courses={courses} displayName={displayName} email={email} />
 
-        <aside className="hidden w-[216px] shrink-0 flex-col overflow-y-auto px-3 pt-4 pb-3.5 md:flex print:hidden">
+        <aside aria-label="Sidebar" className="hidden w-[216px] shrink-0 flex-col overflow-y-auto px-3 pt-4 pb-3.5 md:flex print:hidden">
           <Logo href="/app" className="px-2.5 py-0.5" />
           <CourseSwitchButton />
           <SidebarNav courses={courses} />

@@ -34,7 +34,7 @@ export default function SidebarNav({ courses }: { courses: NavCourse[] }) {
 
   return (
     <>
-      <nav className="mt-[18px] flex flex-col gap-px">
+      <nav aria-label="Main" className="mt-[18px] flex flex-col gap-px">
         <NavItem href="/app" active={pathname === "/app"}>
           My courses
         </NavItem>
@@ -48,7 +48,7 @@ export default function SidebarNav({ courses }: { courses: NavCourse[] }) {
           <p className="mt-5 mb-1 px-2.5 text-[10.5px] font-[650] uppercase tracking-[0.09em] text-ink3">
             Courses
           </p>
-          <nav className="flex min-h-18 flex-1 flex-col gap-px overflow-y-auto">
+          <nav aria-label="Courses" className="flex min-h-18 flex-1 flex-col gap-px overflow-y-auto">
             {courses.map((course) => (
               <NavItem
                 key={course.id}

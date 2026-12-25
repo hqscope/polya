@@ -24,7 +24,7 @@ const TITLE_MAX = 60;
 
 export function conversationTitle(title: string | null): string {
   const clean = (title ?? "").replace(/\s+/g, " ").trim();
-  if (!clean) return "Conversation";
+  if (!clean) return "Chat";
   return clean.length >= TITLE_MAX ? `${clean.slice(0, TITLE_MAX - 1).trimEnd()}…` : clean;
 }
 

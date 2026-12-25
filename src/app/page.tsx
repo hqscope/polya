@@ -149,7 +149,7 @@ export default function LandingPage() {
       <main className="flex-1">
         <section className="mx-auto w-full max-w-[1120px] px-7 pt-[84px]">
           <p className="eyebrow">Course-aware AI tutoring</p>
-          <h1 className="mt-4 max-w-[680px] text-[40px] leading-[1.05] tracking-[-0.035em] text-balance sm:text-[52px]">
+          <h1 className="mt-4 max-w-[680px] text-[40px] wrap-break-word leading-[1.05] tracking-[-0.035em] text-balance sm:text-[52px]">
             Understand it, don&apos;t just submit it.
           </h1>
           <p className="mt-5 max-w-[560px] text-[16.5px] leading-[1.65] text-pretty text-ink2">
@@ -158,11 +158,11 @@ export default function LandingPage() {
             works through problems with you the way a good tutor would. It shows where in your course
             an answer came from, and tells you when your course doesn’t cover it.
           </p>
-          <div className="mt-7 flex items-center gap-3">
-            <Link href="/login" className="button-primary">
+          <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link href="/login" className="button-primary h-auto min-h-[38px] py-1">
               Get started
             </Link>
-            <Link href="/try" className="button-secondary">
+            <Link href="/try" className="button-secondary h-auto min-h-[38px] py-1">
               Try a problem
             </Link>
           </div>
@@ -223,7 +223,7 @@ export default function LandingPage() {
             {FEATURES.map(({ num, title, body }, i) => (
               <div
                 key={num}
-                className={`flex flex-col gap-3 py-7 pb-2 ${
+                className={`flex min-w-0 flex-col gap-3 py-7 pb-2 ${
                   i === 0
                     ? "md:pr-7"
                     : i === 1
@@ -278,10 +278,10 @@ export default function LandingPage() {
                 study mode for each course and see it in every conversation.
                 Instructors can&apos;t set it yet.
               </p>
-              <div className="mt-1.5 flex items-center gap-4">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <Link
                   href="/try"
-                  className="button-secondary h-9 self-start bg-bg px-4 text-[13px]"
+                  className="button-secondary h-auto min-h-9 bg-bg px-4 py-1 text-[13px]"
                 >
                   Try a sample problem
                 </Link>
