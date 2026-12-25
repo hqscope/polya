@@ -33,6 +33,8 @@ import {
 } from "../_shared/upload-checks.ts";
 import { DOCUMENT_TOO_LONG_MESSAGE, MAX_DOCUMENT_BYTES } from "../_shared/document-text.ts";
 import { LARGE_PDF_BYTES } from "../_shared/ocr-pages.ts";
+import { replacementKey, SETTLED_STATUSES, UNREAD_STATUSES, UPLOAD_ORIGINS } from "../_shared/file-replacement.ts";
+import { removeUnusedUpload } from "../_shared/replace-file.ts";
 import { diffSources, type EnumeratedSource, type ExistingSourceRow } from "../_shared/enumerate.ts";
 import {
   advanceClaimedSource,
@@ -40,9 +42,10 @@ import {
   newAdvanceContext,
   processOneStep,
   SOURCE_COLUMNS,
+  uploadProblem,
   type Connection,
 } from "../_shared/process.ts";
-import type { SourceRow } from "../_shared/ingest.ts";
+import { downloadFromStorage, type SourceRow } from "../_shared/ingest.ts";
 import {
   assertStorageRoom,
   STORAGE_FULL_STATUS,
@@ -194,6 +197,11 @@ interface UploadBody {
   // "pdf", "image", "document" or a transcript kind; checked against upload-checks.ts.
   kind: string;
 }
+// Put a new copy in the place of one of the student's own files.
+interface ReplaceSourceBody extends Omit<UploadBody, "action"> {
+  action: "replace_source";
+  source_id: string;
+}
 interface ProcessBody {
   action: "process";
   course_id: string;
@@ -204,11 +212,13 @@ interface RetryFailedBody {
   /** Just these; left out, every item that couldn't be read. */
   source_ids?: string[];
 }
-// Remove one upload Polya couldn't read.
+// Remove one of the student's own uploads.
 interface RemoveSourceBody {
   action: "remove_source";
   course_id: string;
   source_id: string;
+  /** Even one Polya has read. Without it, as from older pages, only an unread file goes. */
+  read?: boolean;
 }
 // Remove a course the student no longer wants from their library, along with
 // everything imported for it (sources, chunks, conversations) and its files.
@@ -298,6 +308,7 @@ type Body =
   | ProcessBody
   | RetryFailedBody
   | RemoveSourceBody
+  | ReplaceSourceBody
   | DeleteCourseBody
   | SeedFixtureBody
   | ExtensionImportStartBody
@@ -369,7 +380,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
       case "retry_failed":
         return await handleRetryFailed(user.id, body.course_id, body.source_ids);
       case "remove_source":
-        return await handleRemoveSource(user.id, body.course_id, body.source_id);
+        return await handleRemoveSource(user.id, body.course_id, body.source_id, body.read === true);
+      case "replace_source":
+        return await handleReplaceSource(user.id, body, user.isAnonymous);
       case "delete_course":
         return await handleDeleteCourse(user.id, body.course_id);
       case "seed_fixture":
@@ -1076,67 +1089,67 @@ async function handleFilesStart(userId: string, body: FilesStartBody): Promise<R
   return json({ course_id: data.id });
 }
 
-async function handleAddUpload(userId: string, body: UploadBody, isAnonymous: boolean): Promise<Response> {
-  // The client uploaded the file to storage under its own uid prefix; register
-  // it as a queued source for the process pump to pick up. The ids, kind, path
-  // and title all come from the client, so check each before the service-role
-  // insert.
+// The client uploaded the file to storage under its own uid prefix. The ids,
+// kind, path and title all come from the client, so check each before a
+// service-role write.
+async function checkedUpload(userId: string, body: Omit<UploadBody, "action">, isAnonymous: boolean) {
   const spec = uploadSpecFor(body.kind);
   if (!spec) {
-    return json({ error: "That kind of file can't be added.", code: "bad_request" }, 400);
+    throw new HttpError("That kind of file can't be added.", 400);
   }
   // Photos need a real account, not an anonymous session.
   if (spec.sourceKind === "image" && isAnonymous) {
-    return json({ error: PHOTOS_NEED_ACCOUNT_MESSAGE, code: "unauthorized" }, 401);
+    throw new HttpError(PHOTOS_NEED_ACCOUNT_MESSAGE, 401);
   }
   await assertCourseOwned(userId, body.course_id);
   assertUserStoragePath(userId, body.storage_path);
   if (!isValidUploadPath(userId, body.storage_path, spec)) {
-    return json({ error: "That file isn't available.", code: "bad_request" }, 400);
+    throw new HttpError("That file isn't available.", 400);
   }
   const title = cleanUploadTitle(body.title);
   if (!title) {
-    return json({ error: "That file needs a name.", code: "bad_request" }, 400);
+    throw new HttpError("That file needs a name.", 400);
   }
   // The stored size, not the client's claim: the pump runs large PDFs one at a
   // time, and only when it knows the size before the first full read.
   const sizeBytes = await storedObjectSize(body.storage_path);
   if (sizeBytes === null) {
-    return json({ error: "We couldn't find that upload. Try adding it again.", code: "bad_request" }, 400);
+    throw new HttpError("We couldn't find that upload. Try adding it again.", 400);
   }
   if (sizeBytes > MAX_UPLOAD_BYTES) {
-    return json({ error: UPLOAD_TOO_LARGE_MESSAGE, code: "too_large" }, 413);
+    throw new HttpError(UPLOAD_TOO_LARGE_MESSAGE, 413);
   }
   if (isDocumentText({ origin: spec.origin, source_kind: spec.sourceKind }) && sizeBytes > MAX_DOCUMENT_BYTES) {
-    return json({ error: DOCUMENT_TOO_LONG_MESSAGE, code: "too_large" }, 413);
+    throw new HttpError(DOCUMENT_TOO_LONG_MESSAGE, 413);
   }
   if (spec.sourceKind === "image" && sizeBytes > MAX_IMAGE_UPLOAD_BYTES) {
-    return json({ error: IMAGE_TOO_LARGE_MESSAGE, code: "too_large" }, 413);
+    throw new HttpError(IMAGE_TOO_LARGE_MESSAGE, 413);
   }
+  return {
+    origin: spec.origin,
+    source_kind: spec.sourceKind,
+    title,
+    storage_path: body.storage_path,
+    size_bytes: sizeBytes,
+    // An uploaded "hw3_sols.pdf" is still an answer key, hidden in Practice mode.
+    content_role: spec.origin === "upload_file" ? classifyContentRole({ title }) : "material",
+    status: "queued",
+  };
+}
 
+// Registers the upload as a queued source for the process pump to pick up.
+async function handleAddUpload(userId: string, body: UploadBody, isAnonymous: boolean): Promise<Response> {
+  const upload = await checkedUpload(userId, body, isAnonymous);
   await markImporting(userId, body.course_id);
-  const isFile = spec.origin === "upload_file";
   const { data, error } = await service
     .from("polya_sources")
-    .insert({
-      user_id: userId,
-      course_id: body.course_id,
-      origin: spec.origin,
-      source_kind: spec.sourceKind,
-      canvas_id: null,
-      title,
-      storage_path: body.storage_path,
-      size_bytes: sizeBytes,
-      // An uploaded "hw3_sols.pdf" is still an answer key, hidden in Practice mode.
-      content_role: isFile ? classifyContentRole({ title }) : "material",
-      status: "queued",
-    })
+    .insert({ user_id: userId, course_id: body.course_id, canvas_id: null, ...upload })
     .select("id")
     .single();
 
   if (error || !data) {
     console.error("[polya-import] add_upload failed:", error?.message);
-    const message = isFile ? "Couldn't add that file." : "Couldn't add that transcript.";
+    const message = upload.origin === "upload_file" ? "Couldn't add that file." : "Couldn't add that transcript.";
     return json({ error: message, code: "internal" }, 500);
   }
   await kickPump(userId); // process the upload in the background
@@ -1573,10 +1586,10 @@ async function handleRetryFailed(userId: string, courseId: string, only?: string
   return json({ course_id: courseId, retried: ids.length, progress });
 }
 
-// Only an upload that couldn't be read. The status is checked by the delete
-// itself, so a file a retry has just queued or read stays. An imported file
-// would come back with the next check for updates.
-async function handleRemoveSource(userId: string, courseId: string, sourceId: string): Promise<Response> {
+// Only the student's own upload: an imported file would come back with the
+// next check for updates. The status is checked by the delete itself, so a
+// file a retry has just queued stays.
+async function handleRemoveSource(userId: string, courseId: string, sourceId: string, read: boolean): Promise<Response> {
   if (!isRecordId(sourceId)) throw new HttpError("That file isn't available.", 400);
   const { data, error } = await service
     .from("polya_sources")
@@ -1584,8 +1597,8 @@ async function handleRemoveSource(userId: string, courseId: string, sourceId: st
     .eq("id", sourceId)
     .eq("user_id", userId)
     .eq("course_id", courseId)
-    .in("status", ["failed", "needs_ocr"])
-    .in("origin", ["upload_file", "upload_transcript"])
+    .in("status", read ? SETTLED_STATUSES : UNREAD_STATUSES)
+    .in("origin", UPLOAD_ORIGINS)
     .select("storage_path");
   if (error) throw new Error(`source removal failed: ${error.message}`);
   if (data.length === 0) throw new HttpError("That file isn't available.", 404);
@@ -1594,18 +1607,50 @@ async function handleRemoveSource(userId: string, courseId: string, sourceId: st
   return json({ ok: true });
 }
 
-// Best-effort: the file is already gone from the course. An upload registered
-// twice has two rows on one stored copy, which stays while either is left.
-async function removeUnusedUpload(userId: string, path: string): Promise<void> {
-  const { data, error } = await service
+const STILL_READING_MESSAGE = "Polya is still reading this file or its new copy. Try again when it's done.";
+
+// The new copy is read as a file of its own and takes the old one's place only
+// once that worked (replace-file.ts), so the old one stays open and searchable.
+// It is opened here first, to say right away when it can't be read at all.
+async function handleReplaceSource(userId: string, body: ReplaceSourceBody, isAnonymous: boolean): Promise<Response> {
+  if (!isRecordId(body.source_id)) throw new HttpError("That file isn't available.", 400);
+  const upload = await checkedUpload(userId, body, isAnonymous);
+  const key = replacementKey(body.source_id.toLowerCase());
+  const own = () => service.from("polya_sources").select("id, status, storage_path")
+    .eq("user_id", userId).eq("course_id", body.course_id).in("origin", UPLOAD_ORIGINS);
+  const [{ data: old, error }, { data: copies, error: copiesError }] = await Promise.all([
+    own().eq("id", body.source_id).maybeSingle(),
+    own().like("canvas_id", `${key}%`),
+  ]);
+  if (error || copiesError) throw new Error(`source lookup failed: ${(error ?? copiesError)!.message}`);
+  // A retry after a lost reply: this copy is already in place, or on its way.
+  if ([old, ...copies!].some((row) => row?.storage_path === upload.storage_path)) return json({ source_id: body.source_id });
+
+  const refuse = async (message: string, status: number): Promise<never> => {
+    await removeUnusedUpload(userId, upload.storage_path);
+    throw new HttpError(message, status);
+  };
+  if (!old) return await refuse("That file isn't available.", 404);
+  if (![old, ...copies!].every((row) => SETTLED_STATUSES.includes(row.status as string))) return await refuse(STILL_READING_MESSAGE, 409);
+  const problem = await uploadProblem(upload.origin, upload.source_kind, await downloadFromStorage(upload.storage_path));
+  if (problem) return await refuse(problem, 400);
+
+  // An earlier copy that couldn't be read makes way for this one.
+  for (const copy of copies!) {
+    const { data: removed, error: removeError } = await service.from("polya_sources")
+      .delete().eq("id", copy.id).in("status", UNREAD_STATUSES).select("storage_path");
+    if (removeError) throw new Error(`earlier copy removal failed: ${removeError.message}`);
+    if (removed[0]?.storage_path) await removeUnusedUpload(userId, removed[0].storage_path as string);
+  }
+  await markImporting(userId, body.course_id);
+  const { error: addError } = await service
     .from("polya_sources")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("storage_path", path)
-    .limit(1);
-  if (!error && data.length > 0) return;
-  const failure = error ?? (await service.storage.from(STORAGE_BUCKET).remove([path])).error;
-  if (failure) console.error("[polya-import] stored upload left behind:", failure.message);
+    .insert({ user_id: userId, course_id: body.course_id, canvas_id: key, ...upload });
+  // Another tab's copy got in first.
+  if (addError?.code === "23505") return await refuse(STILL_READING_MESSAGE, 409);
+  if (addError) throw new Error(`source replacement failed: ${addError.message}`);
+  await kickPump(userId);
+  return json({ source_id: body.source_id });
 }
 
 // Permanently remove a course from the caller's library. Deletes the course row
@@ -1911,6 +1956,8 @@ function httpErrorCode(status: number): string {
   if (status === 404) return "not_found";
   if (status === 403) return "forbidden";
   if (status === 400) return "bad_request";
+  if (status === 409) return "conflict";
+  if (status === 413) return "too_large";
   if (status >= 500) return "internal";
   return "unauthorized";
 }

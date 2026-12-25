@@ -42,6 +42,7 @@ const START_ACTIONS = new Set([
   "add_upload",
   "retry_failed",
   "remove_source",
+  "replace_source",
   "delete_course",
   "seed_fixture",
   "site_start",

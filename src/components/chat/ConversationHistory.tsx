@@ -12,6 +12,8 @@ import type { CourseDraft } from "@/lib/question-draft";
 import type { SavedAnswers } from "./useSavedAnswers";
 import SavedAnswerResults from "./SavedAnswerResults";
 import DraftResults from "./DraftResults";
+import MessageResults from "./MessageResults";
+import { messagePatterns } from "@/lib/message-search";
 
 // Search all loaded titles, but keep the number of links and buttons in
 // the initial tab order bounded for courses spanning several semesters.
@@ -151,6 +153,7 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
 
   const months = [...new Set(rows.map((row) => row.month))];
   const matches = matchingThreads(rows, text, filter, pins);
+  const searching = messagePatterns(text).length > 0;
   const group = (row: HistoryRow) => pins.has(row.id) ? "Pinned in this browser" : row.section;
   return (
     <dialog ref={dialog} onCancel={(e) => { e.preventDefault(); onDismiss(); }}
@@ -176,14 +179,14 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
         </div>
         <label className="mx-5 flex shrink-0 items-center gap-2 rounded-lg border border-line px-3 focus-within:border-accent">
           <Search className="shrink-0 text-ink3" size={16} aria-hidden />
-          <input type="search" value={showDrafts ? draftText : showSaved ? answerText : text}
+          <input type="search" maxLength={120} value={showDrafts ? draftText : showSaved ? answerText : text}
             onChange={(e) => {
               if (showDrafts) setDraftText(e.target.value);
               else if (showSaved) setAnswerText(e.target.value);
               else { setText(e.target.value); restartList(); }
             }}
-            aria-label={showDrafts ? "Search drafts" : showSaved ? "Search saved answers" : "Search conversation titles"}
-            placeholder={showDrafts ? "Search drafts in this tab" : showSaved ? "Search answers or titles" : "Search titles"}
+            aria-label={showDrafts ? "Search drafts" : showSaved ? "Search saved answers" : "Search conversations"}
+            placeholder={showDrafts ? "Search drafts in this tab" : showSaved ? "Search answers or titles" : "Search conversations"}
             autoComplete="off"
             className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
         </label>
@@ -215,7 +218,7 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
             {!rows.length ? "Your first conversation will appear here after Polya replies." :
               filter === "pinned" && !text.trim() ? "Pin a conversation to find it here in this browser." :
               !text.trim() ? "No conversations in this period. Choose a different date." :
-              "No matching titles. Try a shorter search or a different filter."}
+              searching ? "No titles match." : "No matching titles. Try a longer search or a different filter."}
           </p>}
           <ul ref={list} className="m-0 min-h-16 list-none overflow-y-auto overscroll-contain px-2 pb-3 empty:hidden">
             {matches.slice(0, visible).map((row, index) => (
@@ -251,6 +254,8 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
                   requestAnimationFrame(() => list.current?.children[visible]?.querySelector("a")?.focus());
                 }}>Show more conversations</button>
             </li>}
+            {searching && <li><MessageResults userId={userId} courseId={courseId} query={text.trim()} now={now}
+              keepDraft={keepDraft} canJump={canJump} onJump={onJump} onDismiss={onDismiss} /></li>}
           </ul>
           {rows.length > 0 && <p className="m-0 flex shrink-0 flex-wrap items-center gap-x-1.5 border-t border-line-soft px-5 text-[12.5px] text-ink2">
             How I used Polya:

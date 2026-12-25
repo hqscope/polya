@@ -144,9 +144,10 @@ function backend(options: Options = {}): Call[] {
       case "POST polya_practice_keys":
       case "POST polya_events":
       case "PATCH polya_conversations":
-      case "PATCH polya_exams":
       case "PATCH polya_study_topics":
         return jsonResponse(null, 201);
+      case "PATCH polya_exams":
+        return jsonResponse([{ id: EXAM_ID }]);
       default:
         return null;
     }
@@ -310,6 +311,30 @@ Deno.test("an opening turn: inventory, then a plan and replies; thinking replaye
     ["text", "inventory", "text", "plan", "replies"],
   );
   assert(String(rows[1]!.content).includes(`[Saved a study plan: ${TODAY} Chebyshev]`));
+});
+
+Deno.test("a new plan keeps a tick made on another device while the coach was writing", async () => {
+  let ticked = false;
+  const calls = backend({
+    get exams() {
+      const plan = { days: [{ date: TODAY, focus: "Chebyshev", items: [{ id: "old", topic_id: null, text: "Integer thresholds", done: ticked }] }], note: "" };
+      return [{ ...EXAM, plan }];
+    },
+    get claude() {
+      return [claudeStream([{
+        tool: "save_plan",
+        input: { days: [{ date: TODAY, focus: "Chebyshev", tasks: [{ topic: 1, text: "Integer thresholds" }, { topic: 2, text: "Ten problems" }] }], note: "" },
+      }, { tool: "suggest_replies", input: { replies: ["Start", "Change it"] } }])];
+    },
+    policy: () => {
+      ticked = true; // after the turn loaded the plan
+      return jsonResponse([]);
+    },
+  });
+  const response = await handler(post({ exam_id: EXAM_ID, message: "plan my week", client_today: TODAY }));
+  await response.text();
+  const saved = calls.find((c) => c.what === "PATCH polya_exams")!.body as { plan: { days: { items: { done: boolean }[] }[] } };
+  assertEquals(saved.plan.days[0]!.items.map((i) => i.done), [true, false]);
 });
 
 Deno.test("a practice question is checked, saved with its key server-side, and ends the turn", async () => {

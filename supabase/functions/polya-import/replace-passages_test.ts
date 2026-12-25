@@ -32,6 +32,7 @@ function matches(row: Row, params: URLSearchParams): boolean {
       : op === "is" ? String(value) === raw
       : op === "lt" ? Number(value) < Number(raw)
       : op === "gte" ? Number(value) >= Number(raw)
+      : op === "like" ? String(value).startsWith(raw!.replace(/%$/, ""))
       : op === "in" ? raw!.slice(1, -1).split(",").map((v) => v.replace(/^"|"$/g, "")).includes(String(value))
       : (() => { throw new Error(`filter ${column}=${filter}`); })();
     if (hit === Boolean(not)) return false;
@@ -44,6 +45,7 @@ class Killed extends Error {}
 class World {
   tables: Record<string, Row[]> = { polya_sources: [], polya_content_units: [], polya_procedures: [], polya_procedure_steps: [] };
   file: Uint8Array | null = null; // what storage holds
+  files = new Map<string, Uint8Array>(); // the same, by path, where a test needs more than one
   remote: () => Response = () => new Response("", { status: 404 }); // Canvas
   photoText = "";
   writes = 0;
@@ -72,6 +74,9 @@ class World {
   get source() {
     return this.tables.polya_sources![0]!;
   }
+  get pending() {
+    return this.tables.polya_sources!.filter((s) => ["queued", "fetching", "parsing", "embedding"].includes(String(s.status)));
+  }
   get units() {
     return [...this.tables.polya_content_units!].sort((a, b) => Number(a.ordinal) - Number(b.ordinal));
   }
@@ -91,8 +96,8 @@ class World {
     if (this.writes >= this.killAfter) throw new Killed(); // a dead worker does nothing more
     const rpc = rpcName(url);
     if (rpc === "polya_claim_import_work") {
-      const s = this.source;
-      if (!["queued", "fetching", "parsing", "embedding"].includes(String(s.status)) || s.next_attempt_at) return jsonResponse([]);
+      const s = this.pending.find((row) => !row.next_attempt_at);
+      if (!s) return jsonResponse([]);
       if (s.claimed_at) s.attempts = Number(s.attempts) + 1;
       s.claimed_at = new Date(Date.now() - 1000 + ++this.ids).toISOString();
       return jsonResponse([{ ...s }]);
@@ -106,8 +111,20 @@ class World {
     }
     if (url.hostname === "canvas.school.edu") return this.remote();
     if (url.pathname.startsWith("/storage/v1/object")) {
-      if (request.method === "GET") return this.file ? new Response(this.file.slice()) : jsonResponse({}, 404);
+      if (url.pathname.includes("/object/list/")) {
+        const { prefix, search } = await request.json();
+        const size = this.files.get(`${prefix}/${search}`)?.length;
+        return jsonResponse(size === undefined ? [] : [{ name: search, metadata: { size } }]);
+      }
+      if (request.method === "GET") {
+        const file = this.files.get(decodeURIComponent(url.pathname.split("/polya_documents/")[1]!)) ?? this.file;
+        return file ? new Response(file.slice()) : jsonResponse({}, 404);
+      }
       this.write("storage", request.method);
+      if (request.method === "DELETE") {
+        for (const path of (await request.json()).prefixes) this.files.delete(path);
+        return jsonResponse([]);
+      }
       this.file = new Uint8Array(await request.arrayBuffer());
       return jsonResponse({ Key: "stored" });
     }
@@ -121,10 +138,10 @@ class World {
     if (table === "canvas_connections") {
       return jsonResponse([{ id: "conn", base_url: "https://canvas.school.edu", status: "active", access_token_ciphertext: CIPHERTEXT }]);
     }
-    const rows = this.tables[table];
+    let rows = this.tables[table]!;
     if (!rows) return jsonResponse(table.includes("audit") ? [{ id: 1 }] : []);
     const single = (request.headers.get("accept") ?? "").includes("vnd.pgrst.object");
-    const hits = rows.filter((row) => matches(row, url.searchParams));
+    let hits = rows.filter((row) => matches(row, url.searchParams));
     if (request.method === "HEAD") return new Response(null, { headers: { "content-range": `*/${hits.length}` } });
     if (request.method === "GET") {
       const order = url.searchParams.get("order")?.split(".")[0];
@@ -133,9 +150,17 @@ class World {
       return jsonResponse(hits.slice(offset, offset + Number(url.searchParams.get("limit") ?? 1000)));
     }
     this.write(table, request.method);
+    rows = this.tables[table]!; // beforeWrite may have changed them
+    hits = rows.filter((row) => matches(row, url.searchParams));
     if (request.method === "DELETE") {
       this.tables[table] = rows.filter((row) => !hits.includes(row));
-      return jsonResponse([]);
+      if (table === "polya_sources") {
+        const gone = hits.map((row) => row.id);
+        for (const child of ["polya_content_units", "polya_procedures"]) {
+          this.tables[child] = this.tables[child]!.filter((row) => !gone.includes(row.source_id));
+        }
+      }
+      return jsonResponse(hits);
     }
     const body = await request.json();
     if (request.method === "PATCH") {
@@ -157,8 +182,15 @@ class World {
       made.push(row);
     }
     if (table === "polya_content_units") {
+      if (next.some((row) => !this.tables.polya_sources!.some((s) => s.id === row.source_id))) {
+        return jsonResponse({ code: "23503", message: "no such source" }, 409);
+      }
       const keys = next.map((row) => `${row.source_id}:${row.ordinal}`);
       if (new Set(keys).size !== keys.length) return jsonResponse({ code: "23505", message: "duplicate ordinal" }, 409);
+    }
+    if (table === "polya_sources") {
+      const keys = next.filter((row) => row.canvas_id).map((row) => `${row.course_id}:${row.origin}:${row.canvas_id}`);
+      if (new Set(keys).size !== keys.length) return jsonResponse({ code: "23505", message: "duplicate source" }, 409);
     }
     this.tables[table] = next;
     return jsonResponse(single ? made[0] : made, 201);
@@ -187,6 +219,10 @@ class World {
     await response.body?.cancel();
   }
 }
+
+/** A read file, and a new copy of it waiting in storage. */
+const OLD_FILE = `${TEST_USER_ID}/uploads/11111111-1111-4111-8111-111111111111.pdf`;
+const NEW_FILE = `${TEST_USER_ID}/uploads/22222222-2222-4222-8222-222222222222.pdf`;
 
 async function pdf(pages: number, word: string): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -375,4 +411,163 @@ Deno.test("a worker whose lease another one took stops writing", async () => {
   assertEquals(world.texts(), OLD);
   assertEquals(world.source.status, "queued");
   assertEquals(world.source.claimed_at, "2030-01-01T00:00:00.000Z");
+});
+
+// --- replacing a file ---------------------------------------------------------
+
+const BLANK_PDF = await (async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  return await doc.save();
+})();
+
+function readFile(copy: Uint8Array = NEW_PDF): World {
+  const world = new World({
+    origin: "upload_file", canvas_id: null, title: "Lecture 7", storage_path: OLD_FILE, status: "ready", needs_refresh: false, page_count: 3,
+  }, OLD);
+  world.files = new Map([[OLD_FILE, new Uint8Array([1])], [NEW_FILE, copy]]);
+  return world;
+}
+async function ask(world: World, body: Row): Promise<number> {
+  setBackend((url, request) => world.route(url, request));
+  const response = await handler(postJson("http://polya.test/functions/v1/polya-import", { course_id: COURSE_ID, source_id: SOURCE_ID, ...body }));
+  await response.body?.cancel();
+  return response.status;
+}
+const replaceWith = (world: World, path = NEW_FILE, title = "Lecture 7 v2") =>
+  ask(world, { action: "replace_source", storage_path: path, title, kind: path.endsWith("pdf") ? "pdf" : "transcript_vtt" });
+async function readAll(world: World, check: () => void = () => {}): Promise<void> {
+  for (let i = 0; i < 20 && world.pending.length > 0; i++) {
+    await world.step();
+    check();
+  }
+}
+const textsOf = (world: World, id = SOURCE_ID) => world.units.filter((u) => u.source_id === id).map((u) => String(u.content));
+const oldWhole = (world: World) =>
+  world.source.storage_path === OLD_FILE && world.files.has(OLD_FILE) && world.source.status === "ready" &&
+  OLD.every((text) => textsOf(world).includes(text));
+const NEW_TEXTS = await (async () => {
+  const world = readFile();
+  world.tables.polya_sources = [{ ...world.source, storage_path: NEW_FILE, status: "queued", chunks_embedded: 0 }];
+  world.tables.polya_content_units = [];
+  await readAll(world);
+  return textsOf(world);
+})();
+const newWhole = (world: World) =>
+  world.source.storage_path === NEW_FILE && world.files.has(NEW_FILE) && NEW_TEXTS.every((text) => textsOf(world).includes(text));
+
+function assertReplaced(world: World, what = "") {
+  const { id, title, status, canvas_id, chunks_embedded, page_count } = world.source;
+  assertEquals([id, title, status, canvas_id, chunks_embedded, page_count], [SOURCE_ID, "Lecture 7 v2", "ready", null, NEW_TEXTS.length, 12], what);
+  assertEquals(textsOf(world), NEW_TEXTS, what);
+  assertEquals(world.units.map((u) => u.ordinal), NEW_TEXTS.map((_, i) => i), what);
+  assertEquals([world.tables.polya_sources!.length, [...world.files.keys()]], [1, [NEW_FILE]], `${what}: nothing left over`);
+  assertEquals(new Set(world.tables.polya_procedures!.map((p) => p.source_id)), new Set([SOURCE_ID]), what);
+  assertEquals(world.tables.polya_procedures!.some((p) => p.id === "old-procedure"), false, what);
+}
+
+Deno.test("replacing a file keeps the old one open until the new one is read, then takes its place", async () => {
+  const world = readFile();
+  assertEquals(await replaceWith(world), 200);
+  assert(oldWhole(world));
+  await readAll(world, () => assert(oldWhole(world) || newWhole(world)));
+  assertReplaced(world);
+});
+
+Deno.test("replacing survives a worker that dies after any write", async () => {
+  const whole = readFile();
+  await replaceWith(whole);
+  const start = whole.writes;
+  await readAll(whole);
+  for (let k = start; k <= whole.writes; k++) {
+    const world = readFile();
+    await replaceWith(world);
+    world.killAfter = k;
+    for (let i = 0; i < 20 && world.writes < k; i++) await world.step().catch(() => {});
+    assert(oldWhole(world) || world.source.storage_path === NEW_FILE, `after write ${k}`);
+    world.killAfter = Infinity;
+    await readAll(world);
+    assertReplaced(world, `after write ${k}`);
+  }
+});
+
+Deno.test("a new copy with no words, or given up on, leaves the old file as it was and says why", async () => {
+  const blank = readFile(BLANK_PDF);
+  const givenUp = readFile();
+  for (const world of [blank, givenUp]) {
+    const before = { ...world.source };
+    await replaceWith(world);
+    if (world === givenUp) {
+      await world.step();
+      await world.step();
+      world.tables.polya_sources![1]!.attempts = 8;
+    }
+    await readAll(world, () => assertEquals(world.units.filter((u) => u.source_id !== SOURCE_ID && Number(u.ordinal) < 1_000_000), []));
+    assertEquals(world.source, before);
+    assert(oldWhole(world));
+    assertEquals(world.texts(), OLD, "nothing half-read is searched beside the old file");
+    assertEquals(world.tables.polya_sources![1]!.status, world === blank ? "needs_ocr" : "failed");
+  }
+  // Another try takes the place of the failed copy, whose file goes.
+  const third = NEW_FILE.replaceAll("2", "3");
+  blank.files.set(third, NEW_PDF);
+  assertEquals(await replaceWith(blank, third), 200);
+  assertEquals([blank.tables.polya_sources!.length, blank.files.has(NEW_FILE)], [2, false]);
+  await readAll(blank);
+  assertEquals([blank.source.storage_path, blank.source.status, [...blank.files.keys()]], [third, "ready", [third]]);
+  // And "Try again" on a failed copy still replaces.
+  assertEquals(await ask(givenUp, { action: "retry_failed" }), 200);
+  await readAll(givenUp);
+  assertReplaced(givenUp);
+});
+
+Deno.test("removing the old file while its new copy is read leaves the new copy on its own", async () => {
+  for (const steps of [0, 1, 2, 3]) {
+    const world = readFile();
+    await replaceWith(world);
+    for (let i = 0; i < steps; i++) await world.step();
+    assertEquals(await ask(world, { action: "remove_source", read: true }), 200);
+    await readAll(world);
+    assertEquals([world.tables.polya_sources!.length, world.source.status, world.source.canvas_id], [1, "ready", null]);
+    assertEquals([world.texts(), [...world.files.keys()]], [NEW_TEXTS, [NEW_FILE]]);
+  }
+});
+
+Deno.test("removing the old file as the new one moves in never brings it back or loses the new one", async () => {
+  const probe = readFile();
+  await replaceWith(probe);
+  const start = probe.writes;
+  await readAll(probe);
+  for (let k = start; k < probe.writes; k++) {
+    const world = readFile();
+    await replaceWith(world);
+    let removed = false;
+    world.beforeWrite = () => {
+      if (world.writes !== k || removed || !oldWhole(world)) return;
+      removed = true;
+      world.tables.polya_sources = world.tables.polya_sources!.filter((s) => s.id !== SOURCE_ID);
+      world.tables.polya_content_units = world.tables.polya_content_units!.filter((u) => u.source_id !== SOURCE_ID);
+      world.tables.polya_procedures = world.tables.polya_procedures!.filter((u) => u.source_id !== SOURCE_ID);
+    };
+    for (let i = 0; i < 30 && world.pending.length > 0; i++) {
+      await world.step().catch(() => {});
+      for (const s of world.pending) s.next_attempt_at = null;
+    }
+    assertEquals([world.tables.polya_sources!.length, world.source.status], [1, "ready"], `at write ${k}`);
+    assertEquals(world.texts(), NEW_TEXTS, `at write ${k}`);
+  }
+});
+
+Deno.test("a second new copy waits for the first; the same one twice is one", async () => {
+  const world = readFile();
+  const other = `${TEST_USER_ID}/uploads/33333333-3333-4333-8333-333333333333.vtt`;
+  world.files.set(other, new TextEncoder().encode(TRANSCRIPT));
+  assertEquals(await replaceWith(world), 200);
+  assertEquals(await replaceWith(world), 200);
+  assertEquals(await replaceWith(world, other), 409);
+  assertEquals([world.tables.polya_sources!.length, world.files.has(other), world.files.has(NEW_FILE)], [2, false, true]);
+  await readAll(world);
+  assertReplaced(world);
+  assertEquals(await replaceWith(world), 200, "a repeat after it finished changes nothing");
+  assertReplaced(world);
 });

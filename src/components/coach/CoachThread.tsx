@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 
+import AnswerCheck from "@/components/chat/AnswerCheck";
 import RichText from "@/components/chat/RichText";
 import MessageBubble from "@/components/chat/MessageBubble";
 import QuestionCard from "@/components/study/QuestionCard";
@@ -25,6 +26,8 @@ export interface Shared {
   onOpenSource: (source: TutorSource) => void;
   onOpenFile: (sourceId: string, title: string) => void;
   onAddMaterials: () => void;
+  onAsk: (question: string) => void;
+  busy: boolean;
   onTogglePlan: (itemId: string, done: boolean) => void;
   onMockBuilt: (mockId: string, state: BuildState) => void;
   courseId: string;
@@ -132,9 +135,11 @@ function BlockView({ block, blockKey, shared }: { block: CoachBlock; blockKey: s
 const CoachTurn = memo(function CoachTurn({
   message,
   shared,
+  latest,
   activeCitation,
 }: {
   message: CoachMessage;
+  latest: boolean;
   shared: Shared;
   activeCitation: number | null;
 }) {
@@ -185,6 +190,13 @@ const CoachTurn = memo(function CoachTurn({
           </div>
         ),
       )}
+      {message.messageId && message.segments.some((segment) => segment.type === "text") ? (
+        <div className="-mt-2 -ml-1.5 flex flex-wrap items-center">
+          <AnswerCheck latest={latest} busy={shared.busy} onAsk={shared.onAsk}
+            text={message.segments.flatMap((segment) => segment.type === "text" ? [segment.text] : []).join(" ")}
+            onSource={message.sources[0] ? () => shared.onCite(message.localId, message.sources[0]!.n) : undefined} />
+        </div>
+      ) : null}
     </div>
   );
 });
@@ -213,6 +225,7 @@ export default function CoachThread({
           key={message.localId}
           message={message}
           shared={shared}
+          latest={message === last}
           activeCitation={activeCitation?.messageId === message.localId ? activeCitation.n : null}
         />
       ))}

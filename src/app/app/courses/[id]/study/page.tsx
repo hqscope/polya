@@ -10,6 +10,7 @@ import StudySession from "@/components/study/StudySession";
 import TeachBack from "@/components/study/TeachBack";
 import { canTeachBack } from "@/lib/materials";
 import { examDateLabel, type CourseFile } from "@/lib/study";
+import { replacedId } from "../../../../../../supabase/functions/_shared/file-replacement.ts";
 
 export const metadata = { title: "Study" };
 
@@ -29,7 +30,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
         .order("created_at", { ascending: false }),
       supabase
         .from("polya_sources")
-        .select("id, title, status, content_role, module_name, folder_path, origin, source_kind")
+        .select("id, title, status, content_role, module_name, folder_path, origin, source_kind, canvas_id")
         .eq("user_id", user.id)
         .eq("course_id", id)
         .order("created_at", { ascending: true }),
@@ -44,7 +45,8 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
   }
   const examRows = (exams ?? []) as { id: string; title: string; exam_date: string | null }[];
   const readings = examRows.length ? [] : (files ?? []).filter(canTeachBack).map(({ id, title }) => ({ id, title }));
-  const examFiles: CourseFile[] = (files ?? []).map(({ id, title, status }) => ({ id, title, status }));
+  // A new copy still being read is gone once it takes its file's place, and any mark on it too.
+  const examFiles: CourseFile[] = (files ?? []).filter((file) => !replacedId(file)).map(({ id, title, status }) => ({ id, title, status }));
   const anyReady = (files ?? []).some((file) => file.status === "ready");
   const examForm = <ExamForm courseId={id} files={examFiles} />;
   const session = <StudySession key={`${user.id}:${id}`} />;

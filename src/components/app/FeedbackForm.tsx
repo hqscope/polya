@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { sendFeedback } from "@/lib/feedback";
 
 const CATEGORIES = [
   { value: "problem", label: "Something isn't working" },
@@ -13,8 +13,6 @@ const CATEGORIES = [
 type Category = (typeof CATEGORIES)[number]["value"];
 
 const MAX_CHARS = 4000;
-// The deployed commit when Vercel provides it, so a report can be matched to a release.
-const APP_VERSION = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? null;
 
 // "Send feedback": a kind and a message, saved for the Polya team to read.
 export default function FeedbackForm() {
@@ -30,12 +28,9 @@ export default function FeedbackForm() {
     if (!text) return;
     setBusy(true);
     setError(null);
-    const { error: insertError } = await createBrowserSupabaseClient()
-      .from("polya_feedback")
-      .insert({ product: "polya", category, body: text, app_version: APP_VERSION });
+    const saved = await sendFeedback(category, text);
     setBusy(false);
-    if (insertError) {
-      console.error("[feedback] not saved:", insertError.message);
+    if (!saved) {
       setError("Your feedback didn't send. Please try again in a moment.");
       return;
     }

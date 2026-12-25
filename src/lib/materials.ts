@@ -20,6 +20,13 @@ export interface Material {
   content_role: string;
   created_at: string;
   unread?: UnreadAdvice | null;
+  /** The file this new copy takes the place of, once Polya has read it. */
+  replaces?: string | null;
+}
+
+/** Files the student added themselves. An imported one would come back with the next check for updates. */
+export function isOwnUpload(source: Pick<Material, "origin">): boolean {
+  return source.origin === "upload_file" || source.origin === "upload_transcript";
 }
 
 export function materialGroup(source: Material): string {
@@ -242,4 +249,15 @@ export function materialPassages(units: MaterialUnit[], title: string): Passage[
 export function passageSearch(query: string): RegExp | null {
   const words = query.trim().split(/\s+/).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   return words[0] ? new RegExp("(" + words.join("\\s+") + ")", "iu") : null;
+}
+
+/** A line of a passage around the first searched word, for a list of results. */
+export function passageExcerpt(content: string, query: string): string {
+  const text = content.replace(/\s+/g, " ").trim();
+  const words = query.match(/[\p{L}\p{N}]{3,}/gu) ?? [];
+  const at = words.map((word) => text.toLowerCase().indexOf(word.toLowerCase())).filter((i) => i >= 0);
+  const hit = at.length ? Math.min(...at) : 0;
+  if (hit <= 60) return text.slice(0, 220);
+  const start = text.indexOf(" ", hit - 50) + 1;
+  return `…${text.slice(start > 0 && start <= hit ? start : hit, hit + 170)}`;
 }

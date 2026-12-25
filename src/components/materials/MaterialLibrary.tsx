@@ -2,18 +2,20 @@
 
 import {
   Bookmark, BookOpen, ChevronLeft, ChevronRight, FileText,
-  Headphones, Image as Photo, Search, SlidersHorizontal, X,
+  Headphones, Image as Photo, MoreHorizontal, Search, SlidersHorizontal, X,
 } from "lucide-react";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import RetryUnread from "@/components/import/RetryUnread";
+import InsideFiles from "./InsideFiles";
+import ManageUpload from "./ManageUpload";
 import MaterialReader from "./MaterialReader";
 import SavedPassages from "./SavedPassages";
 import UnreadHelp from "./UnreadHelp";
 import { useReadingHistory } from "./useReadingHistory";
 import { isRecordId } from "../../../supabase/functions/_shared/material-focus.ts";
 import {
-  defaultFilters, filterMaterials, materialGroup, materialKind, readingFiles, statusGroup,
+  defaultFilters, filterMaterials, isOwnUpload, materialGroup, materialKind, readingFiles, statusGroup,
   type LibraryFilters, type Material, type MaterialStatus,
 } from "@/lib/materials";
 import { sourceKindBadge, sourceStatusClass, sourceStatusLabel } from "@/lib/sources";
@@ -88,6 +90,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
   const [selected, setSelected] = useState<{ sourceId: string; unitId?: string } | null>(null);
+  const [managing, setManaging] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const { saved, toggle, temporary } = useBookmarks(`polya.materials.${userId}.${courseId}`);
@@ -99,6 +102,12 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
   const { readable, opened, passages: savedFiles, totalPassages } = files;
   const recent = opened.values().next().value;
   const { results, counts } = useMemo(() => filterMaterials(sources, filters, saved, files), [sources, filters, saved, files]);
+  // Two letters match almost everything inside a file.
+  const inside = filters.query.trim().length >= 3 ? filters.query.trim() : "";
+  const allowed = useMemo(() => new Map(filterMaterials(sources, { ...filters, query: "" }, saved, files).results
+    .filter((item) => readable.has(item.id)).map((item) => [item.id, item])), [sources, filters, saved, files, readable]);
+  const titles = new Map(sources.map((item) => [item.id, item.title]));
+  const replacing = new Set(sources.filter((item) => statusGroup(item.status) === "working").map((item) => item.replaces));
   const retryable = sources.filter((item) => item.unread?.retry).map((item) => item.id);
   const showActivity = opened.size > 0 || savedFiles.size > 0 || filters.activity !== "all";
   const lastPage = Math.max(0, Math.ceil(results.length / PAGE_SIZE) - 1);
@@ -205,8 +214,8 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
             enterKeyHint="search"
             value={filters.query}
             maxLength={120}
-            placeholder="Search materials"
-            aria-label="Search files and modules"
+            placeholder="Search files and what’s in them"
+            aria-label="Search files and what’s in them"
             aria-describedby="material-search-tip"
             onFocus={(event) => event.currentTarget.scrollIntoView({ block: "nearest" })}
             onChange={(event) => update({ query: event.target.value })}
@@ -331,7 +340,9 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           {visible.map((item) => {
             const ready = item.status === "ready";
             const statusColor = statusGroup(item.status) === "working" ? "text-ink2" : sourceStatusClass(item.status);
-            const detail = sourceDetail(item);
+            const replaced = titles.get(item.replaces ?? "");
+            const detail = replacing.has(item.id) ? "Polya is reading a new copy. This one stays until that’s done."
+              : replaced && replacing.has(item.replaces) ? `Takes the place of “${replaced}” once Polya has read it.` : sourceDetail(item);
             const badge = sourceKindBadge(item.source_kind, item.origin);
             const Icon = badge === "photo" ? Photo : badge !== "document" && item.source_kind.startsWith("transcript") ? Headphones : FileText;
             return (
@@ -367,9 +378,26 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
                 >
                   <Bookmark size={16} fill={saved.has(item.id) ? "currentColor" : "none"} aria-hidden="true" />
                 </button>
+                {ready && isOwnUpload(item) && !replacing.has(item.id) ? (
+                  <button type="button" aria-label={`Replace or remove ${item.title}`} title="Replace or remove"
+                    aria-expanded={managing === item.id} onClick={() => setManaging(managing === item.id ? null : item.id)}
+                    className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink2 hover:bg-accent-soft hover:text-accent-ink aria-expanded:text-accent-ink">
+                    <MoreHorizontal size={17} aria-hidden="true" />
+                  </button>
+                ) : null}
+                {ready && managing === item.id && !replacing.has(item.id) ? (
+                  <div className="basis-full">
+                    <ManageUpload courseId={courseId} sourceId={item.id} title={item.title}
+                      onDone={() => { setManaging(null); list.current?.focus({ preventScroll: true }); }}
+                      onClose={() => {
+                        setManaging(null);
+                        list.current?.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')?.focus();
+                      }} />
+                  </div>
+                ) : null}
                 {item.unread ? (
                   <div className="-mt-1 basis-full">
-                    <UnreadHelp courseId={courseId} sourceId={item.id} title={item.title} advice={item.unread}
+                    <UnreadHelp courseId={courseId} sourceId={item.id} title={item.title} advice={item.unread} replaced={replaced}
                       onDone={() => list.current?.focus({ preventScroll: true })} />
                   </div>
                 ) : null}
@@ -377,10 +405,10 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
             );
           })}
           {!visible.length ? (
-            <li className="px-5 py-8 text-center text-[14px] text-ink2">
+            <li className={`px-5 text-center text-[14px] text-ink2 ${inside ? "py-3" : "py-8"}`}>
               {filters.status === "saved" && !filters.query && !filters.kind && !filters.group && filters.activity === "all"
                 ? "Use the bookmark beside any item to save it here."
-                : "No materials match. Try another search or reset your filters."}
+                : inside ? "No file names match." : "No materials match. Try another search or reset your filters."}
             </li>
           ) : null}
         </ul>
@@ -395,6 +423,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
             </button>
           </nav>
         ) : null}
+        {inside && allowed.size ? <InsideFiles userId={userId} courseId={courseId} query={inside} allowed={allowed} open={open} /> : null}
       </div>
       {source ? (
         <MaterialReader key={source.id} source={source} userId={userId} courseId={courseId} canvasCourseId={canvasCourseId}

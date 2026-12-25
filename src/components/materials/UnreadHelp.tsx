@@ -12,11 +12,13 @@ import { POLYA_ERROR_OFFLINE, userMessage } from "@/lib/user-message";
 const action = "min-h-10 cursor-pointer text-[13px] font-semibold text-accent-ink hover:underline disabled:cursor-default disabled:opacity-60";
 
 /** Why one file couldn't be read, and what the student can do about it. */
-export default function UnreadHelp({ courseId, sourceId, title, advice, onDone }: {
+export default function UnreadHelp({ courseId, sourceId, title, advice, replaced, onDone }: {
   courseId: string;
   sourceId: string;
   title: string;
   advice: UnreadAdvice;
+  /** The file this was a new copy of, which is still there. */
+  replaced?: string;
   /** The file is leaving this list: read again, or removed. */
   onDone: () => void;
 }) {
@@ -52,7 +54,9 @@ export default function UnreadHelp({ courseId, sourceId, title, advice, onDone }
 
   return (
     <div className="flex flex-col gap-0.5 pr-2 pb-2 pl-3 text-[12.5px] sm:pl-16">
-      <p className="m-0 leading-normal text-ink2 wrap-anywhere">{advice.text}</p>
+      <p className="m-0 leading-normal text-ink2 wrap-anywhere">
+        {advice.text}{replaced ? ` “${replaced}” wasn’t replaced and still works. To use a different copy, replace it again.` : null}
+      </p>
       {confirming ? (
         <div role="group" aria-label={`Remove ${title}?`} className="flex flex-wrap items-center gap-x-4">
           <span className="text-ink2">Remove this file?</span>
@@ -71,7 +75,9 @@ export default function UnreadHelp({ courseId, sourceId, title, advice, onDone }
               {running === "retry" ? "Starting…" : "Try again"}
             </button>
           ) : null}
-          <a href="#add-materials" aria-label={`Add another copy of ${title}`} className={`${action} inline-flex items-center`}>Add another copy</a>
+          {replaced ? null : (
+            <a href="#add-materials" aria-label={`Add another copy of ${title}`} className={`${action} inline-flex items-center`}>Add another copy</a>
+          )}
           {advice.removable ? (
             <button ref={removeButton} type="button" aria-label={`Remove ${title}`} className={`${action} text-ink2`} disabled={busy}
               onClick={() => setConfirming(true)}>Remove</button>

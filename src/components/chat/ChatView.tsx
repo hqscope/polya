@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import { BookOpen, Bookmark, Search } from "lucide-react";
 import ConversationHistory from "@/components/chat/ConversationHistory";
+import AnswerCheck from "./AnswerCheck";
 import FindInChat from "./FindInChat";
 import MaterialPrompts from "./MaterialPrompts";
 import QuestionStarter from "./QuestionStarter";
@@ -18,7 +19,7 @@ import { draftKey, threadLocation } from "@/lib/question-draft";
 import { TUTOR_MESSAGE_MAX_CHARS } from "../../../supabase/functions/_shared/tutor-limits.ts";
 import { useQuestionDraft, type DraftNotice } from "./useQuestionDraft";
 import { useSavedAnswers, type SavedAnswers } from "./useSavedAnswers";
-import { answerIndex } from "@/lib/saved-answers";
+import { answerIndex, messageIndex } from "@/lib/saved-answers";
 import { streamTutor, type MasteryVerdict, type TutorSource } from "@/lib/sse";
 import { keepsFollowing } from "@/lib/follow-scroll";
 import { photosLeft } from "@/lib/photos";
@@ -114,7 +115,7 @@ export default function ChatView({
   const [target, setTarget] = useState<{ id: string } | { message: number } | null>(
     () => initialAnswerId ? { id: initialAnswerId } : null,
   );
-  const targetIndex = target && "message" in target ? target.message : answerIndex(messages, target?.id);
+  const targetIndex = target && "message" in target ? target.message : messageIndex(messages, target?.id);
   const targetRef = useRef<HTMLDivElement>(null);
   const [finding, setFinding] = useState(false);
   const findButton = useRef<HTMLButtonElement>(null);
@@ -132,7 +133,7 @@ export default function ChatView({
     n: number;
   } | null>(null);
   // Which message's sources the rail shows; null = the latest answer.
-  const [railIndex, setRailIndex] = useState<number | null>(targetIndex);
+  const [railIndex, setRailIndex] = useState<number | null>(() => answerIndex(messages, initialAnswerId));
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const [busy, setBusy] = useState(false);
   const [material, setMaterial] = useState(initialMaterial);
@@ -522,7 +523,7 @@ export default function ChatView({
               window.location.assign(target.href);
               return null;
             }}
-            canJump={(answer) => answer.thread === conversationId && answerIndex(messages, answer.id) !== null}
+            canJump={(answer) => answer.thread === conversationId && messageIndex(messages, answer.id) !== null}
             onJump={(answer) => {
               setFinding(false);
               closeViewer();
@@ -667,13 +668,18 @@ export default function ChatView({
                     activeCitation={activeCitation?.messageIndex === i ? activeCitation.n : null}
                   />
                   {message.role === "assistant" && isRecordId(message.id) && conversationId ? (
-                    <SaveAnswer id={message.id} saved={saved} />
+                    <div className="flex flex-wrap items-center gap-x-1 text-xs">
+                      <SaveAnswer id={message.id} saved={saved} />
+                      <AnswerCheck text={message.content} latest={i === messages.length - 1} busy={busy || answeringCheck}
+                        onSource={message.sources?.[0] ? () => openCitation(i, message.sources![0]!.n) : undefined}
+                        onAsk={(question) => void send(question)} />
+                    </div>
                   ) : null}
                 </div>
               ))}
               {target && targetIndex === null && (
                 <p role="status" className="m-0 rounded-lg bg-rail p-3 text-[13px] text-ink2">
-                  That answer isn’t available in this conversation.
+                  That message isn’t available in this conversation.
                 </p>
               )}
 

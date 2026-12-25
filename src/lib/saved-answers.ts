@@ -55,9 +55,14 @@ export interface SavedAnswer {
 // Local IDs never authorize a conversation. Match both message and joined
 // thread to the active account, course and regular tutor surface.
 export function matchSavedAnswer(row: unknown, userId: string, courseId: string): SavedAnswer | null {
+  return row && typeof row === "object" && "role" in row && row.role === "assistant"
+    ? matchMessage(row, userId, courseId) : null;
+}
+
+/** A question or a reply, checked the same way. */
+export function matchMessage(row: unknown, userId: string, courseId: string): SavedAnswer | null {
   if (!row || typeof row !== "object" ||
     !("id" in row) || !isRecordId(row.id) ||
-    !("role" in row) || row.role !== "assistant" ||
     !("user_id" in row) || row.user_id !== userId ||
     !("conversation_id" in row) || !isRecordId(row.conversation_id) ||
     !("created_at" in row) || typeof row.created_at !== "string" ||
@@ -76,5 +81,12 @@ export function matchSavedAnswer(row: unknown, userId: string, courseId: string)
 export function answerIndex(messages: readonly { role: string; id?: string }[], id?: string): number | null {
   if (!isRecordId(id)) return null;
   const index = messages.findIndex((message) => message.role === "assistant" && message.id === id);
+  return index < 0 ? null : index;
+}
+
+/** Where a linked message is, whether the student or Polya wrote it. */
+export function messageIndex(messages: readonly { id?: string }[], id?: string): number | null {
+  if (!isRecordId(id)) return null;
+  const index = messages.findIndex((message) => message.id === id);
   return index < 0 ? null : index;
 }

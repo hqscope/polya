@@ -12,19 +12,10 @@ import type { StorageFull } from "@/lib/storage-full";
 import { detectStorageFull } from "@/lib/storage-full-client";
 import { POLYA_ERROR_SIGNED_OUT, userMessage } from "@/lib/user-message";
 import { announceImportStarted } from "@/lib/import-events";
-import { isImageFile, PhotoError, shrinkToJpeg } from "@/lib/photos";
-import { OfficeFileError } from "@/lib/office-zip";
+import { isImageFile } from "@/lib/photos";
+import { isFileProblem, prepareMaterial, storeMaterial } from "@/lib/material-store";
 import { reviewMaterials, selectedMaterial, uploadNotice, uploadSize, type MaterialChoice } from "@/lib/material-upload";
-import { PHOTOS_NEED_ACCOUNT_MESSAGE } from "../../../supabase/functions/_shared/chat-images.ts";
-import {
-  IMAGE_TOO_LARGE_MESSAGE,
-  MATERIAL_IMAGE_MAX_EDGE,
-  MAX_IMAGE_UPLOAD_BYTES,
-  MAX_UPLOAD_BYTES,
-  MAX_UPLOAD_PAGES,
-  UPLOAD_NOT_PDF_MESSAGE,
-  looksLikePdf,
-} from "../../../supabase/functions/_shared/upload-checks.ts";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_PAGES } from "../../../supabase/functions/_shared/upload-checks.ts";
 
 interface Props {
   courseId: string;
@@ -49,7 +40,7 @@ interface Batch {
   retry?: boolean;
 }
 
-const ACCEPT = ".pdf,.docx,.pptx,.txt,.json,.vtt,.srt,image/*";
+export const ACCEPT = ".pdf,.docx,.pptx,.txt,.json,.vtt,.srt,image/*";
 
 async function finishImport(courseId: string, added: Added[]) {
   let done = false;
@@ -134,7 +125,7 @@ function CourseUpload({ courseId, files: library, askable = [] }: Props) {
       owner = user.id;
 
       for (const [i, row] of accepted.entries()) {
-        const { file, material: { title, kind, ext } } = row;
+        const { title, kind, ext } = row.material;
         setBusy(accepted.length > 1 ? `Adding ${i + 1} of ${accepted.length}…` : "Adding…");
         let uploading = false;
         let path = row.stored;
@@ -152,31 +143,11 @@ function CourseUpload({ courseId, files: library, askable = [] }: Props) {
               continue;
             }
           } else {
-            const photo = kind === "image";
-            if (photo && user.is_anonymous) {
-              pending.set(row.id, { ...row, material: null, included: false, message: PHOTOS_NEED_ACCOUNT_MESSAGE });
-              continue;
-            }
-            if (kind === "pdf" && !looksLikePdf(new Uint8Array(await file.slice(0, 1024).arrayBuffer()))) {
-              pending.set(row.id, { ...row, material: null, included: false, message: UPLOAD_NOT_PDF_MESSAGE });
-              continue;
-            }
-            let body: Blob = photo ? await shrinkToJpeg(file, MATERIAL_IMAGE_MAX_EDGE) : file;
-            if (kind === "document") {
-              const { leftOutNote, readOfficeFile } = await import("@/lib/office-text");
-              const text = await readOfficeFile(file);
-              left = leftOutNote(text);
-              body = new Blob([JSON.stringify({ sections: text.sections })], { type: "application/json" });
-            }
-            if (photo && body.size > MAX_IMAGE_UPLOAD_BYTES) throw new PhotoError(IMAGE_TOO_LARGE_MESSAGE);
-            const target = `${owner}/uploads/${crypto.randomUUID()}.${ext}`;
+            const prepared = await prepareMaterial(row, user.is_anonymous ?? false);
+            left = prepared.note;
             uploading = true;
-            const { error } = await supabase.storage.from("polya_documents").upload(target, body, {
-              contentType: photo ? "image/jpeg" : kind === "pdf" ? "application/pdf" : body.type || "text/plain",
-            });
-            if (error) throw error;
+            path = await storeMaterial(supabase, owner, ext, prepared);
             uploading = false;
-            path = target;
           }
 
           const receipt = await invokeFunction<{ source_id: string }>("polya-import", {
@@ -186,7 +157,7 @@ function CourseUpload({ courseId, files: library, askable = [] }: Props) {
           pending.delete(row.id);
           added.push({ id: receipt.source_id, title, kind, note: left });
         } catch (err) {
-          if (err instanceof PhotoError || err instanceof OfficeFileError) {
+          if (isFileProblem(err)) {
             pending.set(row.id, { ...row, material: null, included: false, message: err.message });
             continue;
           }

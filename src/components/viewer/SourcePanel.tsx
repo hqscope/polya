@@ -7,6 +7,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { sourceLocation } from "@/lib/citations";
 import { sourceOpenLabel } from "@/lib/sources";
 import type { TutorSource } from "@/lib/sse";
+import { STAGED as REPLACING_FROM } from "../../../supabase/functions/_shared/staged-passages.ts";
 
 interface Props {
   source: TutorSource;
@@ -42,6 +43,9 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
   const [freshLink, setFreshLink] = useState<string | null>(null);
   const [bodyText, setBodyText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The file was removed, or read again since this answer, so the cited passage is gone.
+  const [gone, setGone] = useState<"file" | "passage" | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const { source_id: sourceId, unit_id: unitId, page_start: startPage } = source;
   const excerpt = source.n > 0 && unitId && typeof source.snippet === "string" ? source.snippet : "";
 
@@ -51,18 +55,29 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
     (async () => {
       const supabase = createBrowserSupabaseClient();
 
-      const { data: row } = await supabase
-        .from("polya_sources")
-        .select("origin, source_kind, storage_path, canvas_url")
-        .eq("id", sourceId)
-        .abortSignal(signal)
-        .maybeSingle();
+      // A whole file opened from a list (no cited passage) starts at its top.
+      const units = supabase.from("polya_content_units").select("content").eq("source_id", sourceId);
+      const [{ data: row, error: failed }, { data: unit, error: unread }] = await Promise.all([
+        supabase
+          .from("polya_sources")
+          .select("origin, source_kind, storage_path, canvas_url, status, chunks_embedded")
+          .eq("id", sourceId)
+          .abortSignal(signal)
+          .maybeSingle(),
+        (unitId ? units.eq("id", unitId) : units.order("ordinal", { ascending: true }).limit(1))
+          .abortSignal(signal)
+          .maybeSingle(),
+      ]);
       if (signal.aborted) return;
+      if (failed) throw failed;
       if (!row) {
-        setError("Couldn't open that source.");
+        setGone("file");
         return;
       }
       setMeta(row as SourceMeta);
+      // The file can be the new one a moment before its old passages go.
+      const changing = row.status === "embedding" && row.chunks_embedded >= REPLACING_FROM;
+      if (unitId && ((!unit && !unread) || changing)) setGone("passage");
 
       if (row.source_kind === "image" && row.storage_path) {
         // A photo the student added: show the photo itself.
@@ -85,19 +100,17 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
         }
       } else {
         // page / assignment / syllabus / transcript — show the stored unit text.
-        // A whole file opened from a list (no cited passage) starts at its top.
-        const units = supabase.from("polya_content_units").select("content").eq("source_id", sourceId);
-        const passage = unitId ? units.eq("id", unitId) : units.order("ordinal", { ascending: true }).limit(1);
-        const { data: unit } = await passage.abortSignal(signal).maybeSingle();
-        if (signal.aborted) return;
+        if (unread) throw unread;
+        if (changing && unitId) return;
         if (typeof unit?.content === "string" && unit.content.trim()) setBodyText(unit.content);
-        else setError("This passage isn’t available anymore.");
+        else if (unitId) setGone("passage");
+        else setError("Couldn’t find any text in this file.");
       }
     })().catch(() => {
-      if (!signal.aborted) setError("Couldn’t open that source. Try again.");
+      if (!signal.aborted) setError("Couldn’t open that source.");
     });
     return () => controller.abort();
-  }, [sourceId, startPage, unitId]);
+  }, [sourceId, startPage, unitId, attempt]);
 
   const storedPath = signedUrl || photoUrl ? meta?.storage_path : null;
   useEffect(() => {
@@ -155,12 +168,35 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
 
       <div className="flex min-h-0 flex-1 flex-col p-3">
         {error ? (
-          <p className="m-0 rounded-lg bg-amber-soft px-3 py-2.5 text-[12.5px] text-amber">
-            {error}
+          <p role="alert" className="m-0 rounded-lg bg-amber-soft px-3 py-2.5 text-[12.5px] text-amber">
+            {error}{" "}
+            <button type="button" className="cursor-pointer font-semibold underline"
+              onClick={() => { setError(null); setGone(null); setAttempt((n) => n + 1); }}>
+              Try again
+            </button>
           </p>
         ) : null}
 
-        {(signedUrl || photoUrl) && excerpt.trim() ? (
+        {gone ? (
+          <div role="status" className={`mb-2 flex min-h-0 flex-col gap-2 rounded-lg border border-line bg-surface p-3 text-[13px] leading-relaxed ${signedUrl || photoUrl ? "max-h-[40%] shrink-0" : ""}`}>
+            <p className="m-0 text-ink">
+              {gone === "file"
+                ? "This file isn’t in your course anymore."
+                : "This file has changed since this answer, so the part it cites may have moved or gone."}
+              {excerpt.trim() ? " Here’s how the part Polya used began:" : ""}
+            </p>
+            {excerpt.trim() ? (
+              <blockquote tabIndex={0} className="m-0 min-h-0 overflow-y-auto border-l-2 border-accent pl-3 whitespace-pre-wrap text-ink2 [overflow-wrap:anywhere]">
+                {excerpt}
+              </blockquote>
+            ) : null}
+            {gone === "passage" && !signedUrl && !photoUrl ? (
+              <p className="m-0 text-ink2">You can open the current copy in Materials.</p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!gone && (signedUrl || photoUrl) && excerpt.trim() ? (
           <details className="mb-2 shrink-0 rounded-lg border border-line bg-surface px-3">
             <summary className="cursor-pointer py-2.5 text-[12px] font-medium text-accent-ink">Citation excerpt</summary>
             <p tabIndex={0} className="m-0 max-h-[16dvh] overflow-y-auto overscroll-contain pb-3 text-[13px] leading-relaxed whitespace-pre-wrap text-ink2 [overflow-wrap:anywhere]">
@@ -188,7 +224,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
           <CitationPassage text={bodyText} snippet={excerpt} />
         ) : null}
 
-        {!signedUrl && !photoUrl && !bodyText && !error ? (
+        {!signedUrl && !photoUrl && !bodyText && !error && !gone ? (
           <p className="m-0 px-1 text-[12.5px] text-ink3">Opening…</p>
         ) : null}
       </div>

@@ -92,8 +92,9 @@ function backend(options: Options = {}): Call[] {
       case "GET polya_practice_attempts":
         return jsonResponse(options.attempts ?? []);
       case "PATCH polya_mock_exams":
-      case "PATCH polya_exams":
         return jsonResponse(null, 200);
+      case "PATCH polya_exams":
+        return jsonResponse([{ id: EXAM_ID }]);
       case "GET polya_study_topics":
         return jsonResponse([TOPIC]);
       case "GET polya_courses":
@@ -404,6 +405,60 @@ Deno.test("ticking a plan item updates only that item", async () => {
   assertEquals(response.status, 200);
   const saved = calls.find((c) => c.what === "PATCH polya_exams")!.body as { plan: typeof plan };
   assertEquals(saved.plan.days[0]!.items.map((i) => i.done), [false, true]);
+});
+
+// One saved exam row that refuses a write made from an older copy, as Postgres does.
+function planRow(texts: string[]) {
+  const row = {
+    updated_at: "v0",
+    plan: { days: [{ date: "2026-12-02", focus: "x", items: texts.map((text, i) => ({ id: `i${i}`, topic_id: null, text, done: false })) }], note: "" },
+  };
+  let version = 0;
+  const state = { row, reads: 0, writes: 0, afterRead: (_: number) => {} };
+  setBackend(async (url, request) => {
+    const auth = authRoute(url, request);
+    if (auth) return auth;
+    if (rpcName(url)) return jsonResponse(true);
+    if (request.method === "GET") {
+      const copy = structuredClone(row);
+      state.afterRead(++state.reads);
+      return jsonResponse([copy]);
+    }
+    state.writes++;
+    const body = await request.json();
+    if (url.searchParams.get("updated_at") && url.searchParams.get("updated_at") !== `eq.${row.updated_at}`) return jsonResponse([]);
+    Object.assign(row, body, { updated_at: `v${++version}` });
+    return jsonResponse([{ id: EXAM_ID }]);
+  });
+  return state;
+}
+const tick = (item_id: string, done = true) => handler(post({ action: "toggle_plan_item", exam_id: EXAM_ID, item_id, done }));
+
+Deno.test("ticks from several devices at once are all kept", async () => {
+  const state = planRow(["a", "b", "c", "d"]);
+  const responses = await Promise.all(["i0", "i1", "i2", "i3"].map((id) => tick(id)));
+  assertEquals(responses.map((r) => r.status), [200, 200, 200, 200]);
+  for (const r of responses) await r.body?.cancel();
+  assertEquals(state.row.plan.days[0]!.items.map((i) => i.done), [true, true, true, true]);
+});
+
+Deno.test("a tick on a task another device's new plan dropped says so and changes nothing", async () => {
+  const state = planRow(["a", "b"]);
+  state.afterRead = (n) => {
+    if (n === 1) { state.row.plan.days[0]!.items.splice(1); state.row.updated_at = "other"; }
+  };
+  const response = await tick("i1");
+  assertEquals(response.status, 404);
+  await response.body?.cancel();
+  assertEquals(state.row.plan.days[0]!.items.map((i) => i.done), [false]);
+});
+
+Deno.test("a plan that never stops changing is a conflict, not a lost tick", async () => {
+  const state = planRow(["a"]);
+  state.afterRead = (n) => { state.row.updated_at = `busy-${n}`; };
+  const response = await tick("i0");
+  assertEquals([response.status, (await response.json()).code], [409, "conflict"]);
+  assertEquals(state.row.plan.days[0]!.items[0]!.done, false);
 });
 
 // --- the iMessage agent's service caller --------------------------------------

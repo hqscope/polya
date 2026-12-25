@@ -28,6 +28,7 @@ export interface SourceRow {
   attempts?: number;
   claimed_at?: string | null;
   status: string;
+  error?: string | null;
   content_sha256?: string | null;
   needs_refresh?: boolean;
   due_at?: string | null;

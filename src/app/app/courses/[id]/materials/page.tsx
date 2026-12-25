@@ -8,6 +8,7 @@ import { initialMaterialStatus } from "@/lib/course-readiness";
 import { isCanvasCourse } from "@/lib/course-setup";
 import { canReadMaterial } from "@/lib/materials";
 import { unreadAdvice } from "@/lib/unread-advice";
+import { replacedId } from "../../../../../../supabase/functions/_shared/file-replacement.ts";
 import MaterialLibrary from "@/components/materials/MaterialLibrary";
 import UnreadFiles from "@/components/materials/UnreadFiles";
 import PolicyPanel from "@/components/policy/PolicyPanel";
@@ -63,7 +64,9 @@ export default async function MaterialsPage({ params, searchParams }: {
   if (courseError || policyError) throw new Error("materials-unavailable");
   if (!course) redirect("/app");
 
-  const sources = rows.map(({ error, ...source }) => ({ ...source, unread: unreadAdvice({ ...source, error }) }));
+  const sources = rows.map(({ error, canvas_id, ...source }) => ({
+    ...source, replaces: replacedId({ origin: source.origin, canvas_id }), unread: unreadAdvice({ ...source, error }),
+  }));
   const canvasCourseId = String(course.canvas_course_id ?? "");
   const fromCanvas = isCanvasCourse(canvasCourseId);
   const ownFiles = canvasCourseId.startsWith("files:");

@@ -58,6 +58,21 @@ Deno.test("a file that isn't the caller's, or is already read, is left alone", a
   assertEquals(removed, []);
 });
 
+Deno.test("a read file goes only when the page asks for that, still only the caller's own upload", async () => {
+  const { calls, removed } = backend({ deleted: [{ storage_path: FILE }] });
+  const response = await handler(
+    postJson(URL_, { action: "remove_source", course_id: COURSE_ID, source_id: SOURCE_ID, read: true }),
+  );
+  assertEquals(response.status, 200);
+  await response.body?.cancel();
+  const { query } = calls.find((call) => call.method === "DELETE" && call.table === "polya_sources")!;
+  assertEquals(query.get("status"), "in.(ready,failed,needs_ocr)");
+  assertEquals(query.get("user_id"), `eq.${TEST_USER_ID}`);
+  assertEquals(query.get("course_id"), `eq.${COURSE_ID}`);
+  assertEquals(query.get("origin"), "in.(upload_file,upload_transcript)");
+  assertEquals(removed, [FILE]);
+});
+
 Deno.test("a stored copy another entry still uses is kept", async () => {
   const { removed } = backend({ deleted: [{ storage_path: FILE }], samePath: [{ id: OTHER_ID }] });
   const response = await handler(postJson(URL_, { action: "remove_source", course_id: COURSE_ID, source_id: SOURCE_ID }));
@@ -79,7 +94,7 @@ Deno.test("only the named files are tried again; with none named, every unread f
 });
 
 Deno.test("a malformed file id is refused before the database", async () => {
-  for (const body of [{ action: "remove_source", source_id: "x,y" }, { action: "retry_failed", source_ids: "x" }]) {
+  for (const body of [{ action: "remove_source", source_id: "x,y", read: true }, { action: "replace_source", source_id: "x,y" }, { action: "retry_failed", source_ids: "x" }]) {
     const { calls } = backend({});
     const response = await handler(postJson(URL_, { ...body, course_id: COURSE_ID }));
     assertEquals(response.status, 400);

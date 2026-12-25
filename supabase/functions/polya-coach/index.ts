@@ -99,6 +99,7 @@ import {
   stagesByTopic,
   type ProgressAttempt,
 } from "../_shared/study-progress.ts";
+import { changePlan } from "../_shared/plan-store.ts";
 import { buildInventory, inventorySummary, type InventorySource } from "../_shared/study-inventory.ts";
 import type { PartKey, PartResponse, PartResult } from "../_shared/study-grade.ts";
 import type { PublicPart } from "../_shared/study-questions.ts";
@@ -1205,18 +1206,16 @@ async function execute(input: ToolInput, args: TurnArgs, sources: EvidenceSource
     }
 
     case "save_plan": {
-      // Keep ticks on tasks the new plan carries over unchanged.
-      const done = new Set(
-        (args.context.plan?.days ?? []).flatMap((d) => d.items.filter((i) => i.done).map((i) => `${d.date}|${i.text}`)),
-      );
-      for (const day of input.plan.days) for (const item of day.items) item.done = done.has(`${day.date}|${item.text}`);
       const updatedAt = new Date().toISOString();
-      const { error } = await service
-        .from("polya_exams")
-        .update({ plan: input.plan, plan_updated_at: updatedAt })
-        .eq("id", exam.id)
-        .eq("user_id", userId);
-      if (error) throw error;
+      // Keep ticks on tasks the new plan carries over unchanged, including any
+      // made while the coach was writing.
+      await changePlan(userId, exam.id, (saved) => {
+        const done = new Set(
+          (saved?.days ?? []).flatMap((d) => d.items.filter((i) => i.done).map((i) => `${d.date}|${i.text}`)),
+        );
+        for (const day of input.plan.days) for (const item of day.items) item.done = done.has(`${day.date}|${item.text}`);
+        return input.plan;
+      }, { plan_updated_at: updatedAt });
       args.context.plan = input.plan;
       hooks.pushBlock({ type: "plan", plan: input.plan, updated_at: updatedAt });
       return { ok: true, content: "Saved and shown to the student." };

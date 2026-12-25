@@ -670,10 +670,12 @@ export default function CoachView(props: Props) {
       onOpenSource: openSource,
       onOpenFile: (sourceId: string, title: string) => openSource(fileSource(sourceId, title)),
       onAddMaterials: openDetails,
+      onAsk: send,
+      busy,
       onTogglePlan,
       onMockBuilt,
     }),
-    [courseId, exam.id, conversationId, today, cards, topicTitle, rail.mocks, rail.plan, planKey, onCite, onGraded, openSource, openDetails, onTogglePlan, onMockBuilt],
+    [courseId, exam.id, conversationId, today, cards, topicTitle, rail.mocks, rail.plan, planKey, onCite, onGraded, openSource, openDetails, send, busy, onTogglePlan, onMockBuilt],
   );
 
   const details = (
@@ -762,7 +764,9 @@ export default function CoachView(props: Props) {
       </p>
     ) : (review.due.length || review.later.length || review.corrected.length) ? (
       <ReviewQueue
+        courseId={courseId}
         queue={review}
+        onOpenSource={openSource}
         now={now}
         busy={busy}
         onStart={(rows) => {

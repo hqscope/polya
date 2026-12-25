@@ -13,16 +13,18 @@
 // got to: chunks_embedded >= STAGED means nothing has been moved yet; below it,
 // any staged passages belong to the saved version and only need renumbering. A
 // source with nothing saved writes from 0 directly, as before.
+import { replacedId } from "./file-replacement.ts";
 import { service } from "./service.ts";
 import type { SourceRow } from "./ingest.ts";
 import { STAGED } from "./staged-passages.ts";
+import { NO_TEXT_MESSAGE } from "./upload-checks.ts";
 
 export { STAGED };
-const MOVE_BATCH = 200;
+export const MOVE_BATCH = 200;
 const READ_PAGE = 1000;
 
 /** A read or write failed partway: the source is tried again from its saved state. */
-class PassageStoreError extends Error {
+export class PassageStoreError extends Error {
   readonly transient = true;
   constructor(what: string, detail: string) {
     super(`${what} failed: ${detail}`);
@@ -38,7 +40,7 @@ export class LeaseLostError extends Error {
   }
 }
 
-function check(what: string, error: { message: string } | null): void {
+export function check(what: string, error: { message: string } | null): void {
   if (error) throw new PassageStoreError(what, error.message);
 }
 
@@ -67,7 +69,9 @@ export async function updateSource(source: SourceRow, patch: Partial<SourceRow>)
 /** Readies a source for new passages. Write them from source.chunks_embedded on. */
 export async function beginRebuild(source: SourceRow): Promise<void> {
   await settle(source);
-  const start = (await countSaved(source.id)) > 0 ? STAGED : 0;
+  // A new copy of a file (replace-file.ts) stays staged, so nothing finds it
+  // beside the file it will replace.
+  const start = replacedId(source) || (await countSaved(source.id)) > 0 ? STAGED : 0;
   await updateSource(source, { chunks_embedded: start });
 }
 
@@ -93,7 +97,14 @@ export async function finishRebuild(
   emptyStatus = "ready",
 ): Promise<string> {
   await holdLease(source);
+  // A new copy of a file is not done until it has taken the file's place
+  // (replace-file.ts), and one with nothing in it never does.
+  const isCopy = replacedId(source) !== null;
   if (end % STAGED === 0) {
+    if (isCopy && emptyStatus === "ready") {
+      emptyStatus = "failed";
+      fields = { ...fields, error: NO_TEXT_MESSAGE };
+    }
     await settle(source);
     const kept = source.chunks_embedded > 0;
     // The saved passages aren't from these bytes, so never match them by hash.
@@ -105,7 +116,7 @@ export async function finishRebuild(
     return "ready";
   }
   await updateSource(source, { ...fields, chunks_embedded: end, status: "embedding" });
-  return await swapIn(source);
+  return isCopy ? "embedding" : await swapIn(source);
 }
 
 /** Moves a whole staged version into place. Also what a claimed "embedding" source needs. */
@@ -132,17 +143,14 @@ export async function swapIn(source: SourceRow): Promise<string> {
  */
 export async function settle(source: SourceRow): Promise<void> {
   await holdLease(source);
+  if (replacedId(source)) {
+    await dropStaged(source.id);
+    await updateSource(source, { chunks_embedded: 0, content_sha256: null });
+    return;
+  }
   if (source.chunks_embedded >= STAGED) {
     const saved = await countSaved(source.id);
-    if (saved > 0) {
-      const { error } = await service
-        .from("polya_content_units")
-        .delete()
-        .eq("source_id", source.id)
-        .gte("ordinal", STAGED);
-      check("staged passage removal", error);
-      await pruneProcedures(source.id);
-    }
+    if (saved > 0) await dropStaged(source.id);
     // With no old passages left, the staged version was whole and is the saved one.
     await updateSource(source, {
       chunks_embedded: saved > 0 ? saved : source.chunks_embedded - STAGED,
@@ -150,6 +158,16 @@ export async function settle(source: SourceRow): Promise<void> {
     });
   }
   await moveStaged(source);
+}
+
+export async function dropStaged(sourceId: string): Promise<void> {
+  const { error } = await service
+    .from("polya_content_units")
+    .delete()
+    .eq("source_id", sourceId)
+    .gte("ordinal", STAGED);
+  check("staged passage removal", error);
+  await pruneProcedures(sourceId);
 }
 
 async function countSaved(sourceId: string): Promise<number> {

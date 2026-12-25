@@ -108,7 +108,7 @@ import {
   validateMockSpec,
   type BankQuestion,
 } from "../_shared/study-mock.ts";
-import { asPlan } from "../_shared/coach-blocks.ts";
+import { changePlan } from "../_shared/plan-store.ts";
 
 // The tutor's model. It has a row in ai-budget.ts MODEL_PRICES, so budget
 // estimates are exact without touching that shared file.
@@ -1239,13 +1239,11 @@ async function togglePlanItem(userId: string, examId: string, itemId: unknown, d
   if (typeof itemId !== "string" || !itemId || itemId.length > 64 || typeof done !== "boolean") {
     throw new HttpError("Missing or invalid plan item.", 400);
   }
-  const { data } = await service.from("polya_exams").select("id, plan").eq("id", examId).eq("user_id", userId).maybeSingle();
-  if (!data) throw new HttpError("That exam isn't available.", 404);
-  const plan = asPlan((data as { plan: unknown }).plan);
-  const item = plan?.days.flatMap((d) => d.items).find((i) => i.id === itemId);
-  if (!plan || !item) throw new HttpError("That plan item isn't there any more.", 404);
-  item.done = done;
-  const { error } = await service.from("polya_exams").update({ plan }).eq("id", examId).eq("user_id", userId);
-  if (error) throw error;
+  const plan = await changePlan(userId, examId, (saved) => {
+    const item = saved?.days.flatMap((d) => d.items).find((i) => i.id === itemId);
+    if (!saved || !item) throw new HttpError("That plan item isn't there any more.", 404);
+    item.done = done;
+    return saved;
+  });
   return json({ plan });
 }

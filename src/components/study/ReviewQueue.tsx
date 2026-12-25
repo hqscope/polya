@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import MathText from "@/components/MathText";
+import PastAttempt from "@/components/study/PastAttempt";
 import {
   reviewScore,
   reviewWait,
@@ -11,6 +12,7 @@ import {
   type ReviewGroup,
   type ReviewQueue as Queue,
 } from "@/lib/review-queue";
+import type { TutorSource } from "@/lib/sse";
 
 const GROUPS = [
   ["due", "Due"],
@@ -19,16 +21,19 @@ const GROUPS = [
 ] as const;
 
 interface Props {
+  courseId: string;
   queue: Queue;
   now: number;
   busy: boolean;
   onStart: (rows: ReviewEntry[]) => void;
+  onOpenSource: (source: TutorSource) => void;
 }
 
-export default function ReviewQueue({ queue, now, busy, onStart }: Props) {
+export default function ReviewQueue({ courseId, queue, now, busy, onStart, onOpenSource }: Props) {
   const [chosen, setChosen] = useState<ReviewGroup>("due");
   const [topic, setTopic] = useState("");
   const [limit, setLimit] = useState(3);
+  const [looking, setLooking] = useState<string | null>(null);
   const group = queue[chosen].length ? chosen : GROUPS.find(([id]) => queue[id].length)?.[0];
   if (!group) return null;
   const rows = queue[group];
@@ -92,7 +97,7 @@ export default function ReviewQueue({ queue, now, busy, onStart }: Props) {
       ) : null}
       <ul className="m-0 flex list-none flex-col divide-y divide-line-soft p-0">
         {ordered.slice(0, limit).map((row) => (
-          <li key={row.item.id} className="flex items-center gap-2 py-2.5 first:pt-1">
+          <li key={row.item.id} className="flex flex-wrap items-center gap-x-2 py-2.5 first:pt-1">
             <div className="min-w-0 flex-1">
               <div className="truncate text-[11px] font-medium text-ink2">{row.topicTitle}</div>
               <p className="my-1 line-clamp-2 text-[13px] leading-[1.45] wrap-anywhere">
@@ -119,6 +124,18 @@ export default function ReviewQueue({ queue, now, busy, onStart }: Props) {
             ) : null}
             {group === "later" ? (
               <span className="shrink-0 text-[11.5px] font-medium tabular-nums text-amber">{reviewWait(row.lastAttemptAt, now)}</span>
+            ) : null}
+            {group !== "due" ? (
+              <button type="button" aria-expanded={looking === row.item.id} aria-label={`Last try and solution: ${row.item.stem}`}
+                className="min-h-8 basis-full cursor-pointer text-left text-[12px] font-semibold text-accent-ink hover:underline"
+                onClick={() => setLooking(looking === row.item.id ? null : row.item.id)}>
+                {looking === row.item.id ? "Hide" : "Last try and solution"}
+              </button>
+            ) : null}
+            {group !== "due" && looking === row.item.id ? (
+              <div className="min-w-0 basis-full pt-2 pb-1">
+                <PastAttempt courseId={courseId} item={row.item} onOpenSource={onOpenSource} />
+              </div>
             ) : null}
           </li>
         ))}

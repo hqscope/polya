@@ -9,6 +9,7 @@ import {
   materialGroup,
   materialLink,
   materialPassages,
+  passageExcerpt,
   passageHeading,
   passageLocation,
   type Material,
@@ -16,7 +17,7 @@ import {
   type Passage,
 } from "./materials.ts";
 
-const FIELDS = "id, title, origin, source_kind, status, module_name, folder_path, content_role, created_at, error";
+const FIELDS = "id, title, origin, source_kind, status, module_name, folder_path, content_role, created_at, error, canvas_id";
 const PAGE_SIZE = 250;
 
 // PostgREST installations can cap a page below the requested range. Advance
@@ -42,7 +43,7 @@ async function readPages<T>(
 }
 
 export function courseMaterials(db: SupabaseClient, userId: string, courseId: string) {
-  return readPages<Material & { error: string | null }>(
+  return readPages<Material & { error: string | null; canvas_id: string | null }>(
     (start, end) => db.from("polya_sources")
       .select(FIELDS, { count: "exact" })
       .eq("user_id", userId).eq("course_id", courseId)
@@ -120,6 +121,37 @@ export async function savedPassages(db: SupabaseClient, { userId, courseId, book
       location: passageLocation(unit),
     }];
   });
+}
+
+export type PassageHit = { sourceId: string; unitId: string; title: string; location: string; excerpt: string };
+
+type FoundUnit = Omit<MaterialUnit, "id"> & {
+  unit_id: string; source_id: string; unit_type: string; content_role: string; title: string;
+};
+
+/**
+ * Best matches first, under the study mode set now: it can have changed on this
+ * page or in another tab. The caller still leaves out files that mode hides.
+ */
+export async function searchPassages(db: SupabaseClient, { userId, courseId, query, signal }: {
+  userId: string; courseId: string; query: string; signal: AbortSignal;
+}): Promise<{ mode: string; hits: PassageHit[] }> {
+  const policy = await db.from("polya_course_policies").select("mode")
+    .eq("course_id", courseId).eq("user_id", userId).abortSignal(signal).maybeSingle();
+  if (policy.error) throw new Error("search-unavailable");
+  const mode: string = policy.data?.mode ?? "guided";
+  const roles = materialRoles(mode);
+  const { data, error } = await db.rpc("polya_search_units_fts", {
+    p_course_id: courseId, p_query: query, p_limit: 24, p_exclude_roles: roles.includes("solution_key") ? [] : ["solution_key"],
+  }).abortSignal(signal);
+  if (error || !data) throw new Error("search-unavailable");
+  const hits = (data as FoundUnit[])
+    .filter((unit) => roles.includes(unit.content_role) && FOCUS_TYPES.includes(unit.unit_type) && unit.ordinal < REPLACING_FROM)
+    .map((unit) => ({
+      sourceId: unit.source_id, unitId: unit.unit_id, title: unit.title,
+      location: passageLocation(unit), excerpt: passageExcerpt(unit.content, query),
+    }));
+  return { mode, hits };
 }
 
 export type Reading =

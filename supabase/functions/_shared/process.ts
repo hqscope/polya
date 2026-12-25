@@ -54,6 +54,8 @@ import {
   swapIn,
   updateSource,
 } from "./replace-passages.ts";
+import { replacedId } from "./file-replacement.ts";
+import { takePlace } from "./replace-file.ts";
 import { embedAndInsertTranscript, embedAndInsertProcedures } from "./ingest-extra.ts";
 import type { DriveReader } from "./drive-grant.ts";
 import { newDriveReader } from "./drive-grant-store.ts";
@@ -66,6 +68,7 @@ import {
   MAX_IMAGE_UPLOAD_BYTES,
   MAX_UPLOAD_BYTES,
   MAX_UPLOAD_PAGES,
+  NO_TEXT_MESSAGE,
   UPLOAD_NOT_IMAGE_MESSAGE,
   UPLOAD_NOT_PDF_MESSAGE,
   UPLOAD_TOO_LARGE_MESSAGE,
@@ -405,7 +408,7 @@ async function advance(
   ctx?: AdvanceContext,
 ): Promise<string> {
   // Every new passage is written; what's left is putting them in place.
-  if (source.status === "embedding") return await swapIn(source);
+  if (source.status === "embedding") return replacedId(source) ? await takePlace(source) : await swapIn(source);
   // Lecture videos: before their transcript exists in storage, fetch it from
   // the media gallery. Once stored, the row carries a real transcript_* kind
   // and a storage_path, so it falls through to advanceTranscript below.
@@ -743,6 +746,21 @@ async function keepUnchanged(source: SourceRow): Promise<string> {
   return "ready";
 }
 
+/** Why a stored upload can't take the place of a file that was read, or null when it can. */
+export async function uploadProblem(origin: string, sourceKind: string, bytes: ArrayBuffer): Promise<string | null> {
+  if (sourceKind === "pdf") {
+    const info = looksLikePdf(new Uint8Array(bytes)) ? await openPdf(bytes) : null;
+    if (!info) return UPLOAD_NOT_PDF_MESSAGE;
+    return info.totalPages > MAX_UPLOAD_PAGES ? UPLOAD_TOO_MANY_PAGES_MESSAGE : null;
+  }
+  if (sourceKind === "image") return looksLikeJpeg(new Uint8Array(bytes)) ? null : UPLOAD_NOT_IMAGE_MESSAGE;
+  const text = new TextDecoder().decode(bytes);
+  const words = isDocumentText({ origin, source_kind: sourceKind })
+    ? parseDocument(text)
+    : parseTranscript(text, sourceKind).length;
+  return words ? null : NO_TEXT_MESSAGE;
+}
+
 // Null when the bytes don't open as a PDF with pages: damaged, cut short, or a
 // sign-in page that answered in the file's place.
 async function openPdf(bytes: ArrayBuffer): Promise<{ totalPages: number } | null> {
@@ -970,7 +988,7 @@ async function advanceDocument(source: SourceRow): Promise<string> {
   const bytes = source.storage_path ? await downloadFromStorage(source.storage_path) : new ArrayBuffer(0);
   const sections = parseDocument(new TextDecoder().decode(bytes));
   if (!sections) {
-    await failSource(source, "Couldn't read any text from that file.");
+    await failSource(source, NO_TEXT_MESSAGE);
     return "failed";
   }
   const chunks = documentChunks(source.title, sections);

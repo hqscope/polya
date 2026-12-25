@@ -19,6 +19,7 @@ import type {
   TopicRow,
 } from "@/lib/study";
 import { TOPIC_SELECT } from "@/lib/study";
+import { replacedId } from "../../../../../../../supabase/functions/_shared/file-replacement.ts";
 import { canReadMaterial } from "../../../../../../../supabase/functions/_shared/material-access.ts";
 
 export const metadata = { title: "Study" };
@@ -117,7 +118,7 @@ export default async function ExamPage({
     supabase.from("polya_exam_sources").select("source_id, kind").eq("exam_id", examId),
     supabase
       .from("polya_sources")
-      .select("id, title, status, content_role, module_name, folder_path")
+      .select("id, title, status, content_role, module_name, folder_path, origin, canvas_id")
       .eq("course_id", id)
       .order("created_at", { ascending: true }),
     loadThread(supabase, examId),
@@ -165,7 +166,7 @@ export default async function ExamPage({
         questions={(questions.data ?? []) as QuestionRow[]}
         attempts={(attempts.data ?? []) as AttemptRow[]}
         marks={(marks.data ?? []) as ExamFileMark[]}
-        files={(files.data ?? []) as CourseFile[]}
+        files={(files.data ?? []).filter((file) => !replacedId(file)) as CourseFile[]}
         askable={askable}
         errors={(errors.data ?? []) as StudyErrorRow[]}
         mocks={(mocks.data ?? []) as MockRow[]}

@@ -46,6 +46,7 @@ export const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024;
 /** The browser shrinks a course-material photo so its long edge is at most this: enough to read small print. */
 export const MATERIAL_IMAGE_MAX_EDGE = 2000;
 export const UPLOAD_NOT_IMAGE_MESSAGE = "That photo couldn't be opened.";
+export const NO_TEXT_MESSAGE = "Couldn't read any text from that file.";
 export const IMAGE_TOO_LARGE_MESSAGE = "That photo is too large. Try a smaller one.";
 
 export function uploadSpecFor(kind: unknown): UploadSpec | null {
