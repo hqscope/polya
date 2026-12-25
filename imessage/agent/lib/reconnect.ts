@@ -211,21 +211,22 @@ async function reconnectStudent(
   if (plan.clear.length > 0) await deps.clear(link.userId, plan.clear);
 
   const won: ReconnectService[] = [];
-  for (const service of plan.send) {
-    if (!(await deps.confirmBroken(link.userId, service))) continue;
-    const hadNotice = notices.some((row) => row.service === service);
-    const claim = await deps.claim(link.userId, service, hadNotice, now);
-    if (claim === "won") won.push(service);
-  }
-  if (won.length === 0) return { sent: false, cleared: plan.clear.length };
-
   try {
+    for (const service of plan.send) {
+      if (!(await deps.confirmBroken(link.userId, service))) continue;
+      const hadNotice = notices.some((row) => row.service === service);
+      const claim = await deps.claim(link.userId, service, hadNotice, now);
+      if (claim === "won") won.push(service);
+    }
+    if (won.length === 0) return { sent: false, cleared: plan.clear.length };
     await deps.send(link.threadId, link.userId, formatReconnectMessage(won, appUrl));
   } catch (error) {
-    // Not delivered: free the claims so the next run tries again.
-    await deps.clear(link.userId, won).catch((clearError: unknown) =>
-      deps.logError?.("couldn't release reconnect claims", { userId: link.userId, error: errorMessage(clearError) }),
-    );
+    // Not delivered (a later claim or the send failed): free the claims so the next run tries again.
+    if (won.length > 0) {
+      await deps.clear(link.userId, won).catch((clearError: unknown) =>
+        deps.logError?.("couldn't release reconnect claims", { userId: link.userId, error: errorMessage(clearError) }),
+      );
+    }
     throw error;
   }
   return { sent: true, cleared: plan.clear.length };

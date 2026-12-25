@@ -41,7 +41,7 @@ the model — it's the **course context and instructional policy** between model
 Scope extension gives us live LMS access patterns and distribution; Lectra gives us the document
 workspace where the work happens; Polya is the tutor that knows what the course actually taught.
 
-That has a consequence worth stating plainly: **Polya's instructor policy controls belong to the
+That has a consequence worth stating plainly: **Instructor controls, when Polya has them, belong to the
 same instructor layer as grading, rubrics, and roster sync.** They are not a separate product
 surface, and the seam between "Polya the standalone site" and "the tutor inside the course" is an
 open design decision (`../../internal-docs/MASTER_PLAN.md` WS-7).

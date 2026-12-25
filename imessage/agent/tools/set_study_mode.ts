@@ -24,7 +24,10 @@ export default defineTool({
     const { error } = await db
       .from("polya_course_policies")
       .upsert({ course_id: row.id, user_id: userId, mode, updated_at: new Date().toISOString() }, { onConflict: "course_id" });
-    if (error) return { changed: false, message: "Couldn't change the mode right now. Try again in a minute." };
+    if (error) {
+      console.error("[polya-imessage] study mode change failed:", error.message);
+      return { changed: false, message: "Couldn't change the mode right now. Try again in a minute." };
+    }
     const rules = studyRulesFor(mode);
     return {
       changed: before !== mode,

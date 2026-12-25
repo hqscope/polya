@@ -14,12 +14,22 @@ import {
   type DriveGrantStore,
   type DriveReader,
 } from "./drive-grant.ts";
+import { DriveTransientError } from "./drive.ts";
 
 const TOKEN_KEY = Deno.env.get("POLYA_TOKEN_KEY") ?? "";
 // The platform's Drive OAuth client (shared project env; never logged).
 const CLIENT_ID = (Deno.env.get("GOOGLE_DRIVE_CLIENT_ID") ?? "").trim();
 const CLIENT_SECRET = (Deno.env.get("GOOGLE_DRIVE_CLIENT_SECRET") ?? "").trim();
 const AUDIT_SOURCE = "polya-import";
+
+// The platform tables don't exist in the local stack (see above): that is "no
+// grant". Any other failed read says nothing about the student's connection,
+// so the file waits and is tried again. Nothing is read from Google either way.
+function assertRead(what: string, error: { code?: string; message: string } | null): void {
+  if (!error || error.code === "PGRST205" || error.code === "42P01") return;
+  console.warn(`[polya-import] ${what} lookup failed:`, error.message);
+  throw new DriveTransientError(`${what} lookup failed`);
+}
 
 const store: DriveGrantStore = {
   async loadGrant(userId) {
@@ -29,10 +39,7 @@ const store: DriveGrantStore = {
       .eq("user_id", userId)
       .eq("grant_kind", DRIVE_GRANT_KIND)
       .maybeSingle();
-    if (error) {
-      console.warn("[polya-import] drive grant lookup failed:", error.message);
-      return null;
-    }
+    assertRead("drive grant", error);
     if (!data?.refresh_token_ciphertext || data.key_version == null) return null;
     return {
       refreshTokenCiphertext: data.refresh_token_ciphertext as string,
@@ -49,15 +56,17 @@ const store: DriveGrantStore = {
       .select("mode")
       .eq("key", DRIVE_FLAG_KEY)
       .maybeSingle();
-    if (error || !flag) return false;
+    assertRead("drive flag", error);
+    if (!flag) return false;
     if (flag.mode === "on") return true;
     if (flag.mode !== "allowlist") return false;
-    const { data: listed } = await service
+    const { data: listed, error: listError } = await service
       .from("feature_flag_allowlist")
       .select("user_id")
       .eq("flag_key", DRIVE_FLAG_KEY)
       .eq("user_id", userId)
       .maybeSingle();
+    assertRead("drive allowlist", listError);
     return Boolean(listed);
   },
 

@@ -45,8 +45,8 @@ export default function ForInstructorsPage() {
           <p className="m-0 mt-4 max-w-[620px] text-[15.5px] leading-[1.65] text-pretty text-ink2">
             Students already use AI to get through school. Polya turns that
             help into a tutor — one that teaches from what you assigned,
-            follows a study mode everyone can see, and shows its sources on every
-            answer.
+            follows a study mode shown in every conversation, and shows its
+            sources on every answer.
           </p>
 
           <h2 className="mt-12 text-[21px] tracking-[-0.02em]">
@@ -98,8 +98,7 @@ export default function ForInstructorsPage() {
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
             The study mode is visible in every conversation, so the amount of
             help is never a secret. Polya is
-            built to be adopted, not banned: a sanctioned way for students to
-            get help that actually teaches.
+            free for students, and only the student sets the mode.
           </p>
 
           <h2 className="mt-12 text-[21px] tracking-[-0.02em]">
@@ -117,7 +116,7 @@ export default function ForInstructorsPage() {
               See it with a course
             </Link>
             <p className="m-0 text-[13.5px] text-ink2">
-              Exploring a department or campus rollout?{" "}
+              Questions about how your students use Polya?{" "}
               <a href={`mailto:${contactEmail}`} className="font-semibold">
                 Get in touch
               </a>

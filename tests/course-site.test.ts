@@ -5,6 +5,9 @@ import {
   classifyLink,
   crawlCourseSite,
   diffSiteSources,
+  extractEmbeds,
+  extractLinks,
+  fileNameTitle,
   katexToTex,
   notebookRawUrl,
   notebookViewUrl,
@@ -272,4 +275,15 @@ test("diffSiteSources: the scheduled check re-reads the site's own pages, adds n
 
   assert.equal(diffSiteSources(planned, existing, "new", START).toRefresh.length, 0);
   assert.equal(diffSiteSources(planned, existing, "force", START).toRefresh.length, existing.length);
+});
+
+test("links and embeds without quotes are found", () => {
+  assert.deepEqual(extractLinks("<a class=x href=/fa26/hw1.pdf>HW 1</a>", START).map((l) => [l.url, l.text]), [
+    ["https://ds100.org/fa26/hw1.pdf", "HW 1"],
+  ]);
+  assert.equal(extractEmbeds("<iframe src=https://docs.google.com/x width=5></iframe>", START).length, 1);
+});
+
+test("a file name with a bare percent sign still gets a title", () => {
+  assert.match(fileNameTitle("https://ds100.org/50%_review.pdf"), /50%/);
 });

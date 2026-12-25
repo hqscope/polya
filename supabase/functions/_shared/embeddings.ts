@@ -60,6 +60,17 @@ export class GeminiTransientError extends Error {
   }
 }
 
+// The provider couldn't be reached at all. Retried like GeminiTransientError.
+// Carries only the kind of failure: a fetch error's own message can hold the
+// full request URL, and import errors are saved where students can read them.
+export class ProviderUnreachableError extends Error {
+  readonly transient = true;
+  constructor(cause: unknown) {
+    super(`AI provider unreachable (${cause instanceof Error ? cause.name : "unknown error"})`);
+    this.name = "ProviderUnreachableError";
+  }
+}
+
 // Gemini free-tier daily quotas surface as quota ids like
 // "GenerateRequestsPerDayPerProjectPerModel-FreeTier" in the 429 body.
 export function isDailyQuotaBody(body: string): boolean {
@@ -82,7 +93,7 @@ export async function geminiFetchWithRetry(
     try {
       response = await fetch(url, init);
     } catch (error) {
-      if (attempt > maxRetries) throw error;
+      if (attempt > maxRetries) throw new ProviderUnreachableError(error);
       await sleep(backoffMs(attempt));
       continue;
     }
@@ -145,9 +156,10 @@ export function usingRealEmbeddings(): boolean {
 }
 
 async function geminiBatch(texts: string[], task: EmbedTask): Promise<number[][]> {
-  const response = await geminiFetchWithRetry(`${GEMINI_ENDPOINT}?key=${GEMINI_KEY}`, {
+  // The key goes in a header, never the URL: URLs end up in errors and logs.
+  const response = await geminiFetchWithRetry(GEMINI_ENDPOINT, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
     body: JSON.stringify({
       requests: texts.map((text) => ({
         model: "models/gemini-embedding-001",

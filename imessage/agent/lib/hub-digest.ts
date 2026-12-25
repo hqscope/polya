@@ -328,6 +328,13 @@ export function googleAccountsFrom(structured: unknown): (string | undefined)[] 
   return (google.accounts ?? []).map((account) => account.id).slice(0, DIGEST_RULES.maxGoogleAccounts);
 }
 
+/** True when the hub has Google set up but can't read it now (e.g. needs_sign_in): no mail or events is not "none". */
+export function googleUnreadable(structured: unknown): boolean {
+  const parsed = connectionsResult.safeParse(structured);
+  const google = parsed.success ? parsed.data.connections.find((connection) => connection.id === "google") : undefined;
+  return google !== undefined && google.status !== "ready";
+}
+
 // ---------------------------------------------------------------------------------------------
 // Collecting (the one function here with I/O, through the injected reader)
 
@@ -355,7 +362,7 @@ export async function collectHubSnapshot(reader: HubReader, request: CollectRequ
 
   const connections = await reader.call("hub_connections", {});
   const accounts = connections.ok ? googleAccountsFrom(connections.structured) : [undefined];
-  if (!connections.ok) failed += 1;
+  if (!connections.ok || googleUnreadable(connections.structured)) failed += 1;
   const accountArg = (account: string | undefined) => (account ? { account } : {});
 
   // Unread mail, minus threads Noel already replied in. The sent-mail read only runs when there's

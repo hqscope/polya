@@ -335,6 +335,7 @@ export function MockCard({
 }) {
   const [progress, setProgress] = useState<BuildState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [buildTry, setBuildTry] = useState(0);
   const [now] = useState(() => Date.now());
   const href = `/app/courses/${courseId}/study/${examId}/mock/${mock.id}`;
 
@@ -345,7 +346,11 @@ export function MockCard({
       if (live) setProgress(state);
     })
       .then((state) => {
-        if (live) onBuilt(mock.id, state);
+        if (!live) return;
+        if (state.status === "building") {
+          setError("Writing questions is taking longer than usual. Try again in a moment; nothing is lost.");
+        }
+        onBuilt(mock.id, state);
       })
       .catch((err: unknown) => {
         if (!live) return;
@@ -360,7 +365,7 @@ export function MockCard({
     return () => {
       live = false;
     };
-  }, [mock.id, mock.status, onBuilt]);
+  }, [mock.id, mock.status, onBuilt, buildTry]);
 
   const left = minutesLeft(mock.due_at, now);
   return (
@@ -374,7 +379,19 @@ export function MockCard({
       </div>
       {mock.status === "building" ? (
         error ? (
-          <p role="status" className="m-0 text-[12.5px] text-ink2">{error}</p>
+          <>
+            <p role="status" className="m-0 text-[12.5px] text-ink2">{error}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setBuildTry((n) => n + 1);
+              }}
+              className="button-secondary h-8 cursor-pointer self-start text-[12.5px]"
+            >
+              Try again
+            </button>
+          </>
         ) : (
           <p role="status" className="m-0 flex items-center gap-2 text-[12.5px] text-ink2">
             <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent" aria-hidden />

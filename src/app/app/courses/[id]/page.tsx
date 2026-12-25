@@ -58,7 +58,7 @@ export default async function CoursePage({
   const answerId = conversationId && isRecordId(answer) ? answer : undefined;
   const practiceId = isRecordId(practice) ? practice : undefined;
 
-  const [{ data: course, error: courseError }, { data: policy }, { data: recentRows }, counts] = await Promise.all([
+  const [{ data: course, error: courseError }, { data: policy, error: policyError }, { data: recentRows }, counts] = await Promise.all([
     supabase
       .from("polya_courses")
       .select("name, code, term_name")
@@ -92,7 +92,8 @@ export default async function CoursePage({
   ]);
 
   // Couldn't load it: the retry notice, not a bounce to the course list.
-  if (courseError) {
+  // An unread study mode must not fall back to Guided either.
+  if (courseError || policyError) {
     throw new Error("course-unavailable");
   }
   if (!course) {

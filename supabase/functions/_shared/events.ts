@@ -9,12 +9,13 @@ export async function trackServer(
   properties?: Record<string, unknown>,
 ): Promise<void> {
   try {
-    await service.from("polya_events").insert({
+    const { error } = await service.from("polya_events").insert({
       user_id: userId,
       event,
       course_id: courseId ?? null,
       properties: properties ?? {},
     });
+    if (error) console.warn(`[polya] event insert failed (${event}):`, error.message);
   } catch (error) {
     console.warn(`[polya] event insert failed (${event}):`, error);
   }

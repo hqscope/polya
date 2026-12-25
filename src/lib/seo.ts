@@ -43,6 +43,7 @@ export const PUBLIC_PATHS = [
   "/",
   "/how-it-works",
   "/for-instructors",
+  "/connect",
   "/login",
   "/about",
   "/privacy",

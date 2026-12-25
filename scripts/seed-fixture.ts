@@ -76,13 +76,18 @@ async function main() {
     const result = await invoke<{
       done: boolean;
       status?: string;
+      retry_after_ms?: number;
       progress: Record<string, number>;
     }>(token, "polya-import", { action: "process", course_id: seeded.course_id });
     done = result.done;
     if (result.status) {
       process.stdout.write(`  step ${steps}: ${result.status} (ready ${result.progress.ready}/${result.progress.total})\n`);
     }
+    if (!done && result.retry_after_ms) {
+      await new Promise((resolve) => setTimeout(resolve, Math.min(result.retry_after_ms!, 5000)));
+    }
   }
+  if (!done) throw new Error(`The import didn't finish within 500 steps. COURSE_ID=${seeded.course_id}`);
 
   const status = await invoke<{ progress: Record<string, number>; sources: Array<Record<string, unknown>> }>(
     token,

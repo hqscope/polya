@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
+import { saveInOrder } from "@/lib/save-in-order";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 
 // `polya.policy.saveFailed`
@@ -28,6 +29,11 @@ const MODES: Array<{ mode: Mode; label: string; blurb: string }> = [
   },
 ];
 
+interface Settings {
+  mode: Mode;
+  note: string;
+}
+
 interface Props {
   courseId: string;
   initialMode: Mode;
@@ -35,47 +41,57 @@ interface Props {
 }
 
 // The student's own per-course study mode. Writes polya_course_policies under
-// the student's RLS (own rows). Instructor-enforced policies are a later,
-// separate layer — this panel makes no such claim.
+// the student's RLS (own rows). Only the student sets it.
 export default function PolicyPanel({ courseId, initialMode, initialNote }: Props) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [note, setNote] = useState(initialNote ?? "");
-  const [savedMode, setSavedMode] = useState<Mode>(initialMode);
+  const [saved, setSaved] = useState<Settings>({ mode: initialMode, note: initialNote ?? "" });
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
 
-  // A failed save puts the mode back to the last one that stuck (the note keeps
-  // what was typed, so it isn't lost) and says so.
-  async function save(nextMode: Mode, nextNote: string) {
-    const previousMode = savedMode;
-    setSaving(true);
-    setSaveFailed(false);
-    let saved = false;
-    try {
-      const supabase = createBrowserSupabaseClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) {
+  // The note last sent, so leaving the box unchanged saves nothing.
+  const sentNote = useRef(saved.note);
+
+  // One save at a time, newest last: leaving the note box by clicking a mode
+  // saves twice, and the older mode must not land second.
+  const [saves] = useState(() =>
+    saveInOrder<Settings>(saved, async (next) => {
+      try {
+        const supabase = createBrowserSupabaseClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) return false;
         const { error } = await supabase.from("polya_course_policies").upsert(
           {
             course_id: courseId,
             user_id: user.id,
-            mode: nextMode,
-            instructor_note: nextNote.trim() || null,
+            mode: next.mode,
+            instructor_note: next.note.trim() || null,
           },
           { onConflict: "course_id" },
         );
-        if (error) console.error("[polya] study mode save failed:", error);
-        saved = !error;
+        if (error) throw error;
+      } catch (err) {
+        console.error("[polya] study mode save failed:", err);
+        return false;
       }
-    } catch (err) {
-      console.error("[polya] study mode save failed:", err);
-    }
-    if (saved) {
-      setSavedMode(nextMode);
-    } else {
-      setMode(previousMode);
+      setSaved(next);
+      return true;
+    }),
+  );
+
+  // A failed save puts the mode back to the last one that stuck (the note keeps
+  // what was typed, so it isn't lost) and says so.
+  async function save(next: Settings) {
+    sentNote.current = next.note;
+    setSaving(true);
+    setSaveFailed(false);
+    const result = await saves.save(next);
+    if (result === null) return; // A newer save is on its way.
+    if (!result) {
+      sentNote.current = saves.saved().note;
+      setMode(saves.saved().mode);
       setSaveFailed(true);
     }
     setSaving(false);
@@ -100,7 +116,7 @@ export default function PolicyPanel({ courseId, initialMode, initialNote }: Prop
           <span role="status" className="ml-auto text-[11.5px] font-semibold text-amber">
             {SAVE_FAILED}
           </span>
-        ) : savedMode === mode ? (
+        ) : saved.mode === mode && saved.note === note ? (
           <span className="ml-auto text-[11.5px] font-semibold text-accent-ink">
             ✓ Saved
           </span>
@@ -120,7 +136,7 @@ export default function PolicyPanel({ courseId, initialMode, initialNote }: Prop
               type="button"
               onClick={() => {
                 setMode(option.mode);
-                void save(option.mode, note);
+                void save({ mode: option.mode, note });
               }}
               className={`flex cursor-pointer flex-col gap-1 rounded-[9px] border px-[13px] py-3 text-left ${
                 selected
@@ -154,7 +170,9 @@ export default function PolicyPanel({ courseId, initialMode, initialNote }: Prop
           id="policy-tutor-note"
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          onBlur={() => void save(mode, note)}
+          onBlur={() => {
+            if (sentNote.current !== note) void save({ mode, note });
+          }}
           rows={2}
           placeholder="e.g. On this unit, use the substitution method from Lecture 8."
           className="w-full resize-none rounded-lg border border-line bg-surface px-3 py-[9px] text-[12.5px] leading-relaxed shadow-card outline-none placeholder:text-ink3 focus:border-accent"

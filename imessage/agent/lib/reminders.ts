@@ -14,8 +14,9 @@
 // Proactive kinds: a graded Gradescope assignment gets its own entry (keyed by its gs: key, so each
 // part of a split assignment is announced once). A new assignment is a Canvas assignment Polya
 // picked up in the last day (not as part of a course import), or a Gradescope assignment with no
-// earlier row under any of its keys. A student's first run records every Gradescope assignment
-// they already have as a baseline (gradescopeBaseline), so connecting never floods them.
+// earlier row under any of its keys. The first run that reads a Gradescope course records every
+// assignment already in it as a baseline (gradescopeBaseline), so connecting Gradescope or joining
+// another course never floods the student.
 import type { CheckInAssignment, SentCheckIn } from "./check-ins.ts";
 import { describeDue as describeLocalDue } from "./dates.ts";
 import type { GsAssignment, GsAssignmentStatus } from "./gradescope/types.ts";
@@ -99,6 +100,14 @@ export function canvasItemKey(sourceId: string): string {
 
 export function gradescopeItemKey(assignment: Pick<GsAssignment, "course_id" | "assignment_id">): string {
   return `gs:${assignment.course_id}:${assignment.assignment_id}`;
+}
+
+/**
+ * Marks one Gradescope course's baseline as recorded. Real assignment ids are numbers, so this never
+ * names an assignment.
+ */
+export function gradescopeCourseKey(courseId: string): string {
+  return `gs:${courseId}:baseline`;
 }
 
 /** True for a well-formed item key (`canvas:<uuid>` or `gs:<course>:<assignment>`). */
@@ -187,21 +196,27 @@ export function hasScore(gs: Pick<GsAssignment, "status" | "score">): gs is Pick
 }
 
 /**
- * The rows that record a student's Gradescope assignments as already seen, written once on their
- * first run (when they have no new_assignment row under a gs: key yet): a new_assignment row for
- * each assignment, plus a graded row for each one already graded. With these in place only
- * assignments that show up later are announced, and only grades that come back later are texted.
+ * The rows that record what's already in these Gradescope courses as seen, written the first time
+ * each course is read: a new_assignment row for each assignment, a graded row for each one already
+ * graded, and the course's own marker (gradescopeCourseKey), which is there even when the course has
+ * no assignments yet. With these in place only assignments that show up later are announced, and
+ * only grades that come back later are texted. Assignments of other courses are ignored.
  */
-export function gradescopeBaseline(gradescope: readonly GsAssignment[]): { itemKey: string; kind: "new_assignment" | "graded" }[] {
+export function gradescopeBaseline(
+  gradescope: readonly GsAssignment[],
+  courseIds: readonly string[],
+): { itemKey: string; kind: "new_assignment" | "graded" }[] {
   const rows: { itemKey: string; kind: "new_assignment" | "graded" }[] = [];
   const seen = new Set<string>();
+  const courses = new Set(courseIds);
   for (const gs of gradescope) {
     const itemKey = gradescopeItemKey(gs);
-    if (seen.has(itemKey)) continue;
+    if (!courses.has(gs.course_id) || seen.has(itemKey)) continue;
     seen.add(itemKey);
     rows.push({ itemKey, kind: "new_assignment" });
     if (hasScore(gs)) rows.push({ itemKey, kind: "graded" });
   }
+  for (const courseId of courses) rows.push({ itemKey: gradescopeCourseKey(courseId), kind: "new_assignment" });
   return rows;
 }
 

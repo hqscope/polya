@@ -13,7 +13,7 @@ export interface CourseCardData {
   id: string;
   name: string;
   meta: string;
-  modeLabel: string;
+  modeLabel: string | null;
   readiness: Readiness | null;
 }
 
@@ -37,7 +37,8 @@ export default function CourseCard({ course, pinned, onPin }: {
 
   // Close the menu on outside click or Escape.
   useEffect(() => {
-    if (!menuOpen) return;
+    // While a delete runs the menu stays, so a failure message has somewhere to show.
+    if (!menuOpen || deleting) return;
     function onDown(event: MouseEvent) {
       if (!wrapRef.current?.contains(event.target as Node)) closeMenu();
     }
@@ -50,7 +51,7 @@ export default function CourseCard({ course, pinned, onPin }: {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
-  }, [menuOpen]);
+  }, [menuOpen, deleting]);
 
   function closeMenu() {
     setMenuOpen(false);
@@ -87,9 +88,11 @@ export default function CourseCard({ course, pinned, onPin }: {
         <span className="pr-[68px] font-mono text-[10.5px] text-ink3 wrap-anywhere">{course.meta}</span>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h2 className="text-[15.5px] tracking-[-0.015em] wrap-anywhere">{course.name}</h2>
-          <span className="rounded bg-accent-soft px-[7px] py-0.5 text-[10px] font-[650] uppercase tracking-[0.07em] text-accent-ink">
-            {course.modeLabel}
-          </span>
+          {course.modeLabel ? (
+            <span className="rounded bg-accent-soft px-[7px] py-0.5 text-[10px] font-[650] uppercase tracking-[0.07em] text-accent-ink">
+              {course.modeLabel}
+            </span>
+          ) : null}
         </div>
       </Link>
 

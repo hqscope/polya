@@ -43,7 +43,8 @@ export function parsePlainText(raw: string): TranscriptSegment[] {
     .replace(/\r\n/g, "\n")
     .split(/\n{2,}/)
     .map((p) => p.replace(/\s+/g, " ").trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .flatMap(wrapParagraph);
 
   const segments: TranscriptSegment[] = [];
   let buffer = "";
@@ -61,20 +62,22 @@ export function parsePlainText(raw: string): TranscriptSegment[] {
     if (buffer.length >= PLAIN_MAX_CHARS) flush();
   }
   flush();
-
-  // Single unbroken blob with no paragraph breaks: hard-wrap by length.
-  if (segments.length === 0 && raw.trim()) {
-    const clean = raw.replace(/\s+/g, " ").trim();
-    for (let i = 0; i < clean.length; i += PLAIN_MAX_CHARS) {
-      segments.push({
-        ordinal: segments.length,
-        text: clean.slice(i, i + PLAIN_MAX_CHARS),
-        tStartMs: null,
-        tEndMs: null,
-      });
-    }
-  }
   return segments;
+}
+
+// A paragraph over the limit (a transcript with no blank lines is one long
+// paragraph), cut at the last space that fits, or by length when there is none.
+function wrapParagraph(paragraph: string): string[] {
+  const pieces: string[] = [];
+  let rest = paragraph;
+  while (rest.length > PLAIN_MAX_CHARS) {
+    const space = rest.lastIndexOf(" ", PLAIN_MAX_CHARS);
+    const cut = space >= PLAIN_MIN_CHARS ? space : PLAIN_MAX_CHARS;
+    pieces.push(rest.slice(0, cut));
+    rest = rest.slice(cut).trimStart();
+  }
+  if (rest) pieces.push(rest);
+  return pieces;
 }
 
 // ---- Kaltura .json: defensive walk for timed caption arrays ----
@@ -86,7 +89,7 @@ export function parseKalturaJson(raw: string): TranscriptSegment[] {
     return [];
   }
 
-  const cues: Array<{ start: number | null; end: number | null; text: string }> = [];
+  const found: Array<{ start: RawTime | null; end: RawTime | null; text: string }> = [];
   const visit = (node: unknown) => {
     if (Array.isArray(node)) {
       for (const item of node) visit(item);
@@ -95,17 +98,19 @@ export function parseKalturaJson(raw: string): TranscriptSegment[] {
     if (node && typeof node === "object") {
       const obj = node as Record<string, unknown>;
       const text = firstString(obj, ["text", "content", "transcript", "caption"]);
-      const start = firstNumber(obj, ["startTime", "start", "startMs", "begin"]);
-      const end = firstNumber(obj, ["endTime", "end", "endMs", "finish"]);
-      if (text) {
-        cues.push({ start: toMs(start), end: toMs(end), text: text.replace(/\s+/g, " ").trim() });
-      }
+      const start = firstTime(obj, ["startTime", "start", "startMs", "begin"]);
+      const end = firstTime(obj, ["endTime", "end", "endMs", "finish"]);
+      if (text) found.push({ start, end, text: text.replace(/\s+/g, " ").trim() });
       for (const value of Object.values(obj)) visit(value);
     }
   };
   visit(parsed);
 
-  return mergeCues(cues.filter((cue) => cue.text));
+  const scale = timesAreMs(found) ? 1 : 1000;
+  const toMs = (time: RawTime | null) => (time ? Math.round(time.value * (time.isMs ? 1 : scale)) : null);
+  return mergeCues(
+    found.filter((cue) => cue.text).map((cue) => ({ start: toMs(cue.start), end: toMs(cue.end), text: cue.text })),
+  );
 }
 
 // ---- .vtt / .srt cue parsing ----
@@ -114,7 +119,8 @@ export function parseCues(raw: string, format: "vtt" | "srt"): TranscriptSegment
   const blocks = body.replace(/\r\n/g, "\n").split(/\n{2,}/);
 
   const cues: Array<{ start: number | null; end: number | null; text: string }> = [];
-  const timeLine = /(\d{1,2}:\d{2}:\d{2})[.,](\d{3})\s*-->\s*(\d{1,2}:\d{2}:\d{2})[.,](\d{3})/;
+  // WebVTT may leave out the hours ("00:01.000").
+  const timeLine = /((?:\d{1,3}:)?\d{1,2}:\d{2})[.,](\d{3})\s*-->\s*((?:\d{1,3}:)?\d{1,2}:\d{2})[.,](\d{3})/;
 
   for (const block of blocks) {
     const lines = block.split("\n").filter((line) => line.trim());
@@ -180,20 +186,33 @@ function firstString(obj: Record<string, unknown>, keys: string[]): string | nul
   }
   return null;
 }
-function firstNumber(obj: Record<string, unknown>, keys: string[]): number | null {
+interface RawTime {
+  value: number;
+  /** The key names its unit (startMs, endMs), so it is never rescaled. */
+  isMs: boolean;
+}
+function firstTime(obj: Record<string, unknown>, keys: string[]): RawTime | null {
   for (const key of keys) {
     const value = obj[key];
-    if (typeof value === "number" && Number.isFinite(value)) return value;
-    if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+    const isMs = key.endsWith("Ms");
+    if (typeof value === "number" && Number.isFinite(value)) return { value, isMs };
+    if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return { value: Number(value), isMs };
   }
   return null;
 }
-// Kaltura mixes seconds and milliseconds; values above 100k are treated as ms.
-function toMs(value: number | null): number | null {
-  if (value === null) return null;
-  return value > 100_000 ? Math.round(value) : Math.round(value * 1000);
+// Kaltura files use seconds or milliseconds without saying which. Decided once
+// per file: as seconds, a time over 100,000 is 27 hours in, and a typical cue
+// over 10 minutes long isn't a cue, so either means milliseconds.
+function timesAreMs(cues: Array<{ start: RawTime | null; end: RawTime | null }>): boolean {
+  const unlabeled = cues.flatMap((cue) => [cue.start, cue.end]).filter((time) => time && !time.isMs);
+  if (unlabeled.some((time) => time!.value > 100_000)) return true;
+  const lengths = cues
+    .filter((cue) => cue.start && cue.end && !cue.start.isMs && !cue.end.isMs)
+    .map((cue) => cue.end!.value - cue.start!.value)
+    .sort((a, b) => a - b);
+  return lengths.length > 0 && lengths[Math.floor(lengths.length / 2)]! > 600;
 }
+/** "h:mm:ss" or "mm:ss", plus milliseconds. */
 function hmsToMs(hms: string, millis: string): number {
-  const [h, m, s] = hms.split(":").map(Number);
-  return ((h! * 60 + m!) * 60 + s!) * 1000 + Number(millis);
+  return hms.split(":").reduce((total, part) => total * 60 + Number(part), 0) * 1000 + Number(millis);
 }

@@ -111,3 +111,8 @@ export function hoursUntilUtcMidnight(now: Date): number {
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   return Math.max(1, Math.ceil((next - now.getTime()) / 3_600_000));
 }
+
+/** True when an ISO 8601 time says which zone it's in: it ends in Z or an offset like -07:00. */
+export function hasUtcOffset(value: string): boolean {
+  return /T\d{2}:?\d{2}.*(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(value.trim());
+}

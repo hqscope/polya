@@ -77,12 +77,21 @@ export function chatPhotoPath(userId: string): string {
   return `${userId}/chat/${crypto.randomUUID()}.jpg`;
 }
 
-/** Viewing links for saved photos, keyed by path. Paths that fail are left out. */
-export async function photoLinks(paths: readonly string[]): Promise<Record<string, string>> {
+/** The photos of an unanswered message that are still in the message box. */
+export function photosLeft<T extends { path: string }>(sent: readonly T[] | undefined, inBox: readonly T[]): T[] {
+  const paths = new Set(inBox.map((photo) => photo.path));
+  return (sent ?? []).filter((photo) => paths.has(photo.path));
+}
+
+/** Viewing links for saved photos, keyed by path, without any that are gone. Null when they couldn't be fetched. */
+export async function photoLinks(paths: readonly string[]): Promise<Record<string, string> | null> {
   if (paths.length === 0) return {};
   const supabase = createBrowserSupabaseClient();
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls([...paths], VIEW_LINK_SECONDS);
-  if (error || !data) return {};
+  if (error || !data) {
+    console.warn("[polya] photo links didn't load:", error?.message);
+    return null;
+  }
   const out: Record<string, string> = {};
   for (const row of data) {
     if (row.path && row.signedUrl && !row.error) out[row.path] = row.signedUrl;

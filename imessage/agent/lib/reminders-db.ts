@@ -10,14 +10,14 @@ import { z } from "zod";
 import { CHECK_IN_RULES, type CheckInAssignment, type SentCheckIn } from "./check-ins.ts";
 import {
   chunks,
-  hasGradescopeBaseline,
+  coursesWithoutBaseline,
   loadLegacySends,
   loadReminderSends,
   parseRows,
   writeGradescopeBaseline,
 } from "./check-ins-db.ts";
 import { serviceDb } from "./db.ts";
-import { listGradescopeAssignments } from "./gradescope/store.ts";
+import { listGradescopeAssignments, type GradescopeRead } from "./gradescope/store.ts";
 import type { GsAssignment } from "./gradescope/types.ts";
 import { isMissingTableError } from "./notes.ts";
 import { needsGradescopeReconnect } from "./reconnect.ts";
@@ -41,6 +41,8 @@ import {
 
 const MARKS_TABLE = "polya_imessage_assignment_marks";
 const MAX_CANVAS_ROWS = 50;
+/** Canvas assignments read only to match Gradescope's far-off ones: a whole term of every course. */
+const MAX_LATER_CANVAS_ROWS = 500;
 /** Gradescope is read live (cached 10 minutes); a slow read shouldn't stall the loop. */
 const GRADESCOPE_TIMEOUT_MS = 15_000;
 
@@ -55,6 +57,8 @@ export interface StudentAssignments {
   /** Merged Canvas and Gradescope items due in the window, soonest first. */
   readonly items: ReminderItem[];
   readonly gradescope: GradescopeState;
+  /** Gradescope courses that didn't load this time, so their assignments and statuses are missing. */
+  readonly unreadCourses: readonly string[];
 }
 
 const SOURCE_COLUMNS = "id, user_id, course_id, title, due_at, created_at";
@@ -122,7 +126,7 @@ export async function loadStudentAssignments(
       return Number.isFinite(due) && due > fromMs && due <= untilMs;
     })
     .sort((a, b) => dueMs(a) - dueMs(b) || a.itemKey.localeCompare(b.itemKey));
-  return { items, gradescope: gradescope.state };
+  return { items, gradescope: gradescope.state, unreadCourses: gradescope.unreadCourses };
 }
 
 /**
@@ -130,9 +134,11 @@ export async function loadStudentAssignments(
  * earlier sends needed for dedupe, the gap between check-ins, and the daily cap:
  * - Canvas assignments due in the next 48 hours (due_soon, due_today, last_call);
  * - Canvas assignments Polya stored in the last 24 hours and due later than that (new_assignment);
- * - every Gradescope assignment it can read (due reminders, new_assignment, graded).
- * Uses polya_imessage_reminders when it exists, else the legacy polya_imessage_check_ins path. On
- * the student's first run with Gradescope it records their baseline before selecting anything.
+ * - every Gradescope assignment it can read (due reminders, new_assignment, graded);
+ * - with Gradescope, Canvas assignments due later that Polya stored earlier. They're never texted;
+ *   without them a Gradescope copy would stand alone and be announced a second time.
+ * Uses polya_imessage_reminders when it exists, else the legacy polya_imessage_check_ins path. The
+ * first run that reads a Gradescope course records its baseline before selecting anything.
  */
 export async function loadStudentReminderData(
   userId: string,
@@ -150,15 +156,23 @@ export async function loadStudentReminderData(
   ]);
   if (dueSoon.error) throw new Error(`Couldn't load assignments: ${dueSoon.error.message}`);
   if (recent.error) throw new Error(`Couldn't load new assignments: ${recent.error.message}`);
+  const gsAll = gradescope.assignments ?? [];
+  const later = gsAll.some((gs) => gs.due_at !== null && Date.parse(gs.due_at) > now.getTime())
+    ? await canvasAssignments(userId).gt("due_at", soonUntil).order("due_at", { ascending: true }).limit(MAX_LATER_CANVAS_ROWS)
+    : null;
+  if (later?.error) throw new Error(`Couldn't load later assignments: ${later.error.message}`);
   const rows = new Map<string, SourceRow>();
-  for (const row of [...parseRows(sourceRow, dueSoon.data), ...parseRows(sourceRow, recent.data)]) {
+  for (const row of [dueSoon.data, recent.data, later?.data].flatMap((data) => parseRows(sourceRow, data))) {
     if (row.user_id === userId) rows.set(row.id, row);
   }
   const courses = await loadCourses(userId, [...rows.values()].map((row) => row.course_id));
   const canvas = toCanvasInputs(userId, [...rows.values()], courses);
 
-  // Gradescope's own window (14 days back, 60 ahead): past-due ones only matter for grades.
-  const gsAll = gradescope.assignments ?? [];
+  // Recorded even when nothing is due, so a course that starts out empty still announces its first
+  // assignment. Runs before the sends are read; its rows are added below either way.
+  const baseline = await ensureGradescopeBaseline(userId, gsAll, gradescope.readCourseIds);
+
+  // Gradescope's own window (store.ts ASSIGNMENT_WINDOW): past-due ones only matter for grades.
   const items = mergeAssignments(userId, canvas, gsAll).filter((item) => dueMs(item) > now.getTime());
   const keys = [...new Set([...items.flatMap((item) => item.keys), ...gsAll.filter(hasScore).map(gradescopeItemKey)])];
   if (keys.length === 0) return { assignments: [], sent: [] };
@@ -175,7 +189,6 @@ export async function loadStudentReminderData(
   }
   // Sends recorded before the migration still count, under their Canvas item key.
   const sent = [...reminderSends, ...legacySends.map((row) => ({ ...row, sourceId: canvasItemKey(row.sourceId) }))];
-  const baseline = gradescope.state === "connected" && gsAll.length > 0 ? await ensureGradescopeBaseline(userId, gsAll) : null;
   return prepareCheckIns({
     userId,
     mode: "reminders",
@@ -189,15 +202,21 @@ export async function loadStudentReminderData(
 }
 
 /**
- * Makes sure the student's Gradescope baseline is recorded. Returns the rows written now (as sends
- * dated BASELINE_SENT_AT, so this run sees them), [] when it already was, or null when it can't be
- * written yet (the reminders migration isn't applied).
+ * Makes sure every Gradescope course read this time has its baseline recorded. A course that didn't
+ * load gets its baseline the first time it does. Returns the rows written now (as sends dated
+ * BASELINE_SENT_AT, so this run sees them), [] when all were recorded, or null when no course was
+ * read or the rows can't be written yet (the reminders migration isn't applied).
  */
-async function ensureGradescopeBaseline(userId: string, gradescope: readonly GsAssignment[]): Promise<SentCheckIn[] | null> {
-  const recorded = await hasGradescopeBaseline(userId);
-  if (recorded === null) return null;
-  if (recorded) return [];
-  const rows = gradescopeBaseline(gradescope);
+async function ensureGradescopeBaseline(
+  userId: string,
+  gradescope: readonly GsAssignment[],
+  courseIds: readonly string[],
+): Promise<SentCheckIn[] | null> {
+  if (courseIds.length === 0) return null;
+  const missing = await coursesWithoutBaseline(userId, courseIds);
+  if (missing === null) return null;
+  if (missing.length === 0) return [];
+  const rows = gradescopeBaseline(gradescope, missing);
   if ((await writeGradescopeBaseline(userId, rows)) === "unavailable") return null;
   console.log("[polya reminders] recorded Gradescope baseline", { userId, rows: rows.length });
   return rows.map((row) => ({ userId, sourceId: row.itemKey, kind: row.kind, sentAt: BASELINE_SENT_AT }));
@@ -244,7 +263,10 @@ export async function saveMarks(
  * One read of the student's Gradescope assignments, with a timeout. Never throws. Cached 10 minutes
  * per process (store.ts), so the reconnect pass right after check-ins doesn't sign in again.
  */
-export async function readGradescope(userId: string): Promise<{ assignments: GsAssignment[] | null; state: GradescopeState }> {
+export async function readGradescope(
+  userId: string,
+): Promise<Omit<GradescopeRead, "assignments"> & { assignments: GsAssignment[] | null; state: GradescopeState }> {
+  const nothing = { assignments: null, readCourseIds: [], unreadCourses: [] };
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<"timeout">((resolve) => {
     timer = setTimeout(() => resolve("timeout"), GRADESCOPE_TIMEOUT_MS);
@@ -253,16 +275,16 @@ export async function readGradescope(userId: string): Promise<{ assignments: GsA
     const result = await Promise.race([listGradescopeAssignments(userId), timeout]);
     if (result === "timeout") {
       console.error("[polya reminders] Gradescope read timed out", { userId });
-      return { assignments: null, state: "error" };
+      return { ...nothing, state: "error" };
     }
-    return result === null ? { assignments: null, state: "not_connected" } : { assignments: result, state: "connected" };
+    return result === null ? { ...nothing, state: "not_connected" } : { ...result, state: "connected" };
   } catch (error) {
     // Reminders still go out without Gradescope; they say the status is unknown.
     console.error("[polya reminders] couldn't read Gradescope", {
       userId,
       error: error instanceof Error ? error.message : String(error),
     });
-    return { assignments: null, state: needsGradescopeReconnect(error) ? "needs_reconnect" : "error" };
+    return { ...nothing, state: needsGradescopeReconnect(error) ? "needs_reconnect" : "error" };
   } finally {
     clearTimeout(timer);
   }

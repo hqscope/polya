@@ -4,12 +4,15 @@ import assert from "node:assert/strict";
 import {
   biggestDeficit,
   buildMockReport,
+  MOCK_MAX_QUESTIONS,
   mockTargets,
   pickMockQuestions,
   validateMockSpec,
   type BankQuestion,
   type MockSpec,
 } from "../supabase/functions/_shared/study-mock.ts";
+import { MAX_WRITTEN_ANSWER_CHARS } from "../supabase/functions/_shared/study-grade.ts";
+import { MAX_PARTS } from "../supabase/functions/_shared/study-questions.ts";
 import { STUDY_MAX_BODY_BYTES } from "../supabase/functions/_shared/polya-rate-limits.ts";
 
 const spec = (count: number, weights: Record<string, number>): MockSpec => ({
@@ -93,5 +96,14 @@ test("a full 12-question mock with long written answers fits the request cap", (
     responses: Array.from({ length: 4 }, () => ({ kind: "free_response", text: "x".repeat(1_000) })),
   }));
   const bytes = new TextEncoder().encode(JSON.stringify({ action: "submit_mock", mock_id: answers[0]!.question_id, answers })).length;
+  assert.ok(bytes < STUDY_MAX_BODY_BYTES, `${bytes} bytes`);
+});
+
+test("the longest hand-in the grader reads fits the request cap in any script", () => {
+  const answers = Array.from({ length: MOCK_MAX_QUESTIONS }, () => ({
+    question_id: "00000000-0000-4000-8000-000000000000",
+    responses: Array.from({ length: MAX_PARTS }, () => ({ kind: "free_response", text: "字".repeat(MAX_WRITTEN_ANSWER_CHARS) })),
+  }));
+  const bytes = new TextEncoder().encode(JSON.stringify({ action: "submit_mock", mock_id: "x".repeat(36), answers })).length;
   assert.ok(bytes < STUDY_MAX_BODY_BYTES, `${bytes} bytes`);
 });

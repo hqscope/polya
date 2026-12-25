@@ -30,7 +30,7 @@ export default async function MaterialsPage({ params, searchParams }: {
   const [
     { data: course, error: courseError },
     sources,
-    { data: policy },
+    { data: policy, error: policyError },
     { data: checks },
   ] = await Promise.all([
     supabase
@@ -54,7 +54,9 @@ export default async function MaterialsPage({ params, searchParams }: {
   ]);
 
   // A failed load shows the retry notice, not an empty or missing course.
-  if (courseError) throw new Error("materials-unavailable");
+  // An unread study mode would show as Guided, and saving would then replace
+  // the student's real mode and note.
+  if (courseError || policyError) throw new Error("materials-unavailable");
   if (!course) redirect("/app");
 
   const canvasCourseId = String(course.canvas_course_id ?? "");

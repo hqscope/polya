@@ -92,6 +92,8 @@ export const CHAT_PHOTOS_LIMIT_MESSAGE = "You've added a lot of photos today. Yo
 // ---------------------------------------------------------------------------
 export const SEARCH_DAILY_LIMIT = 600;
 export const SEARCH_DAILY_BUCKET = "polya-search:day";
+// A course id, a query of at most 2,000 characters, and a few role names.
+export const SEARCH_MAX_BODY_BYTES = 64 * 1024;
 
 // ---------------------------------------------------------------------------
 // polya-study: one hourly window over every action (grading an answer is a
@@ -106,8 +108,9 @@ export const STUDY_WRITE_DAILY_LIMIT = 8;
 export const STUDY_WRITE_DAILY_BUCKET = "polya-study:write:day";
 export const STUDY_TOPICS_DAILY_LIMIT = 6;
 export const STUDY_TOPICS_DAILY_BUCKET = "polya-study:topics:day";
-// Every body is ids plus a few short answers.
-export const STUDY_MAX_BODY_BYTES = 64 * 1024;
+// The largest body hands in a mock: 12 questions of 4 written parts, 3,000
+// characters each, at 3 bytes a character in Chinese or Japanese (~430 KB).
+export const STUDY_MAX_BODY_BYTES = 512 * 1024;
 
 // polya-study, exam coach additions: grading written answers is one Claude
 // call per submission; mock exams are built from checked questions, writing

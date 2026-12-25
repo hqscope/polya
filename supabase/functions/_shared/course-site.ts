@@ -94,10 +94,10 @@ function tagText(fragment: string): string {
 /** Every <iframe>/<embed> src in the HTML (Google Sites and many class sites embed slides this way). */
 export function extractEmbeds(html: string, pageUrl: string): SiteLink[] {
   const out: SiteLink[] = [];
-  const re = /<(?:iframe|embed)\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+  const re = /<(?:iframe|embed)\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi;
   let match: RegExpExecArray | null;
   while ((match = re.exec(html)) !== null) {
-    const src = decodeEntities((match[1] ?? match[2] ?? "").trim());
+    const src = decodeEntities((match[1] ?? match[2] ?? match[3] ?? "").trim());
     if (!src) continue;
     try {
       out.push({ url: new URL(src, pageUrl).toString(), text: "" });
@@ -108,13 +108,13 @@ export function extractEmbeds(html: string, pageUrl: string): SiteLink[] {
   return out;
 }
 
-/** Every <a href> in the HTML, resolved against the page URL. */
+/** Every <a href> in the HTML, resolved against the page URL. Minified sites leave out the quotes. */
 export function extractLinks(html: string, pageUrl: string): SiteLink[] {
   const out: SiteLink[] = [];
-  const re = /<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi;
+  const re = /<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*>([\s\S]*?)<\/a>/gi;
   let match: RegExpExecArray | null;
   while ((match = re.exec(html)) !== null) {
-    const href = decodeEntities((match[1] ?? match[2] ?? "").trim());
+    const href = decodeEntities((match[1] ?? match[2] ?? match[3] ?? "").trim());
     if (!href || href.startsWith("#") || /^(mailto|tel|javascript|data):/i.test(href)) continue;
     let resolved: string;
     try {
@@ -122,7 +122,7 @@ export function extractLinks(html: string, pageUrl: string): SiteLink[] {
     } catch {
       continue;
     }
-    out.push({ url: resolved, text: tagText(match[3] ?? "").slice(0, 200) });
+    out.push({ url: resolved, text: tagText(match[4] ?? "").slice(0, 200) });
   }
   return out;
 }
@@ -205,8 +205,13 @@ function pdfTitle(linkText: string, url: string): string {
   return text.split(/\s+/).filter(Boolean).length >= 3 ? text : fileNameTitle(url);
 }
 
-function fileNameTitle(url: string): string {
-  const name = decodeURIComponent(new URL(url).pathname.split("/").pop() ?? "");
+export function fileNameTitle(url: string): string {
+  let name = new URL(url).pathname.split("/").pop() ?? "";
+  try {
+    name = decodeURIComponent(name);
+  } catch {
+    // A bare "%" ("50%_review.pdf"): keep the name as written.
+  }
   return name.replace(/\.(pdf|ipynb)$/i, "").replace(/[_-]+/g, " ").trim() || "Course file";
 }
 

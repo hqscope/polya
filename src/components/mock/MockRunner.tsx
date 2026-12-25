@@ -154,6 +154,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
       setDraft(next);
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => {
+        saveTimer.current = null;
         try {
           window.localStorage.setItem(storageKey, JSON.stringify(next));
         } catch {
@@ -164,12 +165,25 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
     [storageKey],
   );
 
-  useEffect(
-    () => () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-    },
-    [],
-  );
+  // Leaving within the pause, by a link, a reload or closing the tab: write the
+  // last change now instead of losing it.
+  useEffect(() => {
+    const saveNow = () => {
+      if (!saveTimer.current) return;
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(draftRef.current));
+      } catch {
+        // Storage unavailable: nothing more to do.
+      }
+    };
+    window.addEventListener("pagehide", saveNow);
+    return () => {
+      window.removeEventListener("pagehide", saveNow);
+      saveNow();
+    };
+  }, [storageKey]);
 
   // --- the clock ----------------------------------------------------------------
   async function begin() {
@@ -208,6 +222,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
       setHandingIn(auto ? "auto" : "manual");
       setNotice(null);
       if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = null;
       const current = draftRef.current;
       try {
         window.localStorage.setItem(storageKey, JSON.stringify(current));

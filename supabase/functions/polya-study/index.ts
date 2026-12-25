@@ -927,19 +927,21 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
 // ---------------------------------------------------------------------------
 async function flagQuestion(userId: string, questionId: string, rawNote: unknown): Promise<Response> {
   const note = typeof rawNote === "string" ? rawNote.trim().slice(0, 1_000) : "";
-  const { data } = await service
+  const { data, error } = await service
     .from("polya_practice_questions")
     .update({ status: "flagged" })
     .eq("id", questionId)
     .eq("user_id", userId)
     .select("id, course_id")
     .maybeSingle();
+  if (error) throw error;
   if (!data) throw new HttpError("That question isn't available.", 404);
-  await service
+  const { error: noteError } = await service
     .from("polya_practice_keys")
     .update({ flag_note: note || null, flagged_at: new Date().toISOString() })
     .eq("question_id", questionId)
     .eq("user_id", userId);
+  if (noteError) throw noteError;
   await trackServer(userId, "study_question_reported", data.course_id as string, {});
   return json({ ok: true });
 }

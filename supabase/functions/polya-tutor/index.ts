@@ -197,7 +197,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
         error.status === 403 ? "forbidden" : error.status === 400 ? "bad_request" : "not_found";
       return json({ error: error.message, code }, error.status);
     }
-    throw error;
+    console.error("[polya-tutor] ownership check failed:", error);
+    return json(
+      { error: "The tutor is unavailable right now. Please try again in a moment.", code: "unavailable" },
+      503,
+    );
   }
 
   // Recent history (newest first) for an existing conversation, then this
@@ -230,7 +234,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
       .eq("course_id", body.course_id)
       .maybeSingle(),
   ]);
-  const mode = (policy?.mode ?? "guided") as PolicyMode;
+  // Not knowing the student's mode means the strictest one, not the default.
+  if (policyError) console.error("[polya-tutor] study mode lookup failed:", policyError.message);
+  const mode = (policyError ? "practice" : policy?.mode ?? "guided") as PolicyMode;
   const studyNote = policy?.instructor_note ?? null; // column name is historical
   const courseName = course?.name ?? "your course";
 
@@ -298,11 +304,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
   // Read photos for the course search and thread title. The answer sees the photos themselves.
   const transcript = await transcribePhotosForSearch(photos.current);
 
-  // Conversation (create if new) + recent history (oldest first for the
-  // model). Stored rows never change, so the history renders byte-identically
-  // turn to turn; the breakpoint on its last message lets the next turn read
-  // it from cache (the third of four breakpoints, after the two system blocks).
-  const conversationId = await ensureConversation(user.id, body, photoTitle(message, transcript));
+  // Recent history, oldest first for the model. Stored rows never change, so
+  // the history renders byte-identically turn to turn; the breakpoint on its
+  // last message lets the next turn read it from cache (the third of four
+  // breakpoints, after the two system blocks).
   const history = withHistoryBreakpoint(
     [...recentRows].reverse().map((row) => ({
       role: row.role as "user" | "assistant",
@@ -317,7 +322,19 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const excludeRoles = mode === "practice" ? ["solution_key"] : [];
   // A photo with no text that couldn't be read still needs something to search on.
   const retrievalQuery = mastery?.phase === "answer" ? mastery.question : searchText(message, transcript) || courseName;
-  const units = focused ?? await retrieve(userClient, body.course_id, retrievalQuery, excludeRoles);
+  // A new conversation is created only once there is something to answer from.
+  let units: RetrievedUnit[];
+  let conversationId: string;
+  try {
+    units = focused ?? await retrieve(userClient, body.course_id, retrievalQuery, excludeRoles);
+    conversationId = await ensureConversation(user.id, body, photoTitle(message, transcript));
+  } catch (error) {
+    console.error("[polya-tutor] turn setup failed:", error);
+    return json(
+      { error: "The tutor is unavailable right now. Please try again in a moment.", code: "unavailable" },
+      503,
+    );
+  }
   const sources = buildSources(units);
 
   // Prompt assembly.
@@ -678,7 +695,7 @@ async function persistMastery(
       return (data?.id as string) ?? null;
     }
     if (verdict) {
-      await service
+      const { error } = await service
         .from("polya_mastery_checks")
         .update({
           verdict,
@@ -687,6 +704,7 @@ async function persistMastery(
           completed_at: new Date().toISOString(),
         })
         .eq("id", args.mastery.checkId!);
+      if (error) throw new Error(error.message);
     }
     // No parseable verdict → leave the check "asked" so the student can retry.
     return args.mastery.checkId;
@@ -704,14 +722,15 @@ async function persist(
   turn: VisualTurn,
 ): Promise<string | null> {
   try {
-    await service.from("polya_messages").insert({
+    const { error: questionError } = await service.from("polya_messages").insert({
       user_id: args.userId,
       conversation_id: args.conversationId,
       role: "user",
       content: args.studentMessage,
       meta: args.photoPaths.length > 0 ? { images: args.photoPaths } : null,
     });
-    const { data } = await service
+    if (questionError) throw new Error(questionError.message);
+    const { data, error } = await service
       .from("polya_messages")
       .insert({
         user_id: args.userId,
@@ -726,6 +745,7 @@ async function persist(
       })
       .select("id")
       .single();
+    if (error) throw new Error(error.message);
     await service
       .from("polya_conversations")
       .update({ last_message_at: new Date().toISOString() })

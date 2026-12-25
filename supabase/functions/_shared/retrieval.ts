@@ -5,11 +5,14 @@ import { dedupeBySignature, roleWeight } from "./rank.ts";
 import { embedQuery, toVectorLiteral } from "./embeddings.ts";
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import type { RetrievedUnit } from "./retrieval-types.ts";
+import { hideStaged } from "./staged-passages.ts";
 
 export type { RetrievedUnit } from "./retrieval-types.ts";
 
 const VECTOR_CANDIDATES = 12;
 const FTS_CANDIDATES = 12;
+// Asked for (the most the searches return), so hiding some still leaves enough.
+const CANDIDATES_ASKED = 24;
 const EVIDENCE_MAX = 8;
 const MIN_VECTOR_SIMILARITY = 0.25; // vector-only hits below this are dropped
 
@@ -35,20 +38,31 @@ export async function retrieve(
       ...scope,
       p_course_id: courseId,
       p_query_embedding: toVectorLiteral(queryEmbedding),
-      p_limit: VECTOR_CANDIDATES,
+      p_limit: CANDIDATES_ASKED,
       p_exclude_roles: excludeRoles,
     }),
     userClient.rpc(forUserId ? "polya_search_units_fts_for_user" : "polya_search_units_fts", {
       ...scope,
       p_course_id: courseId,
       p_query: query,
-      p_limit: FTS_CANDIDATES,
+      p_limit: CANDIDATES_ASKED,
       p_exclude_roles: excludeRoles,
     }),
   ]);
 
-  const vectorHits = (vectorRes.data ?? []) as RetrievedUnit[];
-  const ftsHits = (ftsRes.data ?? []) as RetrievedUnit[];
+  const [vectorShown, ftsShown] = await Promise.all(
+    [vectorRes, ftsRes].map((res) => hideStaged(userClient, (res.data ?? []) as RetrievedUnit[])),
+  );
+  const vectorHits = vectorShown!.slice(0, VECTOR_CANDIDATES);
+  const ftsHits = ftsShown!.slice(0, FTS_CANDIDATES);
+  // One search failing leaves the other's results. With nothing to show for it,
+  // a failure mustn't pass for "the course has nothing on this".
+  for (const [name, res] of [["vector", vectorRes], ["text", ftsRes]] as const) {
+    if (res.error) console.error(`[polya] ${name} search failed:`, res.error.message);
+  }
+  if ((vectorRes.error || ftsRes.error) && vectorHits.length + ftsHits.length === 0) {
+    throw new Error("course search failed");
+  }
   const ftsIds = new Set(ftsHits.map((hit) => hit.unit_id));
 
   // Adapted lexical floor: drop weak vector-only hits unless they also matched
@@ -107,7 +121,8 @@ async function expand(
     const orFilter = neighborKeys
       .map((key) => `and(source_id.eq.${key.source_id},ordinal.eq.${key.ordinal})`)
       .join(",");
-    const { data } = await units().or(orFilter);
+    const { data, error } = await units().or(orFilter);
+    if (error) console.error("[polya] neighbor passages failed:", error.message);
     for (const row of (data ?? []) as unknown as RetrievedUnit[]) {
       if (keep(row)) byId.set(row.unit_id, { ...row, score: 0 });
     }
@@ -115,7 +130,8 @@ async function expand(
 
   // Procedure parent + sibling steps
   if (procedureIds.size > 0) {
-    const { data } = await units().in("procedure_id", Array.from(procedureIds));
+    const { data, error } = await units().in("procedure_id", Array.from(procedureIds));
+    if (error) console.error("[polya] method steps failed:", error.message);
     for (const row of (data ?? []) as unknown as RetrievedUnit[]) {
       if (keep(row)) byId.set(row.unit_id, { ...row, score: 0 });
     }

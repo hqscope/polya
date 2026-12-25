@@ -21,14 +21,18 @@ const FILE = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
 // Allows the rate limiter, owns the course, lists one stored object of
 // `storedSize` bytes, and records every table and storage call.
-function backend(storedSize: number | null): string[] {
+function backend(storedSize: number | null, updateCourse = () => jsonResponse(null, 200)): string[] {
   const calls: string[] = [];
-  setBackend((url, request) => {
+  setBackend(async (url, request) => {
     const auth = authRoute(url, request);
     if (auth) return auth;
     const name = rpcName(url);
     if (name) return jsonResponse(true);
     if (url.pathname === "/rest/v1/polya_courses") {
+      if (request.method === "PATCH") {
+        calls.push(`course ${(await request.json()).import_status}`);
+        return updateCourse();
+      }
       calls.push("select polya_courses");
       return jsonResponse([{ id: COURSE_ID }]);
     }
@@ -104,5 +108,13 @@ Deno.test("a missing or oversized stored file is refused; a good one is register
   response = await handler(addUpload({}));
   assertEquals(response.status, 200);
   assertEquals((await response.json()).source_id, "source-1");
-  assertEquals(calls, ["select polya_courses", "list storage", "POST polya_sources"]);
+  assertEquals(calls, ["select polya_courses", "list storage", "course importing", "POST polya_sources"]);
+});
+
+Deno.test("a course that can't be marked as importing registers nothing", async () => {
+  const calls = backend(1000, () => jsonResponse({ message: "boom" }, 500));
+  const response = await handler(addUpload({}));
+  assertEquals(response.status, 500);
+  await response.body?.cancel();
+  assertEquals(calls.includes("POST polya_sources"), false);
 });

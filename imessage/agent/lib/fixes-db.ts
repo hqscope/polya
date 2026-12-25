@@ -51,10 +51,11 @@ export async function loadActiveFixes(db: SupabaseClient, ownerId: string): Prom
     .select(COLUMNS)
     .eq("user_id", ownerId)
     .in("status", [...ACTIVE_FIX_STATUSES])
-    .order("created_at", { ascending: true })
+    // Newest first, so old fixes that never shipped can't fill the limit and hide newer lessons.
+    .order("created_at", { ascending: false })
     .limit(FIX_LIMITS.maxActive * 3);
   if (error) return failed("load", error);
-  return { ok: true, value: (data ?? []).flatMap((raw) => toFix(raw) ?? []) };
+  return { ok: true, value: (data ?? []).flatMap((raw) => toFix(raw) ?? []).reverse() };
 }
 
 export async function loadFix(db: SupabaseClient, ownerId: string, id: number): Promise<FixesResult<Fix | null>> {

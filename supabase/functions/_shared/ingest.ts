@@ -26,6 +26,7 @@ export interface SourceRow {
   chunks_embedded: number;
   size_bytes?: number | null;
   attempts?: number;
+  claimed_at?: string | null;
   status: string;
   content_sha256?: string | null;
   needs_refresh?: boolean;

@@ -233,7 +233,7 @@ export async function deleteOcrUpload(fileId: string): Promise<void> {
   }
 }
 
-/** Errors that re-queue the batch: OCR rate limits and 5xx, and the import
+/** Errors that re-queue the batch: OCR rate limits, 5xx and network failures, and the import
  * meters' daily-cap and budget errors (import-caps.ts), all `transient: true`. */
 function isTransientError(err: unknown): boolean {
   return typeof err === "object" && err !== null && (err as { transient?: unknown }).transient === true;
@@ -368,9 +368,9 @@ async function ocrWithGemini(
   mimeType: "application/pdf" | "image/jpeg",
   prompt: string,
 ): Promise<string> {
-  const response = await geminiFetchWithRetry(`${GEMINI_ENDPOINT}?key=${GEMINI_KEY}`, {
+  const response = await geminiFetchWithRetry(GEMINI_ENDPOINT, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
     body: JSON.stringify({
       contents: [
         {
@@ -424,7 +424,7 @@ async function firstProvider(
     try {
       return await run();
     } catch (err) {
-      if (err instanceof OcrTransientError) throw err;
+      if (isTransientError(err)) throw err;
       lastError = err;
       console.warn(`[polya-import] ${provider} OCR declined ${what}, trying next provider:`, err);
     }

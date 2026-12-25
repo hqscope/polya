@@ -11,8 +11,9 @@ import { retrieve } from "../_shared/retrieval.ts";
 import { buildSources } from "../_shared/prompts.ts";
 import { service } from "../_shared/service.ts";
 import { claimRateLimit, rateLimitedResponse, withinDailyCap } from "../_shared/rate-limit.ts";
-import { SEARCH_DAILY_BUCKET, SEARCH_DAILY_LIMIT } from "../_shared/polya-rate-limits.ts";
+import { SEARCH_DAILY_BUCKET, SEARCH_DAILY_LIMIT, SEARCH_MAX_BODY_BYTES } from "../_shared/polya-rate-limits.ts";
 import { aiBusyResponse, claimAiBudget, estimateEmbeddingUnits } from "../_shared/ai-budget.ts";
+import { readJsonCapped } from "../_shared/read-json-capped.ts";
 import { checkSearchQuery, SEARCH_QUERY_MAX_CHARS } from "../_shared/search-limits.ts";
 
 interface SearchBody {
@@ -35,7 +36,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
   }
   try {
     const user = await requireAuthUser(request);
-    const body = (await request.json().catch(() => ({}))) as Partial<SearchBody>;
+    const parsed = await readJsonCapped<Partial<SearchBody> | null>(request, SEARCH_MAX_BODY_BYTES);
+    if (!parsed.ok && parsed.code === "too_large") {
+      return json({ error: "That search is too long.", code: "too_large" }, 413);
+    }
+    const body = (parsed.ok ? parsed.value : null) ?? {};
 
     const queryCheck = checkSearchQuery(body.query);
     if (!body.course_id || queryCheck === "missing") {

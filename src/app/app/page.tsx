@@ -37,7 +37,7 @@ export default async function AppHomePage({
 
   // Source counts come pre-aggregated, one row per course
   // (`polya_course_source_counts`, security_invoker), not every source row.
-  const [{ data: courses, error: coursesError }, { data: policies }, counts] =
+  const [{ data: courses, error: coursesError }, { data: policies, error: policiesError }, counts] =
     await Promise.all([
       supabase
         .from("polya_courses")
@@ -113,7 +113,8 @@ export default async function AppHomePage({
       name: course.name,
       meta: [course.code, course.term_name].filter(Boolean).join(" · ") || "Course",
       readiness: readiness(course.id),
-      modeLabel: studyRulesFor(normalizeMode(policyByCourse.get(course.id))).label,
+      // Unread modes show no label, not a wrong "Guided".
+      modeLabel: policiesError ? null : studyRulesFor(normalizeMode(policyByCourse.get(course.id))).label,
     };
   });
 

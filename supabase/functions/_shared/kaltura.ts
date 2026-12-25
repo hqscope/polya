@@ -409,7 +409,8 @@ async function kalturaApi<T>(
     if (code === "SERVICE_FORBIDDEN_TEMPORARY" || /INTERNAL_SERVER/i.test(code)) {
       throw new KalturaTransientError(`Lecture-video API error ${code} (${serviceName}.${action})`);
     }
-    throw new Error(`Lecture-video API error ${code || "unknown"} (${serviceName}.${action}): ${data.message ?? ""}`);
+    // Not data.message: an "Invalid KS" one repeats the session key.
+    throw new Error(`Lecture-video API error ${code || "unknown"} (${serviceName}.${action})`);
   }
   return data as T;
 }
@@ -471,7 +472,8 @@ export async function getMediaEntry(
   try {
     const raw = await kalturaApi<RawMediaEntry>(session, "baseentry", "get", { entryId });
     return toMediaEntry(raw);
-  } catch {
+  } catch (err) {
+    if (err instanceof KalturaTransientError) throw err;
     return null;
   }
 }
@@ -574,6 +576,7 @@ export async function listTranscriptAssets(
       "filter[entryIdEqual]": entryId,
     }).catch((err) => {
       if (err instanceof KalturaTransientError) throw err;
+      console.warn("[polya-import] lecture captions refused:", err instanceof Error ? err.message : err);
       return { objects: [] as RawAsset[] };
     }),
     kalturaApi<{ objects?: RawAsset[] }>(session, "attachment_attachmentasset", "list", {
@@ -581,6 +584,7 @@ export async function listTranscriptAssets(
       "filter[entryIdEqual]": entryId,
     }).catch((err) => {
       if (err instanceof KalturaTransientError) throw err;
+      console.warn("[polya-import] lecture attachments refused:", err instanceof Error ? err.message : err);
       return { objects: [] as RawAsset[] };
     }),
   ]);

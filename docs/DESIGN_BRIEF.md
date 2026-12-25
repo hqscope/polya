@@ -20,8 +20,8 @@ a tutor that:
   moment it came from. Never a black-box answer.
 - **Teaches instead of finishing** — for a "solve this" request it gives a hint, then a step, then a
   worked analogy — not the answer. (The "help ladder.")
-- **Follows the instructor's rules** — a per-course policy (Open / Guided / Practice / Review)
-  visibly changes how much Polya reveals. This is the university-sale story.
+- **Follows the study mode the student chose** — a per-course mode (Open / Guided / Practice /
+  Review) visibly changes how much Polya reveals. Instructors can't set it yet.
 
 The three things above are the **differentiators to elevate** — a design that makes them feel
 first-class beats a prettier ChatGPT clone. The generic-chatbot parts (a text box, streaming bubbles)
@@ -43,7 +43,7 @@ Canvas's own term.) Current tone is warm, plain, second-person.
 | `/app` | The signed-in home: a grid of the student's courses, or an empty state → "Connect Canvas". | Medium |
 | `/app/connect` | 3-step flow: paste Canvas URL+token → pick a course → watch import progress. | Medium-high (first-run; sets the tone) |
 | `/app/courses/[id]` | **THE core screen** — the study chat + source panel. | Highest — this is the product |
-| `/app/courses/[id]/materials` | Instructor policy control + transcript upload + list of imported materials. | Medium (the differentiator lives here) |
+| `/app/courses/[id]/materials` | Study mode control + transcript upload + list of imported materials. | Medium (the differentiator lives here) |
 
 Auth routes (`/auth/login`, `/auth/callback`, `/auth/signout`) are redirect-only, no UI.
 The `/app/*` area is wrapped by a shell layout with a left sidebar (logo, "My courses", "Connect
@@ -101,9 +101,8 @@ Empty state when none. Each card links to `/app/courses/[id]`.
 
 **`/app/courses/[id]/materials`:**
 - **Policy panel** — four modes (Open / Guided / Practice / Review) + an optional free-text "note to
-  the tutor". Writes `polya_course_policies`. Styled as an *instructor* control (the demo flips modes
-  and re-asks to show behavior change). This is the university differentiator — worth making it feel
-  authoritative.
+  the tutor". Writes `polya_course_policies`. This is the *student's* own control (the demo flips
+  modes and re-asks to show behavior change). Copy must not suggest an instructor set it.
 - **Transcript upload** — a file picker (.txt/.json/.vtt/.srt) → uploads → processes. Copy is
   student-facing ("Have a lecture recording? Add its transcript…").
 - **Materials list** — every imported source with a status label (Ready / Working / Scanned—skipped).

@@ -37,7 +37,8 @@ export interface UserTable {
   onDelete: "cascade" | "set null" | "none";
 }
 
-/// Every public table holding a user id, from pg_constraint on 2026-10-03.
+/// Every public table holding a user id, from pg_constraint on 2026-10-03,
+/// plus the Polya tables added in migrations since (a test compares the two).
 /// "cascade" rows go when the auth user goes (directly, or via public.users).
 /// Counted in the dry run; only the "none"/"set null" ones need extra work.
 export const USER_TABLES: readonly UserTable[] = [
@@ -64,6 +65,19 @@ export const USER_TABLES: readonly UserTable[] = [
     "polya_practice_attempts",
     "polya_study_errors",
     "polya_mock_exams",
+    "polya_feedback",
+    "polya_gradescope_connections",
+    "polya_visual_events",
+    "polya_source_ocr_files",
+    "polya_imessage_links",
+    "polya_imessage_check_ins",
+    "polya_imessage_notes",
+    "polya_imessage_reminders",
+    "polya_imessage_assignment_marks",
+    "polya_imessage_assignment_plans",
+    "polya_imessage_reconnect_notices",
+    "polya_imessage_hub_seen",
+    "polya_imessage_fixes",
     "canvas_connection_audit",
   ].map((table) => ({ table, column: "user_id", onDelete: "cascade" as const })),
   // Shared account + Lectra + extension, cascading from auth.users

@@ -6,6 +6,7 @@ import { ownerName, SCOPE_SITE_URL } from "@/lib/seo";
 const FOOTER_LINKS = [
   { href: "/how-it-works", label: "How it works" },
   { href: "/for-instructors", label: "For instructors" },
+  { href: "/connect", label: "ChatGPT and Claude" },
   { href: "/about", label: "About" },
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },

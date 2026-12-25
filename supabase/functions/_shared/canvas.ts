@@ -62,7 +62,8 @@ export function normalizeBaseUrl(raw: string, opts?: NormalizeBaseUrlOptions): s
   if (url.username || url.password) throw new CanvasUrlError();
   if (url.port && !allowInsecure) throw new CanvasUrlError();
 
-  const hostname = url.hostname.toLowerCase();
+  // "localhost." is the same host as "localhost".
+  const hostname = url.hostname.toLowerCase().replace(/\.+$/, "");
   const isIpLike =
     hostname.startsWith("[") || hostname.includes(":") || // IPv6
     /^[0-9.]+$/.test(hostname) || /^0x/i.test(hostname); // IPv4 / numeric forms
@@ -108,16 +109,15 @@ const NAMED_ENTITIES: Record<string, string> = {
   ldquo: "“",
 };
 
+// "" for a code outside Unicode, where String.fromCodePoint throws.
+function fromCode(code: number): string {
+  return code >= 1 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
+}
+
 export function decodeEntities(text: string): string {
   return text
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
-      const code = Number.parseInt(hex, 16);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
-    })
-    .replace(/&#(\d+);/g, (_, dec: string) => {
-      const code = Number.parseInt(dec, 10);
-      return Number.isFinite(code) ? String.fromCodePoint(code) : "";
-    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => fromCode(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec: string) => fromCode(Number.parseInt(dec, 10)))
     .replace(/&([a-z]+);/gi, (match, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? match);
 }
 
@@ -147,6 +147,14 @@ export function normalizeRichText(
   if (!stripped) return null;
   if (stripped.length <= maxChars) return stripped;
   return `${stripped.slice(0, maxChars).trimEnd()}…`;
+}
+
+// True only when Canvas showed the body and it is blank. A locked item comes
+// back without its body (or with a null one), which says nothing about what is
+// in it; a body with only an image or an embed isn't blank either.
+function isEmptied(html: unknown, lockedForUser?: boolean): boolean {
+  return typeof html === "string" && lockedForUser !== true && !stripHtmlToText(html) &&
+    !/<(?:img|iframe|embed|object|video|audio|math|svg)\b/i.test(html);
 }
 
 // Pull Canvas file ids referenced inside a page/assignment HTML body. Recovers
@@ -234,6 +242,8 @@ export interface CanvasAssignmentStub {
   assignmentId: string;
   title: string;
   descriptionHtml: string | null;
+  /** The description is there and blank, not merely withheld (isEmptied). */
+  descriptionEmptied: boolean;
   htmlUrl: string | null;
   dueAt: string | null;
   updatedAt: string | null;
@@ -284,6 +294,8 @@ export interface CanvasFileMeta {
 export class CanvasClient {
   readonly baseUrl: string;
   private readonly token: string;
+  /** True once a list came back with later pages missing (fetchAllPages). */
+  listsIncomplete = false;
 
   constructor(baseUrl: string, accessToken: string, opts?: NormalizeBaseUrlOptions) {
     this.baseUrl = normalizeBaseUrl(baseUrl, opts);
@@ -340,7 +352,9 @@ export class CanvasClient {
     return (await resp.json()) as T;
   }
 
-  // Follows `Link: rel="next"` with a safety cap (port of fetchAllPages).
+  // Follows `Link: rel="next"` with a safety cap (port of fetchAllPages). When
+  // a later page fails, what was read is still returned, and `listsIncomplete`
+  // says the list is short.
   async fetchAllPages<T>(url: string): Promise<T[]> {
     const allItems: T[] = [];
     let nextUrl: string | null = url;
@@ -351,6 +365,9 @@ export class CanvasClient {
       const resp = await this.fetchWithRetry(nextUrl);
       if (!resp.ok) {
         if (allItems.length === 0) throw new CanvasHttpError(resp.status, nextUrl);
+        this.listsIncomplete = true;
+        console.warn(`[polya] Canvas list stopped at page ${page} (${resp.status}); kept ${allItems.length} items from ${url}`);
+        await resp.body?.cancel();
         break;
       }
 
@@ -402,12 +419,12 @@ export class CanvasClient {
   // the processor can scan it for embedded file links and lecture videos.
   async getCourseSyllabusRaw(
     courseId: string,
-  ): Promise<{ text: string | null; html: string | null }> {
+  ): Promise<{ text: string | null; html: string | null; emptied: boolean }> {
     const detail = await this.fetchJson<{ syllabus_body?: string | null }>(
       `${this.baseUrl}/api/v1/courses/${courseId}?include[]=term&include[]=syllabus_body`,
     );
     const html = detail?.syllabus_body ?? null;
-    return { text: normalizeRichText(html), html };
+    return { text: normalizeRichText(html), html, emptied: isEmptied(html) };
   }
 
   // LTI tools reachable from this course (include_parents pulls in the
@@ -586,7 +603,8 @@ export class CanvasClient {
   // Resolve a file by id → title + a token-authenticated download URL. Used for
   // files discovered via modules or embedded in page bodies (whose flat listing
   // may be blocked). The /files/:id/download?download_frd=1 shape is downloaded
-  // with the Bearer header (see downloadFile).
+  // with the Bearer header (see downloadFile). Null means Canvas won't show the
+  // file; a rate limit or outage throws, so the caller can try again.
   async getFileMeta(courseId: string, fileId: string): Promise<CanvasFileMeta | null> {
     interface RawFile {
       display_name?: string;
@@ -599,6 +617,7 @@ export class CanvasClient {
       `${this.baseUrl}/api/v1/courses/${courseId}/files/${fileId}`,
       `${this.baseUrl}/api/v1/files/${fileId}`,
     ];
+    let outage: CanvasHttpError | null = null;
     for (const url of urls) {
       try {
         const file = await this.fetchJson<RawFile>(url);
@@ -612,10 +631,12 @@ export class CanvasClient {
           sizeBytes: typeof file.size === "number" ? file.size : null,
           isPdf: ext === "pdf" || contentType.includes("pdf"),
         };
-      } catch {
+      } catch (error) {
         // try the next URL shape
+        if (error instanceof CanvasHttpError && (error.status === 429 || error.status >= 500)) outage = error;
       }
     }
+    if (outage) throw outage;
     return null;
   }
 
@@ -647,12 +668,12 @@ export class CanvasClient {
   async getPageRaw(
     courseId: string,
     urlSlug: string,
-  ): Promise<{ text: string | null; html: string | null }> {
-    const page = await this.fetchJson<{ body?: string | null }>(
+  ): Promise<{ text: string | null; html: string | null; emptied: boolean }> {
+    const page = await this.fetchJson<{ body?: string | null; locked_for_user?: boolean }>(
       `${this.baseUrl}/api/v1/courses/${courseId}/pages/${encodeURIComponent(urlSlug)}`,
     );
     const html = page?.body ?? null;
-    return { text: normalizeRichText(html), html };
+    return { text: normalizeRichText(html), html, emptied: isEmptied(html, page?.locked_for_user) };
   }
 
   async listAssignments(courseId: string): Promise<CanvasAssignmentStub[]> {
@@ -660,6 +681,7 @@ export class CanvasClient {
       id: number | string;
       name?: string;
       description?: string | null;
+      locked_for_user?: boolean;
       html_url?: string;
       due_at?: string | null;
       updated_at?: string;
@@ -673,6 +695,7 @@ export class CanvasClient {
         assignmentId: String(assignment.id),
         title: String(assignment.name),
         descriptionHtml: assignment.description ?? null,
+        descriptionEmptied: isEmptied(assignment.description, assignment.locked_for_user),
         htmlUrl: assignment.html_url ?? null,
         dueAt: assignment.due_at ?? null,
         updatedAt: assignment.updated_at ?? null,

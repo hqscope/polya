@@ -12,7 +12,7 @@ import { requireStudentId } from "../lib/student.ts";
 
 export default defineTool({
   description:
-    "Saves the student's plan for one assignment: a few dated steps the student will do themselves, which they agreed to. Polya then texts them on each step's day. Saving again replaces the plan (steps they already finished stay done when the wording matches). Pass an empty steps list to remove the plan. Pass the item_key from a check-in or upcoming_assignments when you have it, otherwise the title words. Dates are the student's local dates as YYYY-MM-DD, from today up to the due date.",
+    "Saves the student's plan for one assignment: a few dated steps the student will do themselves, which they agreed to. Polya then texts them on each step's day. Saving again replaces the plan (steps they already finished stay done when the wording matches). Pass an empty steps list to remove the plan. Pass the item_key from a check-in or upcoming_assignments when you have it, otherwise the title words. Dates are the student's local dates as YYYY-MM-DD, from today up to the due date; a step they already finished keeps its own date.",
   inputSchema: z.object({
     item_key: z.string().max(200).optional().describe("The item_key from a check-in or upcoming_assignments."),
     title: z.string().max(200).optional().describe("The assignment's title words, e.g. \"ps 4\"."),

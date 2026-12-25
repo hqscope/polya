@@ -122,7 +122,7 @@ The system prompt has three blocks:
 1. **Charter** (cached) — teach from the course, cite `[n]` only from provided evidence, and follow
    the help ladder: L0 diagnose → L1 hint → L2 one guided step → L3 worked analogy → L4 full
    explanation. Escalate only on shown attempt / explicit request / persistent stuck.
-2. **Policy mode** (cached, per course, set in the instructor panel):
+2. **Policy mode** (cached, per course, set by the student on the materials page):
    `open` L4 freely · `guided` (default) ladder with L3 cap until an attempt is shown ·
    `practice` never reveal before the student commits an answer (L2 cap) · `review` L4 by default
    with full worked solutions.

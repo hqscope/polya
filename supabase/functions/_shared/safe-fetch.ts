@@ -180,8 +180,5 @@ export async function readCapped(response: Response, maxBytes: number): Promise<
   return total === out.byteLength ? out : out.slice(0, total);
 }
 
-/** True when the bytes start with a PDF header. */
-export function looksLikePdf(bytes: Uint8Array): boolean {
-  return bytes.byteLength >= 5 &&
-    bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46 && bytes[4] === 0x2d; // "%PDF-"
-}
+/** Same check as an uploaded PDF, so a file reads the same however it arrives. */
+export { looksLikePdf } from "./upload-checks.ts";

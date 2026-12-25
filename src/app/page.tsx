@@ -41,7 +41,7 @@ const STEPS = [
   {
     num: "03",
     title: "Climb the ladder",
-    body: "Stuck on a problem? Polya starts with a hint, then a step, then a worked example — the full solution when that’s what serves the learning, always within your instructor’s policy.",
+    body: "Stuck on a problem? Polya starts with a hint, then a step, then a worked example — the full solution when that’s what serves the learning. You choose how much help you get in each course.",
   },
 ];
 
@@ -58,8 +58,8 @@ const FEATURES = [
   },
   {
     num: "03",
-    title: "Instructor-controlled",
-    body: "A per-course policy — Open, Guided, Practice, or Review — visibly changes how much Polya reveals. Built to be adopted, not banned.",
+    title: "Lets you set the limits",
+    body: "Pick a study mode for each course — Open, Guided, Practice, or Review — and Polya changes how much it reveals. Switch any time.",
   },
 ];
 
@@ -167,8 +167,8 @@ export default function LandingPage() {
             </a>
           </div>
           <p className="mt-4 text-[12.5px] text-ink3">
-            Works with your school&apos;s Canvas · Governed by your
-            instructor&apos;s policy
+            Works with your school&apos;s Canvas · You choose how much help
+            you get
           </p>
         </section>
 
@@ -265,13 +265,13 @@ export default function LandingPage() {
             <div className="flex flex-col gap-3.5">
               <p className="eyebrow">For instructors &amp; universities</p>
               <h2 className="text-[28px] tracking-[-0.03em] text-balance">
-                Academic help your policies can actually govern.
+                Help that teaches from what you assigned.
               </h2>
               <p className="m-0 max-w-[480px] text-[14px] leading-[1.7] text-pretty text-ink2">
-                Polya tutors from the materials you assigned, in the language
-                you teach with, at the assistance level you choose. Students
-                see the policy in every conversation — and every answer shows
-                its sources.
+                Polya tutors from your course materials, in the language you
+                teach with, and shows its sources. Today students choose the
+                study mode for each course and see it in every conversation.
+                Instructors can&apos;t set it yet.
               </p>
               <div className="mt-1.5 flex items-center gap-4">
                 <Link
@@ -288,10 +288,10 @@ export default function LandingPage() {
             <div className="flex flex-col gap-3 rounded-[11px] border border-line bg-bg p-[18px] shadow-card">
               <div className="flex items-center justify-between">
                 <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">
-                  Assistance policy · CS 3510
+                  Study mode · CS 3510
                 </span>
                 <span className="text-[11px] font-semibold text-accent-ink">
-                  ✓ Saved
+                  Chosen by the student
                 </span>
               </div>
               <div className="flex flex-col gap-1.5">

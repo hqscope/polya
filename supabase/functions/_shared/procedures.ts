@@ -52,11 +52,17 @@ function extractFromPage(page: PageText): ExtractedProcedure[] {
   let run: ProcedureStep[] = [];
   let expected = 1;
   let titleGuess = "";
+  // A short line seen after the open run's last step: the next method's title.
+  let nextTitle = "";
+  // The last step's text may continue on the next line.
+  let stepOpen = false;
 
   const closeRun = () => {
+    let used = false;
     if (run.length >= MIN_STEPS) {
       const impCount = run.filter((step) => looksImperative(step.text)).length;
       if (impCount / run.length >= 0.6) {
+        used = true;
         procedures.push({
           title: titleGuess || run[0]!.text.slice(0, 60),
           pageStart: page.pageNum,
@@ -65,8 +71,11 @@ function extractFromPage(page: PageText): ExtractedProcedure[] {
         });
       }
     }
+    titleGuess = nextTitle || (used ? "" : titleGuess);
+    nextTitle = "";
     run = [];
     expected = 1;
+    stepOpen = false;
   };
 
   for (const line of lines) {
@@ -85,9 +94,17 @@ function extractFromPage(page: PageText): ExtractedProcedure[] {
           expected = num + 1;
         }
       }
-    } else if (run.length === 0 && line.length < 80) {
+      stepOpen = run.length > 0;
+    } else if (run.length === 0) {
       // A short non-numbered line right before a run is a plausible title.
-      titleGuess = line;
+      if (line.length < 80) titleGuess = line;
+    } else if (stepOpen && !/^(\p{Lu}|\d+$)/u.test(line)) {
+      // A wrapped step: the rest of its sentence starts without a capital
+      // (and a bare number is a page number).
+      run[run.length - 1]!.text += ` ${line}`;
+    } else {
+      stepOpen = false;
+      if (line.length < 80) nextTitle = line;
     }
   }
   closeRun();

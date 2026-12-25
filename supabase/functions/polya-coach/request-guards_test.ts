@@ -71,6 +71,7 @@ interface Options {
   conversations?: unknown[];
   messageCount?: number;
   claude?: Response[];
+  policy?: () => Response;
   /** Stored rows for the history query (newest first), and the conversation's row count. */
   history?: unknown[];
   historyTotal?: number;
@@ -118,7 +119,7 @@ function backend(options: Options = {}): Call[] {
       case "GET polya_courses":
         return jsonResponse([{ name: "Stat 134" }]);
       case "GET polya_course_policies":
-        return jsonResponse([]);
+        return options.policy?.() ?? jsonResponse([]);
       case "GET polya_study_topics":
         return jsonResponse(TOPICS);
       case "GET polya_sources":
@@ -421,4 +422,22 @@ Deno.test("history: stepped window, one breakpoint on its last message, three br
     role: "assistant",
     content: [{ type: "text", text: "row 19", cache_control: { type: "ephemeral" } }],
   });
+});
+
+Deno.test("an empty answer ends in an error the student can see, and isn't saved", async () => {
+  const calls = backend({ claude: [claudeStream([], "end_turn")] });
+  const out = await events(await handler(post({ exam_id: EXAM_ID, message: "hi" })));
+  assertEquals(out.find((e) => e.event === "error")?.data.code, "unavailable");
+  assertEquals(out.at(-1)?.event, "done");
+  assertEquals(names(calls).includes("POST polya_messages"), false);
+});
+
+Deno.test("when the study mode can't be read, the turn uses the strictest one", async () => {
+  const calls = backend({
+    policy: () => jsonResponse({ message: "boom" }, 500),
+    claude: [claudeStream([{ text: "Let's start." }], "end_turn")],
+  });
+  await events(await handler(post({ exam_id: EXAM_ID, message: "hi" })));
+  const saved = calls.filter((c) => c.what === "POST polya_messages").map((c) => c.body as { policy_mode?: string });
+  assertEquals(saved.at(-1)?.policy_mode, "practice");
 });

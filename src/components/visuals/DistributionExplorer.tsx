@@ -27,6 +27,31 @@ const FAMILY_NAMES: Record<DistributionExplorerSpec["family"], string> = {
   uniform: "Uniform",
 };
 
+// Keeps what's being typed: "-" and an empty box aren't numbers yet, and
+// turning them into 0 would make a negative number impossible to type.
+function NumberBox({ id, value, step, onChange }: {
+  id: string;
+  value: number;
+  step: number | "any";
+  onChange: (value: number) => void;
+}) {
+  const [text, setText] = useState(String(value));
+  return (
+    <input
+      id={id}
+      type="number"
+      value={text}
+      step={step}
+      onChange={(e) => {
+        setText(e.target.value);
+        if (e.target.value !== "" && Number.isFinite(e.target.valueAsNumber)) onChange(e.target.valueAsNumber);
+      }}
+      onBlur={() => setText(String(value))}
+      className="w-20 rounded border border-line bg-surface px-1.5 py-0.5 text-ink"
+    />
+  );
+}
+
 export default function DistributionExplorer({
   spec,
   callbacks,
@@ -153,28 +178,24 @@ export default function DistributionExplorer({
       {range ? (
         <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink2">
           <label htmlFor={fromId}>From</label>
-          <input
+          <NumberBox
             id={fromId}
-            type="number"
             value={range.from}
             step={discrete ? 1 : "any"}
-            onChange={(e) => {
+            onChange={(from) => {
               interact();
-              setRange({ from: Number(e.target.value), to: range.to });
+              setRange({ from, to: range.to });
             }}
-            className="w-20 rounded border border-line bg-surface px-1.5 py-0.5 text-ink"
           />
           <label htmlFor={toId}>to</label>
-          <input
+          <NumberBox
             id={toId}
-            type="number"
             value={range.to}
             step={discrete ? 1 : "any"}
-            onChange={(e) => {
+            onChange={(to) => {
               interact();
-              setRange({ from: range.from, to: Number(e.target.value) });
+              setRange({ from: range.from, to });
             }}
-            className="w-20 rounded border border-line bg-surface px-1.5 py-0.5 text-ink"
           />
           <output aria-live="polite" className="font-mono text-ink">
             {probability !== null ? `P = ${probability.toFixed(4)}` : ""}

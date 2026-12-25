@@ -387,6 +387,19 @@ describe("collecting from the hub", () => {
     assert.equal(snapshot.failed, 4);
   });
 
+  it("counts Google as unread when its sign-in needs fixing, but not when the hub has no Google", async () => {
+    const collect = (connections: unknown[]) =>
+      collectHubSnapshot(
+        fakeReader({
+          hub_connections: { ok: true, structured: { connections } },
+          canvas_announcements: { ok: true, structured: { announcements: [] } },
+        }).reader,
+        { now: TUE_2PM, calendarUntil: new Date(TUE_2PM.getTime() + 3 * HOUR) },
+      );
+    assert.equal((await collect([{ id: "google", status: "needs_sign_in" }])).failed, 1);
+    assert.equal((await collect([])).failed, 0);
+  });
+
   it("drops mail in threads Noel already replied in, but keeps messages that came after his reply", async () => {
     const at = (hoursAgo: number) => new Date(TUE_2PM.getTime() - hoursAgo * HOUR).toISOString();
     const inbox = {
@@ -534,6 +547,15 @@ function harness(options: {
 }
 
 describe("one digest pass", () => {
+  it("marks the brief incomplete when the assignments couldn't be loaded", async () => {
+    const run = harness({});
+    run.deps.loadAssignments = async () => {
+      throw new Error("db down");
+    };
+    await processHubDigest(run.deps, TUE_8AM);
+    assert.match(run.sent[0]!.message, /couldn't be read this time/);
+  });
+
   it("does nothing until the hub is configured, and only for its owner", async () => {
     assert.equal(hubOwner({}), null);
     assert.equal(hubOwner({ NOEL_HUB_POLYA_USER_ID: OWNER, NOEL_HUB_TOKEN: "t".repeat(40) })?.ownerId, OWNER);

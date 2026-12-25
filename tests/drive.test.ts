@@ -365,3 +365,15 @@ test("auditDriveClient writes a row before each read and fails closed without on
   assert.equal(api.calls.length, calls, "no audit row, no read");
   await assert.rejects(client.fetchPdf("not a drive id"), DriveNotFoundError);
 });
+
+test("every request to Google has a time limit, and running out of time is retryable", async () => {
+  const signals: unknown[] = [];
+  const slow = async (_url: string, init?: RequestInit): Promise<Response> => {
+    signals.push(init?.signal);
+    throw new DOMException("timed out", "TimeoutError");
+  };
+  const retryable = (error: { transient?: boolean }) => error.transient === true;
+  await assert.rejects(createDriveClient(slow, "access").fetchPdf(ID), retryable);
+  await assert.rejects(refreshAccessToken(slow, { clientId: "id", clientSecret: "test" }, "refresh"), retryable);
+  assert.ok(signals.length >= 2 && signals.every((s) => s instanceof AbortSignal));
+});

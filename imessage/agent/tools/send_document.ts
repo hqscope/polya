@@ -32,7 +32,11 @@ export default defineTool({
     if (Array.isArray(pick)) {
       return pick.length === 0
         ? { status: "not_found", message: "No PDF in the student's courses matches that. Ask which document they mean, or search first." }
-        : { status: "not_found", message: "Several documents match. Ask which one.", candidates: pick.map((d) => d.title) };
+        : {
+            status: "not_found",
+            message: "Several documents match. Ask which one by title, then call again with its source_id.",
+            candidates: pick.map((d) => ({ title: d.title, source_id: d.id })),
+          };
     }
     if (page && pick.page_count && page > pick.page_count) {
       return { status: "no_page", message: `${pick.title} has ${pick.page_count} pages.` };

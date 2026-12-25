@@ -19,7 +19,7 @@ export default defineTool({
       .min(1)
       .max(4)
       .describe(
-        "The student's answer to each part, in order (part a first), as they gave it. For one choice, its number; for several, like \"1, 3\"; for a number, what they typed.",
+        "The student's answer to each part, in order (part a first), as they gave it. For one choice, its number in the list, never its text; a bare number from the student is the choice's number. For several, their numbers, like \"1, 3\"; for a number, what they typed.",
       ),
   }),
   label: { start: () => "Checking your answer" },

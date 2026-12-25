@@ -48,7 +48,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Is Polya free?",
     answer:
-      "Polya is free to start. Sign in with Google, connect your school’s Canvas, and study with your courses.",
+      "Yes. Polya is free for students. Sign in with Google, connect your school’s Canvas, and study with your courses.",
   },
   {
     question: "Who made Polya?",

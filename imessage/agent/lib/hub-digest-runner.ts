@@ -112,8 +112,10 @@ export async function processHubDigest(deps: HubDigestDeps, now: Date): Promise<
 
   if (wantBrief) {
     const { shown, claimOnly } = briefItems(selectDigestItems(candidates, seen, Number.POSITIVE_INFINITY));
+    let assignmentsFailed = false;
     const assignments = await deps.loadAssignments(userId, now, timezone).catch((error: unknown) => {
       deps.logError?.("couldn't load assignments for the morning brief", { error: errorMessage(error) });
+      assignmentsFailed = true;
       return [] as BriefAssignment[];
     });
     const won = await deps.claim(userId, [todayKey, ...shown.map((item) => item.key), ...claimOnly.map((item) => item.key)], now);
@@ -131,7 +133,7 @@ export async function processHubDigest(deps: HubDigestDeps, now: Date): Promise<
       events: todaysEvents(snapshot.events, now, timezone),
       assignments: assignments.slice(0, DIGEST_RULES.briefMaxAssignments),
       items,
-      incomplete: snapshot.failed > 0,
+      incomplete: snapshot.failed > 0 || assignmentsFailed,
     });
     await sendOrRelease(deps, threadId, userId, message, claimed);
     return { ...counts, status: "sent", kind: "morning-brief", items: claimed.length - 1 };

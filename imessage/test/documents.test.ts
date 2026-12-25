@@ -22,6 +22,14 @@ describe("send_document matching", () => {
     assert.equal((pickDocument(rows, "lecture") as DocumentMatch[]).length, 2);
     assert.deepEqual(pickDocument(rows, "quantum"), []);
   });
+  it("picks an exact title next to longer ones that contain it", () => {
+    const course = [doc("m", "Midterm 1.pdf"), doc("s", "Midterm 1 Solutions.pdf"), doc("l", "Lecture 4.pdf"), doc("d", "Lecture 4 Slides.pdf")];
+    assert.equal((pickDocument(course, "midterm 1") as DocumentMatch).id, "m");
+    assert.equal((pickDocument(course, "Midterm 1.pdf") as DocumentMatch).id, "m");
+    assert.equal((pickDocument(course, "midterm 1 solutions") as DocumentMatch).id, "s");
+    assert.equal((pickDocument(course, "lecture 4 slides") as DocumentMatch).id, "d");
+    assert.equal((pickDocument(course, "the midterm") as DocumentMatch[]).length, 2);
+  });
   it("names the attachment", () => {
     assert.equal(attachmentName("Lecture-04-Wed-Sept-2.pdf", 7), "Lecture-04-Wed-Sept-2-p7.pdf");
     assert.equal(attachmentName("Week 2 Lab 1 Handout.pdf", null), "Week-2-Lab-1-Handout.pdf");

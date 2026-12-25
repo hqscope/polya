@@ -195,7 +195,11 @@ async function handleDisconnect(userId: string, connectionId?: string): Promise<
   if (connectionId) {
     query = query.eq("id", connectionId);
   }
-  const { data: removed } = await query.select("id, base_url");
+  const { data: removed, error } = await query.select("id, base_url");
+  if (error) {
+    console.error("[polya-canvas] disconnect failed:", error.message);
+    return json({ error: "Couldn't disconnect Canvas. Please try again.", code: "internal" }, 500);
+  }
   for (const row of (removed ?? []) as Array<{ id: string; base_url: string }>) {
     await startTokenUse({
       userId,

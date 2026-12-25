@@ -6,6 +6,7 @@ import {
   daysUntilExam,
   describeExamDate,
   EXAM_PREFIX,
+  examFactsView,
   examItemKey,
   formatExamHandOff,
   isExamItemKey,
@@ -127,6 +128,15 @@ describe("exam hand-off", () => {
     assert.doesNotMatch(message, /today's plan/);
     assert.match(message, /mock exams: 1 handed in, best 72%/);
     assert.match(message, new RegExp(`exam_id: ${EXAM_A}$`));
+  });
+
+  it("says when mistakes and mock exams couldn't be read, instead of none", () => {
+    const unread: ExamFacts = { ...facts, mistakes: null, mocksHandedIn: null, bestMockScore: null };
+    const text = formatExamHandOff("exam_soon", unread, pacific(10, 20), TZ);
+    assert.match(text, /open mistakes: couldn't be checked this time/);
+    assert.match(text, /mock exams: couldn't be checked this time/);
+    assert.doesNotMatch(text, /none handed in/);
+    assert.equal(examFactsView(unread, pacific(10, 20), TZ).open_mistakes, "couldn't be checked this time");
   });
 
   it("a week out carries the plan, not mistakes or formulas", () => {

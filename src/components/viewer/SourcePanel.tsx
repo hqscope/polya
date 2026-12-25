@@ -15,9 +15,15 @@ interface Props {
   backLabel?: string;
 }
 
+// Links to a stored file last five minutes, so the ones a student can still
+// click are renewed before that.
+const LINK_SECONDS = 300;
+const RENEW_MS = 4 * 60_000;
+
 interface SourceMeta {
   origin: string;
   canvas_url: string | null;
+  storage_path: string | null;
 }
 
 // Reset the viewer synchronously when a different citation replaces it. A
@@ -31,6 +37,9 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
   const [meta, setMeta] = useState<SourceMeta | null>(null);
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  // What "Open the PDF" and "Open the photo" point to. Kept apart from the
+  // address on show, so renewing it doesn't reload the page being read.
+  const [freshLink, setFreshLink] = useState<string | null>(null);
   const [bodyText, setBodyText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { source_id: sourceId, unit_id: unitId, page_start: startPage } = source;
@@ -59,14 +68,14 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
         // A photo the student added: show the photo itself.
         const { data: signed } = await supabase.storage
           .from("polya_documents")
-          .createSignedUrl(row.storage_path, 300);
+          .createSignedUrl(row.storage_path, LINK_SECONDS);
         if (signal.aborted) return;
         if (signed?.signedUrl) setPhotoUrl(signed.signedUrl);
         else setError("Couldn't load the photo.");
       } else if (row.source_kind === "pdf" && row.storage_path) {
         const { data: signed } = await supabase.storage
           .from("polya_documents")
-          .createSignedUrl(row.storage_path, 300);
+          .createSignedUrl(row.storage_path, LINK_SECONDS);
         if (signal.aborted) return;
         if (signed?.signedUrl) {
           const page = startPage ?? 1;
@@ -89,6 +98,32 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
     });
     return () => controller.abort();
   }, [sourceId, startPage, unitId]);
+
+  const storedPath = signedUrl || photoUrl ? meta?.storage_path : null;
+  useEffect(() => {
+    if (!storedPath) return;
+    let live = true;
+    let renewedAt = Date.now();
+    const renew = async () => {
+      const { data } = await createBrowserSupabaseClient().storage
+        .from("polya_documents")
+        .createSignedUrl(storedPath, LINK_SECONDS);
+      if (!live || !data?.signedUrl) return;
+      renewedAt = Date.now();
+      setFreshLink(data.signedUrl);
+    };
+    const timer = setInterval(() => void renew(), RENEW_MS);
+    // Timers sleep with the tab, so catch up when the student comes back.
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && Date.now() - renewedAt >= RENEW_MS) void renew();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      live = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [storedPath]);
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -164,7 +199,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
         <div className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t border-line-soft px-3.5 py-2.5">
           {signedUrl ? (
             <a
-              href={signedUrl}
+              href={freshLink ? `${freshLink}#page=${startPage ?? 1}&view=FitH` : signedUrl}
               target="_blank"
               rel="noreferrer"
               className="text-[12px] font-semibold"
@@ -173,7 +208,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
             </a>
           ) : null}
           {photoUrl ? (
-            <a href={photoUrl} target="_blank" rel="noreferrer" className="text-[12px] font-semibold">
+            <a href={freshLink ?? photoUrl} target="_blank" rel="noreferrer" className="text-[12px] font-semibold">
               Open the photo ↗
             </a>
           ) : null}

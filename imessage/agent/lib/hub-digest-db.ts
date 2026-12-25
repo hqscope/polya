@@ -9,6 +9,7 @@ import { serviceDb } from "./db.ts";
 import { DIGEST_SENT_PREFIX, type BriefAssignment } from "./hub-digest.ts";
 import { assignmentView } from "./reminders.ts";
 import { loadMarks, loadStudentAssignments } from "./reminders-db.ts";
+import { errorMessage } from "./text.ts";
 
 const TABLE = "polya_imessage_hub_seen";
 const BRIEF_ASSIGNMENT_DAYS = 3;
@@ -82,6 +83,10 @@ export async function releaseHubItems(userId: string, keys: readonly string[]): 
 export async function loadBriefAssignments(userId: string, now: Date, timezone: string): Promise<BriefAssignment[]> {
   const { items } = await loadStudentAssignments(userId, now, new Date(now.getTime() + BRIEF_ASSIGNMENT_DAYS * 86_400_000));
   // Marks only add "student said it's done"; without them the list still works.
-  const marks = (await loadMarks(userId, items.flatMap((item) => item.keys)).catch(() => null)) ?? [];
+  const marks =
+    (await loadMarks(userId, items.flatMap((item) => item.keys)).catch((error: unknown) => {
+      console.error("[polya digest] couldn't load assignment marks for the brief", { error: errorMessage(error) });
+      return null;
+    })) ?? [];
   return items.map((item) => assignmentView(item, marks, now, timezone)).filter((view) => !FINISHED.has(view.submission));
 }

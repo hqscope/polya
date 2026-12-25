@@ -29,11 +29,11 @@ built and verified against the shared backend.
    test." Polya retrieves the numbered method from the slides and steps through
    it — the professor's own procedure, not a generic internet answer.
 
-5. **The instructor's guardrails.** Open **Course materials → Assistance
-   policy.** Flip **Guided → Open → Practice** and re-ask the same question:
+5. **The student's study mode.** Open **Course materials → Study
+   mode.** Flip **Guided → Open → Practice** and re-ask the same question:
    - *Open* gives the full walkthrough.
    - *Practice* refuses to reveal and makes the student commit an answer first.
-   This is the university sale: a sanctioned AI whose pedagogy faculty control.
+   Students choose the mode today. Instructors can't set it yet, so don't say they can.
 
 ## Reproducible verification (no Canvas needed)
 

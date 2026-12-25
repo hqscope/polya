@@ -42,6 +42,17 @@ import {
 } from "./kaltura.ts";
 import { parseTranscript } from "./transcripts.ts";
 import { extractProcedures } from "./procedures.ts";
+import {
+  beginRebuild,
+  clearPastCursor,
+  finishRebuild,
+  holdLease,
+  LeaseLostError,
+  settle,
+  STAGED,
+  swapIn,
+  updateSource,
+} from "./replace-passages.ts";
 import { embedAndInsertTranscript, embedAndInsertProcedures } from "./ingest-extra.ts";
 import type { DriveReader } from "./drive-grant.ts";
 import { newDriveReader } from "./drive-grant-store.ts";
@@ -70,7 +81,7 @@ const GAVE_UP_MESSAGE = "We couldn't finish reading this after several tries. It
 // Columns advance() needs off a claimed source. Exported so the background
 // pump's batch claim projects the same shape as processOneStep's single claim.
 export const SOURCE_COLUMNS =
-  "id, user_id, course_id, origin, source_kind, canvas_id, title, folder_path, module_name, canvas_url, storage_path, content_role, page_count, pages_parsed, chunks_embedded, size_bytes, attempts, status, content_sha256, needs_refresh, due_at";
+  "id, user_id, course_id, origin, source_kind, canvas_id, title, folder_path, module_name, canvas_url, storage_path, content_role, page_count, pages_parsed, chunks_embedded, size_bytes, attempts, claimed_at, status, content_sha256, needs_refresh, due_at";
 
 export interface ProcessResult {
   done: boolean;
@@ -93,6 +104,15 @@ export interface Connection {
   access_token: string;
   // Local-only escape hatch for the mock-Canvas integration test.
   allow_insecure?: boolean;
+}
+
+/** A database read failed partway through a step: retry it, never act on the missing answer. */
+class ImportLookupError extends Error {
+  readonly transient = true;
+  constructor(what: string, detail: string) {
+    super(`${what} lookup failed: ${detail}`);
+    this.name = "ImportLookupError";
+  }
 }
 
 // Per-pump-invocation state shared across the sources advanced in one run.
@@ -160,21 +180,39 @@ export async function advanceClaimedSource(
   connection: Connection | null,
   ctx?: AdvanceContext,
 ): Promise<ProcessResult> {
+  try {
+    return await advanceAndRecord(source, connection, ctx);
+  } catch (err) {
+    if (!(err instanceof LeaseLostError)) throw err;
+    // Whoever has it now records the outcome.
+    console.warn(`[polya-import] ${err.message}`);
+    return { done: false, source_id: source.id, status: "retrying", retry_after_ms: 400 };
+  }
+}
+
+async function advanceAndRecord(
+  source: SourceRow,
+  connection: Connection | null,
+  ctx?: AdvanceContext,
+): Promise<ProcessResult> {
   // The claim counts a lease that ran out as an attempt (a worker died on
   // this source). One that keeps doing so is given up on, or its course
   // would stay "importing" forever.
   if ((source.attempts ?? 0) >= MAX_ATTEMPTS) {
     console.error(`[polya-import] source ${source.id} gave up after ${source.attempts} attempts`);
-    await failSource(source.id, GAVE_UP_MESSAGE);
+    await failSource(source, GAVE_UP_MESSAGE);
     return { done: false, source_id: source.id, status: "failed" };
   }
   try {
     const status = await advance(source, connection, ctx);
     // Release the lease so a still-in-progress source (e.g. a PDF mid-parse) can
-    // be re-claimed on the very next pump cycle.
-    await service.from("polya_sources").update({ claimed_at: null }).eq("id", source.id);
+    // be re-claimed on the very next pump cycle. The step worked, so earlier
+    // failures no longer count: a long scan may hit many rate limits in all.
+    await holdLease(source);
+    await service.from("polya_sources").update({ claimed_at: null, attempts: 0 }).eq("id", source.id);
     return { done: false, source_id: source.id, status };
   } catch (err) {
+    if (err instanceof LeaseLostError) throw err;
     if (err instanceof CanvasAuthError) {
       if (connection) {
         await service
@@ -183,14 +221,14 @@ export async function advanceClaimedSource(
           .eq("user_id", source.user_id)
           .eq("base_url", connection.base_url);
       }
-      await failSource(source.id, "Your Canvas access token stopped working.");
+      await failSource(source, "Your Canvas access token stopped working.");
       return { done: false, source_id: source.id, status: "failed", canvas_auth: true };
     }
 
     // Over the Lectra storage quota (4.3): nothing was stored. Fail the source
     // with the storage-full message; "retry failed" re-queues it once there's room.
     if (err instanceof StorageFullError) {
-      await failSource(source.id, STORAGE_FULL_MESSAGE);
+      await failSource(source, STORAGE_FULL_MESSAGE);
       return { done: false, source_id: source.id, status: "failed" };
     }
 
@@ -207,6 +245,7 @@ export async function advanceClaimedSource(
         `[polya-import] transient on ${source.id} (attempt ${attempts}, retry in ${Math.round(backoff / 1000)}s):`,
         errMessage(err),
       );
+      await holdLease(source);
       await service
         .from("polya_sources")
         .update({
@@ -228,7 +267,7 @@ export async function advanceClaimedSource(
 
     console.error(`[polya-import] source ${source.id} failed:`, err);
     await failSource(
-      source.id,
+      source,
       isTransient(err)
         ? "We couldn't finish reading this after several tries — it may be a rate limit. Try again later."
         : errMessage(err).slice(0, 400),
@@ -242,11 +281,13 @@ export async function advanceClaimedSource(
 // source is terminal; otherwise the remaining sources are leased mid-backoff, so
 // wait until the soonest lease expires and let the client re-pump.
 export async function finishOrWait(userId: string, courseId: string): Promise<ProcessResult> {
-  const { data } = await service
+  const { data, error } = await service
     .from("polya_sources")
     .select("status, claimed_at, next_attempt_at")
     .eq("user_id", userId)
     .eq("course_id", courseId);
+  // Without the rows there's no telling whether anything is still waiting.
+  if (error) throw new ImportLookupError("pending sources", error.message);
 
   const rows = (data ?? []) as Array<{
     status: string;
@@ -259,13 +300,14 @@ export async function finishOrWait(userId: string, courseId: string): Promise<Pr
 
   if (pending.length === 0) {
     // Only the transition to complete emits the event (not every idle poll).
-    const { data: updated } = await service
+    const { data: updated, error: updateError } = await service
       .from("polya_courses")
       .update({ import_status: "complete", imported_at: new Date().toISOString() })
       .eq("id", courseId)
       .eq("user_id", userId)
       .neq("import_status", "complete")
       .select("id");
+    if (updateError) throw new Error(`course completion failed: ${updateError.message}`);
     if ((updated ?? []).length > 0) {
       const counts: Record<string, number> = {};
       for (const row of rows) counts[row.status] = (counts[row.status] ?? 0) + 1;
@@ -360,6 +402,8 @@ async function advance(
   connection: Connection | null,
   ctx?: AdvanceContext,
 ): Promise<string> {
+  // Every new passage is written; what's left is putting them in place.
+  if (source.status === "embedding") return await swapIn(source);
   // Lecture videos: before their transcript exists in storage, fetch it from
   // the media gallery. Once stored, the row carries a real transcript_* kind
   // and a storage_path, so it falls through to advanceTranscript below.
@@ -371,14 +415,16 @@ async function advance(
   if (source.source_kind === "image") return await advanceImage(source);
   if (source.source_kind === "html") return await advanceHtml(source, connection);
   if (source.source_kind.startsWith("transcript_")) return await advanceTranscript(source);
-  await failSource(source.id, `Unsupported source kind: ${source.source_kind}`);
+  await failSource(source, `Unsupported source kind: ${source.source_kind}`);
   return "failed";
 }
 
 // PDF: queued -> fetch bytes to storage + read page count -> parsing;
 // parsing -> extract next page batch, chunk+embed, bump cursor -> ready.
 // A queued source with needs_refresh re-fetches its bytes, hash-compares, and
-// rebuilds its units only when the content actually changed.
+// rebuilds its units only when the content actually changed. The old units (and
+// the stored file) stay until the new file has opened as a PDF, and the units
+// until every page of it is read (replace-passages.ts).
 async function advancePdf(
   source: SourceRow,
   connection: Connection | null,
@@ -400,7 +446,7 @@ async function advancePdf(
       // recorded, the lease expires, and the same file is claimed again ahead
       // of everything queued behind it.
       if ((source.size_bytes ?? 0) > MAX_UPLOAD_BYTES) {
-        await failSource(source.id, UPLOAD_TOO_LARGE_MESSAGE);
+        await failSource(source, UPLOAD_TOO_LARGE_MESSAGE);
         return "failed";
       }
       const bytes = fromWeb
@@ -410,40 +456,34 @@ async function advancePdf(
         }).downloadFile(source.canvas_url!);
       // Size unknown until fetched (course-website files) or misreported.
       if (bytes.byteLength > MAX_UPLOAD_BYTES) {
-        await failSource(source.id, UPLOAD_TOO_LARGE_MESSAGE);
+        await failSource(source, UPLOAD_TOO_LARGE_MESSAGE);
         return "failed";
       }
       const sha = await sha256Hex(bytes);
-      if (refreshing && unchangedOutput(source, sha)) {
-        // Timestamp moved but bytes didn't — keep the existing units.
-        await service
-          .from("polya_sources")
-          .update({ needs_refresh: false, status: "ready" })
-          .eq("id", source.id);
-        return "ready";
+      // Timestamp moved but bytes didn't — keep the existing units.
+      if (refreshing && unchangedOutput(source, sha)) return await keepUnchanged(source);
+      const info = await openPdf(bytes);
+      if (!info) {
+        await failSource(source, UPLOAD_NOT_PDF_MESSAGE);
+        return "failed";
       }
-      if (refreshing) await clearSourceOutput(source.id);
+      await beginRebuild(source);
       const storagePath = source.storage_path ?? storageKeyFor(source, "pdf");
       await uploadToStorage(source.user_id, storagePath, bytes, "application/pdf");
-      const info = await getPdfInfo(bytes);
-      await service
-        .from("polya_sources")
-        .update({
-          storage_path: storagePath,
-          content_sha256: sha,
-          size_bytes: bytes.byteLength,
-          page_count: info.totalPages,
-          status: "parsing",
-          pages_parsed: 0,
-          chunks_embedded: 0,
-          needs_refresh: false,
-        })
-        .eq("id", source.id);
+      await updateSource(source, {
+        storage_path: storagePath,
+        content_sha256: sha,
+        size_bytes: bytes.byteLength,
+        page_count: info.totalPages,
+        status: "parsing",
+        pages_parsed: 0,
+        needs_refresh: false,
+      });
       return "parsing";
     }
 
     if (!source.storage_path) {
-      await failSource(source.id, "No way to fetch this file.");
+      await failSource(source, "No way to fetch this file.");
       return "failed";
     }
     // Fixture / uploaded / extension-registered PDF: bytes already in storage.
@@ -452,35 +492,29 @@ async function advancePdf(
     // A student's own upload is only as trustworthy as its name: refuse
     // anything that isn't a PDF before the parser sees it.
     if (studentFile && !looksLikePdf(new Uint8Array(bytes))) {
-      await failSource(source.id, UPLOAD_NOT_PDF_MESSAGE);
+      await failSource(source, UPLOAD_NOT_PDF_MESSAGE);
       return "failed";
     }
     const sha = await sha256Hex(bytes);
-    if (refreshing && unchangedOutput(source, sha)) {
-      await service
-        .from("polya_sources")
-        .update({ needs_refresh: false, status: "ready" })
-        .eq("id", source.id);
-      return "ready";
-    }
-    if (refreshing) await clearSourceOutput(source.id);
-    const info = await getPdfInfo(bytes);
-    if (studentFile && info.totalPages > MAX_UPLOAD_PAGES) {
-      await failSource(source.id, UPLOAD_TOO_MANY_PAGES_MESSAGE);
+    if (refreshing && unchangedOutput(source, sha)) return await keepUnchanged(source);
+    const info = await openPdf(bytes);
+    if (!info) {
+      await failSource(source, UPLOAD_NOT_PDF_MESSAGE);
       return "failed";
     }
-    await service
-      .from("polya_sources")
-      .update({
-        content_sha256: sha,
-        size_bytes: bytes.byteLength,
-        page_count: info.totalPages,
-        status: "parsing",
-        pages_parsed: 0,
-        chunks_embedded: 0,
-        needs_refresh: false,
-      })
-      .eq("id", source.id);
+    if (studentFile && info.totalPages > MAX_UPLOAD_PAGES) {
+      await failSource(source, UPLOAD_TOO_MANY_PAGES_MESSAGE);
+      return "failed";
+    }
+    await beginRebuild(source);
+    await updateSource(source, {
+      content_sha256: sha,
+      size_bytes: bytes.byteLength,
+      page_count: info.totalPages,
+      status: "parsing",
+      pages_parsed: 0,
+      needs_refresh: false,
+    });
     return "parsing";
   }
 
@@ -521,6 +555,7 @@ async function advancePdf(
     }
   }
 
+  await clearPastCursor(source);
   const inserted = await embedAndInsertChunks(source, chunksFromPages(pages), source.chunks_embedded);
 
   // Extract procedures from this page batch (numbered-method decks).
@@ -534,21 +569,20 @@ async function advancePdf(
   const pagesParsed = range.done ? source.page_count : range.nextPage - 1;
 
   if (!range.done) {
-    await service
-      .from("polya_sources")
-      .update({ pages_parsed: pagesParsed, chunks_embedded: chunksEmbedded, status: "parsing" })
-      .eq("id", source.id);
+    await holdLease(source);
+    await updateSource(source, { pages_parsed: pagesParsed, chunks_embedded: chunksEmbedded, status: "parsing" });
     return "parsing";
   }
 
   // Done with every page. If nothing at all was extractable (OCR off, or it
   // produced no text on any page), flag needs_ocr so it's visible rather than
   // silently empty; otherwise ready.
-  const status = chunksEmbedded === 0 && source.page_count > 0 ? "needs_ocr" : "ready";
-  await service
-    .from("polya_sources")
-    .update({ pages_parsed: pagesParsed, chunks_embedded: chunksEmbedded, status })
-    .eq("id", source.id);
+  const status = await finishRebuild(
+    source,
+    chunksEmbedded,
+    { pages_parsed: pagesParsed },
+    source.page_count > 0 ? "needs_ocr" : "ready",
+  );
   // Every batch is read: drop the large file's kept OCR upload.
   if (bytes.byteLength > LARGE_PDF_BYTES) await releaseOcrFiles(service, [source.id]);
   return status;
@@ -560,24 +594,20 @@ async function advancePdf(
 // work so a daily cap re-queues it instead of failing it.
 async function advanceImage(source: SourceRow): Promise<string> {
   if (!source.storage_path) {
-    await failSource(source.id, "No way to fetch this file.");
+    await failSource(source, "No way to fetch this file.");
     return "failed";
   }
   const bytes = await downloadFromStorage(source.storage_path);
   if (!looksLikeJpeg(new Uint8Array(bytes))) {
-    await failSource(source.id, UPLOAD_NOT_IMAGE_MESSAGE);
+    await failSource(source, UPLOAD_NOT_IMAGE_MESSAGE);
     return "failed";
   }
   if (bytes.byteLength > MAX_IMAGE_UPLOAD_BYTES) {
-    await failSource(source.id, IMAGE_TOO_LARGE_MESSAGE);
+    await failSource(source, IMAGE_TOO_LARGE_MESSAGE);
     return "failed";
   }
   const sha = await sha256Hex(bytes);
-  if (source.needs_refresh && unchangedOutput(source, sha)) {
-    await service.from("polya_sources").update({ needs_refresh: false, status: "ready" }).eq("id", source.id);
-    return "ready";
-  }
-  if (source.needs_refresh || source.chunks_embedded > 0) await clearSourceOutput(source.id);
+  if (source.needs_refresh && unchangedOutput(source, sha)) return await keepUnchanged(source);
 
   await chargeImportUnits(service, source.user_id, "pages", 1);
   let pages: PageText[] = [];
@@ -588,24 +618,18 @@ async function advanceImage(source: SourceRow): Promise<string> {
     if (text) pages = [{ pageNum: 1, text }];
   }
 
-  const inserted = await embedAndInsertChunks(source, chunksFromPages(pages), 0);
-  const procedureUnits = await embedAndInsertProcedures(source, extractProcedures(pages), inserted);
-  const chunksEmbedded = inserted + procedureUnits;
+  // The photo is read: only now do its new passages go in.
+  await beginRebuild(source);
+  const start = source.chunks_embedded;
+  const inserted = await embedAndInsertChunks(source, chunksFromPages(pages), start);
+  const procedureUnits = await embedAndInsertProcedures(source, extractProcedures(pages), start + inserted);
   // No readable text: flag it so it's visible rather than silently empty.
-  const status = chunksEmbedded === 0 ? "needs_ocr" : "ready";
-  await service
-    .from("polya_sources")
-    .update({
-      content_sha256: sha,
-      size_bytes: bytes.byteLength,
-      page_count: 1,
-      pages_parsed: 1,
-      chunks_embedded: chunksEmbedded,
-      needs_refresh: false,
-      status,
-    })
-    .eq("id", source.id);
-  return status;
+  return await finishRebuild(
+    source,
+    start + inserted + procedureUnits,
+    { content_sha256: sha, size_bytes: bytes.byteLength, page_count: 1, pages_parsed: 1, needs_refresh: false },
+    "needs_ocr",
+  );
 }
 
 // Merge text-layer pages with OCR'd pages, ordered by page number.
@@ -618,6 +642,9 @@ function mergePages(textPages: PageText[], ocrPages: PageText[]): PageText[] {
 async function advanceHtml(source: SourceRow, connection: Connection | null): Promise<string> {
   let text: string | null = null;
   let rawHtml: string | null = null;
+  // Canvas showed the item and it is blank. Anything else without text (locked,
+  // missing, not read) keeps what is saved.
+  let emptied = false;
 
   if (source.storage_path) {
     const bytes = await downloadFromStorage(source.storage_path);
@@ -632,15 +659,21 @@ async function advanceHtml(source: SourceRow, connection: Connection | null): Pr
       const raw = await client.getPageRaw(courseId, source.canvas_id);
       text = raw.text;
       rawHtml = raw.html;
+      emptied = raw.emptied;
     } else if (source.origin === "canvas_syllabus") {
       const raw = await client.getCourseSyllabusRaw(courseId);
       text = raw.text;
       rawHtml = raw.html;
+      emptied = raw.emptied;
     } else if (source.origin === "canvas_assignment" && source.canvas_id) {
       const assignments = await client.listAssignments(courseId);
       const match = assignments.find((a) => a.assignmentId === source.canvas_id);
+      // It may be in the part of the list that didn't load: try again, unless
+      // there are saved passages to keep.
+      if (!match && client.listsIncomplete && source.chunks_embedded === 0) throw new ImportLookupError("assignment", "Canvas list was cut short");
       rawHtml = match?.descriptionHtml ?? null;
       text = match ? normalizeRichText(match.descriptionHtml) : null;
+      emptied = match?.descriptionEmptied ?? false;
     }
 
     // Pull in PDFs and lecture videos linked inside a page/assignment/syllabus
@@ -652,7 +685,7 @@ async function advanceHtml(source: SourceRow, connection: Connection | null): Pr
     }
   }
 
-  return await finishTextSource(source, text);
+  return await finishTextSource(source, text, emptied);
 }
 
 // Course-website page (or notebook): fetch its text, then the same
@@ -665,34 +698,31 @@ async function advanceSitePage(source: SourceRow): Promise<string> {
 }
 
 // Shared tail of the text-source paths: skip near-empty text, keep units when
-// a refresh finds the same text, otherwise (re)build them.
-async function finishTextSource(source: SourceRow, text: string | null): Promise<string> {
+// a refresh finds the same text, otherwise (re)build them. A refresh that finds
+// the page `emptied` removes the old passages, or they'd still be cited; one
+// that merely got no text keeps them.
+async function finishTextSource(source: SourceRow, text: string | null, emptied = false): Promise<string> {
   if (!text || text.trim().length < 20) {
+    const clear = Boolean(source.needs_refresh) && emptied;
+    if (clear) await clearSourceOutput(source);
+    else await settle(source);
+    const status = !clear && source.chunks_embedded > 0 ? "ready" : "skipped";
     await service
       .from("polya_sources")
-      .update({ status: "skipped", needs_refresh: false })
+      .update({ status, needs_refresh: false, ...(clear ? { chunks_embedded: 0 } : {}) })
       .eq("id", source.id);
-    return "skipped";
+    return status;
   }
 
   // Hash the normalized text (HTML rows previously stored no hash) so a
   // refresh can skip the rebuild when only the timestamp moved.
   const sha = await sha256Hex(new TextEncoder().encode(text).buffer as ArrayBuffer);
-  if (source.needs_refresh && unchangedOutput(source, sha)) {
-    await service
-      .from("polya_sources")
-      .update({ needs_refresh: false, status: "ready" })
-      .eq("id", source.id);
-    return "ready";
-  }
-  if (source.needs_refresh) await clearSourceOutput(source.id);
+  if (source.needs_refresh && unchangedOutput(source, sha)) return await keepUnchanged(source);
 
-  const inserted = await embedAndInsertChunks(source, chunksFromText(text), 0);
-  await service
-    .from("polya_sources")
-    .update({ chunks_embedded: inserted, status: "ready", content_sha256: sha, needs_refresh: false })
-    .eq("id", source.id);
-  return "ready";
+  await beginRebuild(source);
+  const start = source.chunks_embedded;
+  const inserted = await embedAndInsertChunks(source, chunksFromText(text), start);
+  return await finishRebuild(source, start + inserted, { content_sha256: sha, needs_refresh: false });
 }
 
 // A refresh may keep a source's existing units only when the bytes are
@@ -700,16 +730,37 @@ async function finishTextSource(source: SourceRow, text: string | null): Promise
 // before the refresh has none, so unchanged bytes still get a full rebuild;
 // otherwise a Canvas re-check would flip it to "ready" with nothing behind it.
 function unchangedOutput(source: SourceRow, sha: string): boolean {
-  return Boolean(source.content_sha256) && sha === source.content_sha256 && source.chunks_embedded > 0;
+  return Boolean(source.content_sha256) && sha === source.content_sha256 &&
+    source.chunks_embedded > 0 && source.chunks_embedded < STAGED;
 }
 
-// Remove a source's derived output before a rebuild. Units first (they can
-// reference procedures), then procedures (steps cascade) — same order as
-// retry_failed.
-async function clearSourceOutput(sourceId: string): Promise<void> {
-  await service.from("polya_content_units").delete().eq("source_id", sourceId);
-  await service.from("polya_procedures").delete().eq("source_id", sourceId);
+async function keepUnchanged(source: SourceRow): Promise<string> {
+  await settle(source);
+  await updateSource(source, { needs_refresh: false, status: "ready" });
+  return "ready";
 }
+
+// Null when the bytes don't open as a PDF with pages: damaged, cut short, or a
+// sign-in page that answered in the file's place.
+async function openPdf(bytes: ArrayBuffer): Promise<{ totalPages: number } | null> {
+  try {
+    const info = await getPdfInfo(bytes);
+    return info.totalPages > 0 ? info : null;
+  } catch (err) {
+    console.warn("[polya-import] PDF didn't open:", errMessage(err));
+    return null;
+  }
+}
+
+// Remove everything saved from a page that is now blank. Units first (they can
+// reference procedures), then procedures (steps cascade).
+async function clearSourceOutput(source: SourceRow): Promise<void> {
+  await holdLease(source);
+  await service.from("polya_content_units").delete().eq("source_id", source.id);
+  await service.from("polya_procedures").delete().eq("source_id", source.id);
+}
+
+const EMBEDDED_FILE_RETRIES = 3;
 
 // Scan a page/assignment HTML body for Canvas file links and queue any PDFs as
 // new sources (deduped by canvas identity). Bounded so a link-heavy page can't
@@ -725,7 +776,13 @@ async function discoverEmbeddedFiles(
 
   const rows: Array<Record<string, unknown>> = [];
   for (const fileId of fileIds) {
-    const meta = await client.getFileMeta(courseId, fileId);
+    const meta = await client.getFileMeta(courseId, fileId).catch((err) => {
+      // Canvas is having trouble: retry the page a few times, then bring it in
+      // without this file rather than lose both.
+      if (isTransient(err) && (source.attempts ?? 0) < EMBEDDED_FILE_RETRIES) throw err;
+      console.warn(`[polya-import] skipped a file linked from ${source.id}:`, errMessage(err));
+      return null;
+    });
     if (!meta || !meta.isPdf) continue;
     rows.push({
       user_id: source.user_id,
@@ -770,11 +827,11 @@ async function advanceMediaFetch(
   ctx?: AdvanceContext,
 ): Promise<string> {
   if (!connection) {
-    await failSource(source.id, "We couldn't reach this lecture video.");
+    await failSource(source, "We couldn't reach this lecture video.");
     return "failed";
   }
   if (!source.canvas_id) {
-    await failSource(source.id, "This lecture video is missing its reference.");
+    await failSource(source, "This lecture video is missing its reference.");
     return "failed";
   }
 
@@ -783,7 +840,7 @@ async function advanceMediaFetch(
   if (!session) {
     // Tool vanished or the session couldn't be opened for a non-transient
     // reason — surface it plainly (never leak Kaltura/LTI/KS terms).
-    await failSource(source.id, "We couldn't open this course's lecture videos.");
+    await failSource(source, "We couldn't open this course's lecture videos.");
     return "failed";
   }
 
@@ -805,14 +862,9 @@ async function advanceMediaFetch(
   }
 
   const sha = await sha256Hex(transcript.bytes);
-  if (source.needs_refresh && unchangedOutput(source, sha)) {
-    await service
-      .from("polya_sources")
-      .update({ needs_refresh: false, status: "ready" })
-      .eq("id", source.id);
-    return "ready";
-  }
-  if (source.needs_refresh) await clearSourceOutput(source.id);
+  if (source.needs_refresh && unchangedOutput(source, sha)) return await keepUnchanged(source);
+  // Marks saved passages as the old version; advanceTranscript replaces them.
+  await beginRebuild(source);
 
   const ext = TRANSCRIPT_EXT[transcript.kind] ?? "txt";
   const storagePath = source.storage_path ?? storageKeyFor(source, ext);
@@ -888,7 +940,7 @@ async function discoverEmbeddedMedia(source: SourceRow, rawHtml: string): Promis
 // Transcript (from storage): parse into timed segments, embed, ready.
 async function advanceTranscript(source: SourceRow): Promise<string> {
   if (!source.storage_path) {
-    await failSource(source.id, "Transcript file missing.");
+    await failSource(source, "Transcript file missing.");
     return "failed";
   }
   const bytes = await downloadFromStorage(source.storage_path);
@@ -896,35 +948,49 @@ async function advanceTranscript(source: SourceRow): Promise<string> {
   const segments = parseTranscript(raw, source.source_kind);
 
   if (segments.length === 0) {
-    await failSource(source.id, "Couldn't read any text from that transcript.");
+    await failSource(source, "Couldn't read any text from that transcript.");
     return "failed";
   }
 
-  const inserted = await embedAndInsertTranscript(source, segments);
-  await service
-    .from("polya_sources")
-    .update({ chunks_embedded: inserted, status: "ready" })
-    .eq("id", source.id);
-  return "ready";
+  const sha = await sha256Hex(bytes);
+  await beginRebuild(source);
+  const start = source.chunks_embedded;
+  const inserted = await embedAndInsertTranscript(source, segments, start);
+  return await finishRebuild(source, start + inserted, { content_sha256: sha, needs_refresh: false });
 }
 
 async function courseCanvasId(polyaCourseId: string): Promise<string> {
-  const { data } = await service
+  const { data, error } = await service
     .from("polya_courses")
     .select("canvas_course_id")
     .eq("id", polyaCourseId)
     .single();
+  if (error) throw new ImportLookupError("course", error.message);
   return String(data?.canvas_course_id ?? "");
 }
 
-async function failSource(sourceId: string, message: string, attempts?: number): Promise<void> {
+// A failed source keeps the passages it had, without a half-read new version.
+async function failSource(source: SourceRow, message: string, attempts?: number): Promise<void> {
+  await holdLease(source);
+  // A half-read PDF must not match its own hash later and pass for finished.
+  const halfRead = source.status === "parsing";
+  if (source.chunks_embedded >= STAGED) {
+    try {
+      await settle(source);
+    } catch (err) {
+      if (err instanceof LeaseLostError) throw err;
+      // The next read settles it (beginRebuild).
+      console.error(`[polya-import] couldn't settle ${source.id}:`, errMessage(err));
+    }
+  }
   const update: Record<string, unknown> = {
     status: "failed",
     error: message,
     last_error_at: new Date().toISOString(),
   };
+  if (halfRead) update.content_sha256 = null;
   if (attempts != null) update.attempts = attempts;
-  await service.from("polya_sources").update(update).eq("id", sourceId);
+  await service.from("polya_sources").update(update).eq("id", source.id);
   // A failed large PDF may still hold a kept OCR upload; "retry failed" re-reads from scratch.
-  await releaseOcrFiles(service, [sourceId]);
+  await releaseOcrFiles(service, [source.id]);
 }

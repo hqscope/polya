@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const SUPABASE_URL = process.env.POLYA_SUPABASE_URL ?? "http://127.0.0.1:54331";
+const SUPABASE_URL = (process.env.POLYA_SUPABASE_URL ?? "http://127.0.0.1:54331").replace(/\/$/, "");
 const ANON_KEY = process.env.POLYA_ANON_KEY ?? "";
 const COURSE_ID = process.env.POLYA_COURSE_ID ?? "";
 const RECALL_GATE = 0.8;
@@ -44,6 +44,8 @@ async function search(token: string, query: string): Promise<SearchResult[]> {
     headers: { "Content-Type": "application/json", apikey: ANON_KEY, Authorization: `Bearer ${token}` },
     body: JSON.stringify({ course_id: COURSE_ID, query }),
   });
+  // A refused search isn't a miss: stop instead of scoring it as one.
+  if (!resp.ok) throw new Error(`polya-search ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
   const data = await resp.json();
   return (data.results ?? []) as SearchResult[];
 }

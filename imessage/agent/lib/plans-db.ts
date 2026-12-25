@@ -64,8 +64,9 @@ export async function loadActivePlans(userId: string, now: Date): Promise<Assign
   const plans = parseRows(planRow, data).map(toPlan);
   if (plans.length === 0) return plans;
   // A plan drops out once its assignment is marked done (or snoozed, while the snooze lasts).
-  // Without the marks table every plan stays.
-  const marks = (await loadMarks(userId, plans.flatMap((plan) => plan.itemKeys)).catch(() => null)) ?? [];
+  // Without the marks table every plan stays. A failed read throws: the loop tries again next run,
+  // which beats texting about work the student said is finished.
+  const marks = (await loadMarks(userId, plans.flatMap((plan) => plan.itemKeys))) ?? [];
   return plans.filter((plan) => !isMarkedAway({ keys: plan.itemKeys }, marks, now));
 }
 

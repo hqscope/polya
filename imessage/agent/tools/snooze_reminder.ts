@@ -1,7 +1,7 @@
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 
-import { formatLocalDateTime, safeTimeZone } from "../lib/dates.ts";
+import { formatLocalDateTime, hasUtcOffset, safeTimeZone } from "../lib/dates.ts";
 import { serviceDb } from "../lib/db.ts";
 import { findLinkByUser } from "../lib/link.ts";
 import { assignmentView, pickMiss } from "../lib/reminders.ts";
@@ -30,6 +30,9 @@ export default defineTool({
     const userId = requireStudentId(ctx.session.auth);
     if (!item_key && !title) throw new Error("Pass the item_key or the assignment's title words.");
     if ((until === undefined) === (hours === undefined)) throw new Error("Pass exactly one of `until` or `hours`.");
+
+    // Without an offset the time would be read in the server's zone, hours away from the student's.
+    if (until !== undefined && !hasUtcOffset(until)) throw new Error("`until` must be an ISO 8601 time with the student's UTC offset, like 2026-10-16T09:00:00-07:00.");
 
     const now = new Date();
     const resume = until !== undefined ? new Date(until) : new Date(now.getTime() + (hours ?? 0) * HOUR_MS);

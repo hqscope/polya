@@ -8,7 +8,7 @@ import QuestionCard from "@/components/study/QuestionCard";
 import Visual, { VisualPlaceholder } from "@/components/visuals/Visual";
 import { InventoryBlock, MistakeCard, MockCard, StageLine, StudyPlanView } from "@/components/coach/blocks";
 import type { BuildState } from "@/lib/mock-client";
-import type { CoachBlock, CoachMessage } from "@/lib/coach";
+import type { CoachBlock, CoachMessage, StudyPlan } from "@/lib/coach";
 import type { CoachStatus } from "@/lib/coach-stream";
 import type { TutorSource } from "@/lib/sse";
 import type { GradedAttempt, MockRow, PartResponse } from "@/lib/study";
@@ -35,6 +35,8 @@ export interface Shared {
   topicTitle: (id: string) => string | null;
   mocks: readonly MockRow[];
   latestPlanKey: string | null;
+  /** The plan as it is now, with what's been ticked off. */
+  plan: StudyPlan | null;
 }
 
 const DIFFICULTY_LABEL: Record<number, string> = { 1: "Warm-up", 2: "Standard", 3: "Exam-level" };
@@ -85,19 +87,21 @@ function BlockView({ block, blockKey, shared }: { block: CoachBlock; blockKey: s
       return <QuestionBlock question={block.question} shared={shared} />;
     case "inventory":
       return <InventoryBlock inventory={block.inventory} onOpenSource={shared.onOpenFile} onAddMaterials={shared.onAddMaterials} />;
-    case "plan":
+    case "plan": {
+      const live = shared.latestPlanKey === blockKey;
       return (
         <section aria-label="Study plan" className="flex flex-col gap-2 rounded-[10px] border border-line bg-surface px-4 py-3.5 shadow-card">
           <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">Your study plan</span>
           <StudyPlanView
-            plan={block.plan}
+            plan={live && shared.plan ? shared.plan : block.plan}
             today={shared.today}
-            live={shared.latestPlanKey === blockKey}
+            live={live}
             compact
             onToggle={shared.onTogglePlan}
           />
         </section>
       );
+    }
     case "stage":
       return <StageLine title={block.title} stage={block.stage} note={block.note} />;
     case "error_logged":

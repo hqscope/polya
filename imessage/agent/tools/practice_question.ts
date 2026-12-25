@@ -16,7 +16,7 @@ import {
   type UpcomingExam,
 } from "../lib/exams-db.ts";
 import { findLinkByUser } from "../lib/link.ts";
-import { questionView, type PracticeQuestion, type PublicPart } from "../lib/practice.ts";
+import { matchTopics, questionView, type PracticeQuestion, type PublicPart } from "../lib/practice.ts";
 import { callStudy, StudyApiError } from "../lib/study-api.ts";
 import { pickNext } from "../lib/study-progress.ts";
 import { requireStudentId } from "../lib/student.ts";
@@ -81,11 +81,7 @@ export default defineTool({
 
     let topicId: string | null = null;
     if (topic?.trim()) {
-      const words = topic.toLowerCase().split(/\W+/).filter((w) => w.length > 2);
-      const matches = topics.filter((t) => {
-        const title = t.title.toLowerCase();
-        return title.includes(topic.trim().toLowerCase()) || (words.length > 0 && words.every((w) => title.includes(w)));
-      });
+      const matches = matchTopics(topics, topic);
       if (matches.length !== 1) {
         return {
           question: null,

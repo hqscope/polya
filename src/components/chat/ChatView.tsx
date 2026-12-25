@@ -18,6 +18,8 @@ import { useQuestionDraft, type DraftNotice } from "./useQuestionDraft";
 import { useSavedAnswers, type SavedAnswers } from "./useSavedAnswers";
 import { answerIndex } from "@/lib/saved-answers";
 import { streamTutor, type MasteryVerdict, type TutorSource } from "@/lib/sse";
+import { keepsFollowing } from "@/lib/follow-scroll";
+import { photosLeft } from "@/lib/photos";
 import { track } from "@/lib/track";
 import MessageBubble, { type ChatMessage, type ChatVisual } from "@/components/chat/MessageBubble";
 import {
@@ -130,6 +132,7 @@ export default function ChatView({
   const { change, consume, returnIfEmpty, move, startFresh } = draft;
   // Lecture Mode: what the student can see in the room right now.
   const [lectureOpen, setLectureOpen] = useState(false);
+  const [boardCut, setBoardCut] = useState(false);
   const [boardText, setBoardText] = useState("");
   // An open mastery check: the next send is the student's independent answer.
   const [masteryCheckId, setMasteryCheckId] = useState<string | null>(null);
@@ -144,6 +147,9 @@ export default function ChatView({
   const { release: releasePhotos, restore: restorePhotos } = photos;
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Off once the reader scrolls up, on again at the bottom.
+  const following = useRef(true);
+  const lastScrollTop = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const attached = useRef(false);
   const attachInput = useCallback((box: HTMLTextAreaElement | null) => {
@@ -228,7 +234,9 @@ export default function ChatView({
       });
       return () => cancelAnimationFrame(frame);
     }
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    // Follow the answer only while the reader is at the bottom. Not a smooth
+    // scroll: one restarting with every piece of text overrides the reader's own.
+    if (following.current) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
   }, [messages, streaming, failedTurn, target, targetIndex]);
 
   const send = useCallback(
@@ -241,6 +249,7 @@ export default function ChatView({
       if (mastery?.phase === "start") track("mastery_check_started", courseId);
 
       setFailedTurn(null);
+      following.current = true;
       releasePhotos(attached);
       const sent: ChatMessage = { role: "user", content: trimmed, photos: attached.length > 0 ? attached : undefined };
       setMessages((prev) => [...prev, sent]);
@@ -328,6 +337,7 @@ export default function ChatView({
                 setConversationId(thread);
               }
               setPolicyMode(payload.policy_mode);
+              setBoardCut(Boolean(payload.live_context?.truncated));
               setActiveCitation(null);
             },
             onDelta: (delta) => {
@@ -421,6 +431,7 @@ export default function ChatView({
     setMasteryCheckId(null);
     setCheckAnswer("");
     setBoardText("");
+    setBoardCut(false);
     setLectureOpen(false);
     for (const photo of photos.items) photos.remove(photo.id);
     setVerdicts({});
@@ -432,8 +443,8 @@ export default function ChatView({
 
   const retry = useCallback(() => {
     if (!failedTurn) return;
-    void send(failedTurn.text, failedTurn.attempt, failedTurn.mastery, failedTurn.photos);
-  }, [failedTurn, send]);
+    void send(failedTurn.text, failedTurn.attempt, failedTurn.mastery, photosLeft(failedTurn.photos, photos.ready));
+  }, [failedTurn, photos.ready, send]);
 
   // Leaving the course mid-answer stops the stream.
   useEffect(() => () => {
@@ -533,6 +544,11 @@ export default function ChatView({
           )}
           <div
             ref={scrollRef}
+            onScroll={(event) => {
+              const pane = event.currentTarget;
+              following.current = keepsFollowing(pane, lastScrollTop.current, following.current);
+              lastScrollTop.current = pane.scrollTop;
+            }}
             className={findStyles.messages + " min-h-0 flex-1 overflow-y-auto px-4 pt-[26px] pb-2.5 sm:px-7"}
           >
             <div className="mx-auto flex max-w-[660px] flex-col gap-[22px]">
@@ -704,11 +720,16 @@ export default function ChatView({
                   <textarea
                     id="board-text"
                     value={boardText}
-                    onChange={(event) => setBoardText(event.target.value)}
+                    onChange={(event) => { setBoardText(event.target.value); setBoardCut(false); }}
                     rows={2}
                     placeholder="The example being worked right now — type it or paste it from a photo."
                     className="max-h-[120px] resize-none border-none bg-transparent px-0.5 text-[12.5px] leading-normal outline-none placeholder:text-ink3"
                   />
+                  {boardCut ? (
+                    <p role="status" className="m-0 px-0.5 text-[12px] text-amber">
+                      That was too long to read in full, so Polya used only the start. Keep the part you&apos;re asking about.
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               <PhotoTray photos={photos} />

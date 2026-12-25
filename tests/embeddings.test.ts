@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   EMBED_DIM,
   fallbackEmbedding,
+  geminiFetchWithRetry,
   l2Normalize,
   toVectorLiteral,
 } from "../supabase/functions/_shared/embeddings.ts";
@@ -40,4 +41,15 @@ test("fallbackEmbedding is deterministic and content-sensitive", () => {
 
 test("toVectorLiteral produces a pgvector literal", () => {
   assert.equal(toVectorLiteral([0.1, 0.2, 0.3]), "[0.1,0.2,0.3]");
+});
+
+test("a request that never connects is retryable and keeps the request out of its error", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    throw new TypeError(`error sending request for url (${url})`);
+  });
+  await assert.rejects(geminiFetchWithRetry("https://ai.test/v1?key=SECRET", {}, 0), (error: Error & { transient?: boolean }) => {
+    assert.equal(error.transient, true);
+    assert.doesNotMatch(`${error.message} ${error.stack} ${String(error.cause)}`, /SECRET|ai\.test/);
+    return true;
+  });
 });

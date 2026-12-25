@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
+import RetryUnread from "@/components/import/RetryUnread";
 import MaterialReader from "./MaterialReader";
 import SavedPassages from "./SavedPassages";
 import { useReadingHistory } from "./useReadingHistory";
@@ -99,6 +100,8 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
   const { readable, opened, passages: savedFiles, totalPassages } = files;
   const recent = opened.values().next().value;
   const { results, counts } = useMemo(() => filterMaterials(sources, filters, saved, files), [sources, filters, saved, files]);
+  // What the import can read again; items it skipped on purpose stay skipped.
+  const unread = sources.filter((item) => item.status === "failed" || item.status === "needs_ocr").length;
   const showActivity = opened.size > 0 || savedFiles.size > 0 || filters.activity !== "all";
   const lastPage = Math.max(0, Math.ceil(results.length / PAGE_SIZE) - 1);
   const current = Math.min(page, lastPage);
@@ -303,6 +306,9 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           )
         )}
       </div>
+      {unread > 0 && (filters.status === "all" || filters.status === "attention") ? (
+        <RetryUnread courseId={courseId} count={unread} />
+      ) : null}
       {filters.status === "saved" || temporary ? (
         <p className="text-[12px] text-ink2">{temporary ? "Storage is off. Saved materials last until you leave this page." : "Your bookmarks are saved on this device."}</p>
       ) : null}

@@ -15,7 +15,7 @@ import { invoke, signIn } from "../lib/polya-backend.ts";
 const here = dirname(fileURLToPath(import.meta.url));
 const demoCourseRoot = join(here, "..", "..", "fixtures", "demo-course");
 
-const SUPABASE_URL = process.env.POLYA_SUPABASE_URL ?? "http://127.0.0.1:54331";
+const SUPABASE_URL = (process.env.POLYA_SUPABASE_URL ?? "http://127.0.0.1:54331").replace(/\/$/, "");
 const ANON_KEY = process.env.POLYA_ANON_KEY ?? "";
 
 // The exact storage upload the extension performs: REST PUT with the user JWT,
@@ -119,17 +119,20 @@ async function main() {
   }
 
   console.log("pumping…");
+  let done = false;
   let steps = 0;
-  while (steps++ < 300) {
+  while (!done && steps++ < 300) {
     const result = await invoke<{ done: boolean; retry_after_ms?: number }>(token, "polya-import", {
       action: "process",
       course_id: started.course_id,
     });
-    if (result.done) break;
-    if (result.retry_after_ms) {
+    done = result.done;
+    if (!done && result.retry_after_ms) {
       await new Promise((resolve) => setTimeout(resolve, Math.min(result.retry_after_ms, 5000)));
     }
   }
+
+  if (!done) throw new Error("The import didn't finish within 300 steps.");
 
   const status = await invoke<{
     progress: Record<string, number>;

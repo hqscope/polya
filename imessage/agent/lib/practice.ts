@@ -116,13 +116,25 @@ export function parseAnswers(parts: readonly PublicPart[], answers: readonly str
   return { ok: true, responses };
 }
 
+/** Only choice numbers: "2", "(2)", "1, 3", "1 and 3". Not "1/2" or "1.5", which are choice text. */
+const NUMBER_LIST = /^\(?\d+[).:]?(?:(?:\s*[,;&]\s*|\s+and\s+|\s+)\(?\d+[).:]?)*$/i;
+
 /**
  * Choice indexes (0-based, sorted, unique) from "2", "B", "1, 3", "a and c", or a choice's exact
- * text. Anything that names a choice that doesn't exist reads as nothing.
+ * text. Numbers are choice numbers first, because that's what answer_practice passes: with choices
+ * 2, 3 and 4, "2" is the second one. Text only decides when the numbers fit no choice ("4").
+ * Anything that names a choice that doesn't exist reads as nothing.
  */
 export function readChoices(raw: string, options: readonly string[]): number[] {
+  if (NUMBER_LIST.test(raw.trim())) {
+    const numbered = choicesFromTokens(raw, options);
+    if (numbered.length > 0) return numbered;
+  }
   const exact = options.findIndex((option) => option.trim().toLowerCase() === raw.trim().toLowerCase());
-  if (exact >= 0) return [exact];
+  return exact >= 0 ? [exact] : choicesFromTokens(raw, options);
+}
+
+function choicesFromTokens(raw: string, options: readonly string[]): number[] {
   const tokens = raw
     .toLowerCase()
     .replace(/\b(and|or|choice|choices|option|options)\b/g, " ")
@@ -139,6 +151,22 @@ export function readChoices(raw: string, options: readonly string[]): number[] {
     picked.add(index);
   }
   return [...picked].sort((a, b) => a - b);
+}
+
+/**
+ * The topics the student's words name: the one with exactly that title, else every title that
+ * contains the phrase or all of its longer words. Without the exact rule, "Expectation" could never
+ * be picked next to "Conditional expectation".
+ */
+export function matchTopics<T extends { readonly title: string }>(topics: readonly T[], phrase: string): T[] {
+  const wanted = phrase.trim().toLowerCase();
+  const exact = topics.filter((topic) => topic.title.trim().toLowerCase() === wanted);
+  if (exact.length === 1) return exact;
+  const words = wanted.split(/\W+/).filter((word) => word.length > 2);
+  return topics.filter((topic) => {
+    const title = topic.title.toLowerCase();
+    return title.includes(wanted) || (words.length > 0 && words.every((word) => title.includes(word)));
+  });
 }
 
 /** The graded result as the answer_practice tool returns it: per part, what was right and the key. */

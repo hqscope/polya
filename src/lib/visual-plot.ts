@@ -20,12 +20,20 @@ export function niceTicks(min: number, max: number, target = 5): number[] {
   return ticks;
 }
 
-/** A tick label: few digits, no float noise. */
-export function formatTick(value: number): string {
+/**
+ * A number for the page: no float noise, and enough digits to tell it from its
+ * neighbors. `step` is the gap between ticks, when the value is one of a row.
+ */
+export function formatTick(value: number, step?: number): string {
   if (value === 0) return "0";
   const abs = Math.abs(value);
-  if (abs >= 1e5 || abs < 1e-3) return value.toExponential(1);
-  return Number(value.toPrecision(4)).toString();
+  // Two digits past the step's own size: steps can be 2.5 or 25.
+  const digits = step
+    ? Math.min(12, Math.max(4, Math.floor(Math.log10(abs)) - Math.floor(Math.log10(step)) + 2))
+    : 5;
+  const rounded = Number(value.toPrecision(digits));
+  // With no argument, toExponential keeps only the digits the number needs.
+  return abs >= 1e5 || abs < 1e-3 ? rounded.toExponential() : rounded.toString();
 }
 
 export function compileCurve(expr: string, variables: readonly string[]): Expr | null {

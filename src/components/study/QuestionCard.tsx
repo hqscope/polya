@@ -62,6 +62,7 @@ export default function QuestionCard({
   const [error, setError] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const [reportNote, setReportNote] = useState("");
+  const [sendingReport, setSendingReport] = useState(false);
   const [reported, setReported] = useState(false);
 
   function update(i: number, patch: Partial<Draft>) {
@@ -101,6 +102,8 @@ export default function QuestionCard({
   }
 
   async function report() {
+    setSendingReport(true);
+    setError(null);
     try {
       await invokeFunction("polya-study", { action: "flag_question", question_id: question.id, note: reportNote });
       setReported(true);
@@ -108,6 +111,8 @@ export default function QuestionCard({
       onReported();
     } catch (err) {
       setError(userMessage(err));
+    } finally {
+      setSendingReport(false);
     }
   }
 
@@ -209,8 +214,8 @@ export default function QuestionCard({
                 placeholder="What's wrong? (optional) For example, the answer looks off, or it's not on the exam"
                 className="w-full resize-y rounded-lg border border-line bg-surface px-3 py-[9px] text-[12.5px] outline-none placeholder:text-ink3 focus:border-accent"
               />
-              <button type="button" onClick={() => void report()} className="button-secondary h-8 cursor-pointer self-start text-[12.5px]">
-                Send report
+              <button type="button" onClick={() => void report()} disabled={sendingReport} className="button-secondary h-8 cursor-pointer self-start text-[12.5px] disabled:opacity-60">
+                {sendingReport ? "Sending…" : "Send report"}
               </button>
             </div>
           ) : null}

@@ -88,3 +88,26 @@ Deno.test("the daily window refuses one over the cap and allows the cap itself",
   assertEquals(at.map((call) => call.name), ["claim_rate_limit", "increment_usage_daily", "claim_ai_budget"]);
   assertEquals(SEARCH_DAILY_LIMIT, 600);
 });
+
+Deno.test("a body that isn't an object is a 400 and an oversized one a 413, before any counter", async () => {
+  for (const [body, status] of [["null", 400], ["not json", 400], [`"${"x".repeat(70_000)}"`, 413]] as const) {
+    const calls = backend({});
+    const response = await handler(
+      new Request(URL_, { method: "POST", headers: { Authorization: `Bearer ${TEST_USER_JWT}` }, body }),
+    );
+    assertEquals(response.status, status);
+    await response.body?.cancel();
+    assertEquals(calls, []);
+  }
+});
+
+Deno.test("a failed search is an error, not an empty result", async () => {
+  backend({
+    claim_rate_limit: () => jsonResponse(true),
+    increment_usage_daily: () => jsonResponse(1),
+    claim_ai_budget: () => jsonResponse("allow"),
+  });
+  const response = await handler(search());
+  assertEquals(response.status, 500);
+  assertEquals((await response.json()).code, "internal");
+});

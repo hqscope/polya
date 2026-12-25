@@ -263,6 +263,20 @@ describe("processReconnectNotices", () => {
     assert.deepEqual(f.cleared, [{ userId: STUDENT, services: ["gradescope"] }]);
   });
 
+  it("frees a claim it already won when the next service's claim fails", async () => {
+    const f = fake({
+      health: { [STUDENT]: { gradescope: "broken", canvas: "broken" } },
+      claim: () => {
+        if (f.claims.length > 1) throw new Error("db down");
+        return "won";
+      },
+    });
+    const counts = await processReconnectNotices(f.deps, NOW, APP);
+    assert.equal(counts.failed, 1);
+    assert.equal(f.sent.length, 0);
+    assert.deepEqual(f.cleared, [{ userId: STUDENT, services: [f.claims[0]!.service] }]);
+  });
+
   it("keeps going after one student fails", async () => {
     const f = fake({
       links: [link(), link({ userId: OTHER, threadId: "imessage:thread-2" })],

@@ -131,7 +131,7 @@ export default function PracticeSession({
         topic_ids: result.topic_ids,
         score: result.score,
         all_correct: result.all_correct,
-        created_at: new Date().toISOString(),
+        created_at: result.created_at ?? new Date().toISOString(),
       });
     }
   }

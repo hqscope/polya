@@ -216,7 +216,10 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return await handleTurn(request, user.id, body, user.isAnonymous);
   } catch (error) {
     if (error instanceof HttpError) {
-      if (error.status === 401) return json({ error: "Please sign in again.", code: "unauthorized" }, 401);
+      if (error.status === 401) {
+        const message = error.message === PHOTOS_NEED_ACCOUNT_MESSAGE ? error.message : "Please sign in again.";
+        return json({ error: message, code: "unauthorized" }, 401);
+      }
       return httpErrorResponse(error);
     }
     console.error("[polya-coach] error:", error);
@@ -690,7 +693,9 @@ async function loadContext(
   const historyCount = (historyRows as { count?: number | null }).count;
   const historyData = (((historyRows as { data: unknown }).data ?? []) as { role: string; content: string; meta: unknown }[])
     .slice(0, typeof historyCount === "number" ? historyWindowSize(historyCount, HISTORY_ROWS) : HISTORY_ROWS);
-  const mode = ((policy.data as { mode?: string } | null)?.mode ?? "guided") as PolicyMode;
+  // Not knowing the student's mode means the strictest one, not the default.
+  if (policy.error) console.error("[polya-coach] study mode lookup failed:", policy.error.message);
+  const mode = (policy.error ? "practice" : (policy.data as { mode?: string } | null)?.mode ?? "guided") as PolicyMode;
   return {
     courseName: ((course.data as { name?: string } | null)?.name) ?? "your course",
     mode,
@@ -1022,6 +1027,9 @@ function streamTurn(args: TurnArgs): Response {
       for (const f of visuals.failures) console.warn(`[polya-coach] visual ${f.index} (${f.kind}) not shown: ${f.code}: ${f.detail}`);
       for (const d of visuals.droppedItems) console.warn(`[polya-coach] visual ${d.index}: quiz item dropped: ${d.detail}`);
 
+      // An empty answer is a failure too, or the student sees nothing at all.
+      if (segments.length === 0 && !failure) failure = { error: UNAVAILABLE, code: "unavailable" };
+
       // Save whatever the student saw. A turn that produced nothing is not
       // saved, so the student (or the page) can simply try again.
       let messageId: string | null = null;
@@ -1273,14 +1281,15 @@ async function persist(
     .filter(Boolean)
     .join("\n\n");
   try {
-    await service.from("polya_messages").insert({
+    const { error: questionError } = await service.from("polya_messages").insert({
       user_id: args.userId,
       conversation_id: args.conversationId,
       role: "user",
       content: args.studentMessage ?? (args.eventMeta ? eventContent(args.eventMeta) : ""),
       meta: args.eventMeta ?? (args.photoPaths.length > 0 ? { images: args.photoPaths } : null),
     });
-    const { data } = await service
+    if (questionError) throw new Error(questionError.message);
+    const { data, error } = await service
       .from("polya_messages")
       .insert({
         user_id: args.userId,
@@ -1296,6 +1305,7 @@ async function persist(
       })
       .select("id")
       .single();
+    if (error) throw new Error(error.message);
     await service
       .from("polya_conversations")
       .update({ last_message_at: new Date().toISOString() })

@@ -3,8 +3,8 @@
 // own courses exactly as in the web app. No service-role key is involved.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-import type { TutorSource } from "@/lib/sse";
-import { getSupabaseConfig, getSupabaseFunctionsUrl } from "@/lib/supabase/config";
+import type { TutorSource } from "../sse.ts";
+import { getSupabaseConfig, getSupabaseFunctionsUrl } from "../supabase/config.ts";
 import {
   excludedRolesFor,
   normalizeMode,
@@ -50,18 +50,29 @@ export async function getCourse(db: SupabaseClient, courseId: string): Promise<C
     .select("id, name, code, term_name, import_status")
     .eq("id", courseId)
     .maybeSingle();
+  // 22P02: the handle isn't a uuid, so it can't be one of the student's courses.
+  if (error && error.code !== "22P02") {
+    console.error("[polya-mcp] course read failed:", error);
+    throw new ToolError("Couldn't load that course. Try again in a moment.");
+  }
   if (error || !data) {
     throw new ToolError("That course isn't in your Polya account. Call list_my_courses for the right one.");
   }
   return data as CourseRow;
 }
 
+// A mode that can't be read must stop the tool: falling back to Guided would
+// loosen a course the student set to Practice.
 export async function getMode(db: SupabaseClient, courseId: string): Promise<PolicyMode> {
-  const { data } = await db
+  const { data, error } = await db
     .from("polya_course_policies")
     .select("mode")
     .eq("course_id", courseId)
     .maybeSingle();
+  if (error) {
+    console.error("[polya-mcp] study mode read failed:", error);
+    throw new ToolError("Couldn't check this course's study mode. Try again in a moment.");
+  }
   return normalizeMode((data as { mode?: string } | null)?.mode);
 }
 

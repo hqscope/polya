@@ -64,13 +64,13 @@ export default function Chart({ label, xLabel, yLabel, xDomain, yDomain, s, chil
         <g key={`y${t}`}>
           <line x1={s.x0} x2={s.x1} y1={s.sy(t)} y2={s.sy(t)} stroke="var(--line-soft)" strokeWidth={1} />
           <text x={s.x0 - 6} y={s.sy(t)} dy="0.32em" textAnchor="end" fontSize={11} fill="var(--ink3)">
-            {formatTick(t)}
+            {formatTick(t, yTicks[1]! - yTicks[0]!)}
           </text>
         </g>
       ))}
       {xTicks.map((t) => (
         <text key={`x${t}`} x={s.sx(t)} y={s.y0 + 16} textAnchor="middle" fontSize={11} fill="var(--ink3)">
-          {formatTick(t)}
+          {formatTick(t, xTicks[1]! - xTicks[0]!)}
         </text>
       ))}
       <line x1={s.x0} x2={s.x1} y1={s.y0} y2={s.y0} stroke="var(--ink3)" strokeWidth={1} />

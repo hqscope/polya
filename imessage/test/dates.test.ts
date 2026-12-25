@@ -5,6 +5,7 @@ import {
   calendarDaysBetween,
   describeDue,
   formatLocalDateTime,
+  hasUtcOffset,
   hoursUntilUtcMidnight,
   isValidTimeZone,
   localDateKey,
@@ -84,5 +85,14 @@ describe("context and resets", () => {
     assert.equal(hoursUntilUtcMidnight(new Date("2026-10-15T19:00:00Z")), 5);
     assert.equal(hoursUntilUtcMidnight(new Date("2026-10-15T19:30:00Z")), 5);
     assert.equal(hoursUntilUtcMidnight(new Date("2026-10-15T23:59:00Z")), 1);
+  });
+});
+
+describe("times from the model", () => {
+  it("tells a time with its zone from one without", () => {
+    for (const ok of ["2026-10-16T09:00:00-07:00", "2026-10-16T16:00:00Z", "2026-10-16T16:00:00.000+0530", "2026-10-16T09:00-07"]) {
+      assert.equal(hasUtcOffset(ok), true, ok);
+    }
+    for (const bad of ["2026-10-16T09:00:00", "2026-10-16T09:00", "2026-10-16", "tomorrow"]) assert.equal(hasUtcOffset(bad), false, bad);
   });
 });

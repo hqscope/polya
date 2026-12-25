@@ -211,7 +211,7 @@ export async function loadExamFacts(userId: string, examId: string, now: Date, t
     courseNames(userId, [row.data.course_id]),
     loadExamTopics(userId, examId),
     loadExamAttempts(userId, examId),
-    // The mistake log and mock exams are extras: the facts still load without them.
+    // The mistake log and mock exams are extras: the facts still load without them, and say so.
     db
       .from("polya_study_errors")
       .select("id, topic_id, what, fix, created_at")
@@ -221,6 +221,9 @@ export async function loadExamFacts(userId: string, examId: string, now: Date, t
       .limit(200),
     db.from("polya_mock_exams").select("status, score").eq("exam_id", examId).eq("user_id", userId).limit(50),
   ]);
+
+  if (errors.error) console.error("[polya exams] couldn't load the mistake log", { userId, error: errors.error.message });
+  if (mocks.error) console.error("[polya exams] couldn't load mock exams", { userId, error: mocks.error.message });
 
   const stages = stagesByTopic(topics, attempts, now.getTime());
   const titleOf = new Map(topics.map((t) => [t.id, t.title]));
@@ -257,9 +260,9 @@ export async function loadExamFacts(userId: string, examId: string, now: Date, t
     courseName: names.get(row.data.course_id) ?? null,
     examDate: row.data.exam_date ?? "",
     topics: ordered,
-    mistakes: openMistakes,
+    mistakes: errors.error ? null : openMistakes,
     todayPlan,
-    mocksHandedIn: handedIn.length,
+    mocksHandedIn: mocks.error ? null : handedIn.length,
     bestMockScore: handedIn.length > 0 ? Math.max(...handedIn.map((m) => m.score!)) : null,
   };
 }

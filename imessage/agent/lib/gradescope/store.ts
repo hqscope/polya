@@ -17,8 +17,12 @@ import type { GsAssignment, GsSession } from "./types.ts";
 const TABLE = "polya_gradescope_connections";
 const CACHE_TTL_MS = 10 * 60_000;
 
-/** Window listGradescopeAssignments keeps: due (or late-due) from 14 days ago to 60 days ahead. */
-export const ASSIGNMENT_WINDOW = { pastDays: 14, futureDays: 60 } as const;
+/**
+ * Window listGradescopeAssignments keeps: due (or late-due) from 14 days ago to 200 days ahead. It
+ * reaches past a whole term, so a final project posted early is seen when it's posted, not taken
+ * for a new one once its due date gets close.
+ */
+export const ASSIGNMENT_WINDOW = { pastDays: 14, futureDays: 200 } as const;
 
 const connectionRow = z.object({
   user_id: z.string(),
@@ -136,21 +140,34 @@ async function saveRefreshedSession(db: SupabaseClient, userId: string, client: 
   });
 }
 
-async function fetchAssignments(userId: string, db: SupabaseClient, options: GradescopeClientOptions): Promise<GsAssignment[] | null> {
+/** One read of a student's Gradescope. */
+export interface GradescopeRead {
+  readonly assignments: GsAssignment[];
+  /** Ids of the student courses whose page loaded, including ones with no assignments. */
+  readonly readCourseIds: readonly string[];
+  /** Names of the student courses whose page didn't load: their assignments are missing here. */
+  readonly unreadCourses: readonly string[];
+}
+
+async function fetchAssignments(userId: string, db: SupabaseClient, options: GradescopeClientOptions): Promise<GradescopeRead | null> {
   const row = await loadConnection(db, userId);
   if (!row) return null;
 
   let client: GradescopeClient;
   const all: GsAssignment[] = [];
+  const readCourseIds: string[] = [];
+  const unreadCourses: string[] = [];
   try {
     client = await restoreClient(row, options);
     const courses = (await client.listCourses()).filter((c) => c.role === "student");
     for (const course of courses) {
       try {
         all.push(...(await client.listAssignments(course.course_id, course)));
+        readCourseIds.push(course.course_id);
       } catch (error) {
         if (error instanceof GradescopeError && error.code === "session_expired") throw error;
-        // One unreadable course shouldn't hide the others.
+        // One unreadable course shouldn't hide the others, but callers have to know it's missing.
+        unreadCourses.push(course.short_name);
         console.error(`[polya-imessage] gradescope course ${course.course_id} skipped:`, error instanceof Error ? error.message : error);
       }
     }
@@ -162,7 +179,7 @@ async function fetchAssignments(userId: string, db: SupabaseClient, options: Gra
   }
 
   await saveRefreshedSession(db, userId, client);
-  return selectRelevantAssignments(all);
+  return { assignments: selectRelevantAssignments(all), readCourseIds, unreadCourses };
 }
 
 export type GradescopeCheck = "working" | "needs_reconnect" | "not_connected" | "unknown";
@@ -218,17 +235,17 @@ export async function loadGradescopeConnectionStatus(
   return { connected: !needsReconnect, needs_reconnect: needsReconnect, last_error: needsReconnect ? row.last_error : null };
 }
 
-const cache = new Map<string, { expiresAt: number; value: GsAssignment[] } | { expiresAt: number; error: unknown }>();
-const inFlight = new Map<string, Promise<GsAssignment[] | null>>();
+const cache = new Map<string, { expiresAt: number; value: GradescopeRead } | { expiresAt: number; error: unknown }>();
+const inFlight = new Map<string, Promise<GradescopeRead | null>>();
 
 /**
- * The student's Gradescope assignments due from 14 days ago to 60 days ahead, across their
- * student courses, soonest first. Returns null when the student hasn't connected Gradescope (or
+ * The student's Gradescope assignments in ASSIGNMENT_WINDOW, across their student courses, soonest
+ * first, plus which courses could be read. Returns null when the student hasn't connected Gradescope (or
  * the table doesn't exist yet). Throws GradescopeError when a connection exists but can't be
  * used (code "session_expired" means they need to reconnect). Results and failures are cached per
  * process for 10 minutes.
  */
-export async function listGradescopeAssignments(userId: string): Promise<GsAssignment[] | null> {
+export async function listGradescopeAssignments(userId: string): Promise<GradescopeRead | null> {
   const hit = cache.get(userId);
   if (hit && hit.expiresAt > Date.now()) {
     if ("error" in hit) throw hit.error;

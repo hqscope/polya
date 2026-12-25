@@ -182,11 +182,12 @@ export interface ExamFacts {
   readonly examDate: string;
   /** Weakest first (orderTopics). */
   readonly topics: readonly ExamTopicFacts[];
-  /** Open mistakes from the coach's log, newest first. */
-  readonly mistakes: readonly ExamMistakeFacts[];
+  /** Open mistakes from the coach's log, newest first; null when they couldn't be read. */
+  readonly mistakes: readonly ExamMistakeFacts[] | null;
   /** Today's unfinished items from the coach's study plan. */
   readonly todayPlan: readonly string[];
-  readonly mocksHandedIn: number;
+  /** Null when the mock exams couldn't be read. */
+  readonly mocksHandedIn: number | null;
   /** Best handed-in mock score, 0-1; null when none. */
   readonly bestMockScore: number | null;
 }
@@ -228,7 +229,7 @@ export function examFactsView(facts: ExamFacts, now: Date, timezone: string) {
       recent_accuracy: topic.accuracy === null ? null : `${Math.round(topic.accuracy * 100)}%`,
     })),
     key_formulas: keyFormulas(facts),
-    open_mistakes: facts.mistakes.slice(0, EXAM_RULES.mistakesShown).map((m) => ({
+    open_mistakes: facts.mistakes === null ? NOT_READ : facts.mistakes.slice(0, EXAM_RULES.mistakesShown).map((m) => ({
       topic: m.topic ? cleanText(m.topic) : null,
       what: cleanText(m.what),
       fix: cleanText(m.fix),
@@ -267,7 +268,8 @@ export function formatExamHandOff(kind: ExamReminderKind, facts: ExamFacts, now:
     if (formulas.length > 0) lines.push("key formulas:", ...formulas.map((f) => `- ${f}`));
   }
   if (kind !== "exam_week") {
-    const mistakes = facts.mistakes.slice(0, EXAM_RULES.mistakesShown);
+    const mistakes = (facts.mistakes ?? []).slice(0, EXAM_RULES.mistakesShown);
+    if (facts.mistakes === null) lines.push(`open mistakes: ${NOT_READ}`);
     if (mistakes.length > 0) {
       lines.push("open mistakes:");
       for (const m of mistakes) lines.push(`- what: ${cleanText(m.what)} | fix: ${cleanText(m.fix)}`);
@@ -299,7 +301,11 @@ function keyFormulas(facts: ExamFacts): string[] {
   return out;
 }
 
+/** Stands in for facts that failed to load, so the text never states them as zero. */
+const NOT_READ = "couldn't be checked this time";
+
 function mockLine(facts: ExamFacts): string {
+  if (facts.mocksHandedIn === null) return NOT_READ;
   if (facts.mocksHandedIn === 0 || facts.bestMockScore === null) return "none handed in yet";
   return `${facts.mocksHandedIn} handed in, best ${Math.round(facts.bestMockScore * 100)}%`;
 }

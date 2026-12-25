@@ -135,7 +135,9 @@ export async function loadConnectionWithToken(
     : query.order("created_at", { ascending: true }).limit(1);
 
   const { data, error } = await query.maybeSingle();
-  if (error || !data) return null;
+  // A failed read isn't "no connection": the student may well have one.
+  if (error) throw new Error(`Canvas connection lookup failed: ${error.message}`);
+  if (!data) return null;
 
   const row = data as {
     id: string;

@@ -702,11 +702,12 @@ async function enumerateCourse(
   // Diff against what's already imported: brand-new sources are queued, sources
   // whose Canvas copy looks newer are re-queued for a hash-checked refresh, and
   // cheap metadata (title, due date) is kept current on unchanged rows.
-  const { data: existingRows } = await service
+  const { data: existingRows, error: existingError } = await service
     .from("polya_sources")
     .select("id, origin, canvas_id, canvas_updated_at, status, due_at, title, canvas_url")
     .eq("user_id", userId)
     .eq("course_id", polyaCourseId);
+  if (existingError) throw new Error(`existing sources lookup failed: ${existingError.message}`);
   const diff = diffSources(sources, (existingRows ?? []) as ExistingSourceRow[], force);
   await applySourceDiff(diff);
 
@@ -895,12 +896,13 @@ async function importCourseSite(
   }
 
   const sources = planSiteSources(crawl, userId, courseId);
-  const { data: existingRows } = await service
+  const { data: existingRows, error: existingError } = await service
     .from("polya_sources")
     .select("id, origin, canvas_id, canvas_updated_at, status, due_at, title, canvas_url")
     .eq("user_id", userId)
     .eq("course_id", courseId)
     .in("origin", Array.from(WEB_ORIGINS));
+  if (existingError) throw new Error(`existing sources lookup failed: ${existingError.message}`);
   const diff = diffSiteSources(sources, (existingRows ?? []) as ExistingSourceRow[], mode, startUrl);
 
   const changed = diff.toInsert.length + diff.toRefresh.length;
@@ -909,7 +911,7 @@ async function importCourseSite(
     // the course "importing". Before queueing, so a check that stops partway
     // leaves the course importing (the sweep finishes it) rather than queued
     // pages in a complete course.
-    await service.from("polya_courses").update({ import_status: "importing" }).eq("id", courseId).eq("user_id", userId);
+    await markImporting(userId, courseId);
   }
   await applySourceDiff(diff);
 
@@ -1000,6 +1002,18 @@ async function refreshCourseSite(courseId: string): Promise<void> {
   }
 }
 
+// The worker only finishes courses that are "importing", so every path that
+// queues work sets it first: a course left importing with nothing queued is
+// completed by the sweeper, while queued work in an idle one never would be.
+async function markImporting(userId: string, courseId: string): Promise<void> {
+  const { error } = await service
+    .from("polya_courses")
+    .update({ import_status: "importing" })
+    .eq("id", courseId)
+    .eq("user_id", userId);
+  if (error) throw new Error(`course status update failed: ${error.message}`);
+}
+
 async function handleStatus(userId: string, courseId: string): Promise<Response> {
   const progress = await countProgress(userId, courseId);
   const { data: sources } = await service
@@ -1073,6 +1087,7 @@ async function handleAddUpload(userId: string, body: UploadBody, isAnonymous: bo
     return json({ error: IMAGE_TOO_LARGE_MESSAGE, code: "too_large" }, 413);
   }
 
+  await markImporting(userId, body.course_id);
   const isFile = spec.origin === "upload_file";
   const { data, error } = await service
     .from("polya_sources")
@@ -1117,23 +1132,10 @@ async function storedObjectSize(storagePath: string): Promise<number | null> {
 
 // One bounded pump step: advance a single source, then report progress.
 async function handleProcess(userId: string, courseId: string): Promise<Response> {
-  // may be null for fixture/upload-only courses
-  const connection = await loadConnectionWithToken(userId, undefined, {
-    source: SOURCE,
-    action: "query",
-    operation: "import_process",
-  });
-  const result = await processOneStep(
-    userId,
-    courseId,
-    connection
-      ? {
-          base_url: connection.base_url,
-          access_token: connection.access_token,
-          allow_insecure: ALLOW_INSECURE_CANVAS,
-        }
-      : null,
-  );
+  // The course's own school, not just any the student connected. May be null
+  // for fixture/upload-only courses.
+  const connection = await loadCourseConnection(userId, courseId, "import_process");
+  const result = await processOneStep(userId, courseId, connection);
   const progress = await countProgress(userId, courseId);
   return json({ ...result, progress });
 }
@@ -1282,9 +1284,19 @@ async function runPump(userId: string, token: string): Promise<void> {
         // isolate limit, so they go one at a time after the small ones.
         const advanceOne = async (source: SourceRow) => {
           // Course-website sources never need the Canvas token.
-          const connection = WEB_ORIGINS.has(source.origin)
-            ? null
-            : await resolveConnection(userId, source, connByCourse);
+          let connection: Connection | null = null;
+          if (!WEB_ORIGINS.has(source.origin)) {
+            try {
+              connection = await resolveConnection(userId, source, connByCourse);
+            } catch (err) {
+              // The source keeps its lease and is claimed again once it runs out.
+              console.error(
+                `[polya-import] connection for ${source.id} unavailable:`,
+                err instanceof Error ? err.message : err,
+              );
+              return;
+            }
+          }
           await advanceClaimedSource(source, connection, ctx);
         };
         // A web PDF's size is unknown until its first fetch, so it counts as
@@ -1341,23 +1353,32 @@ function resolveConnection(
 ): Promise<Connection | null> {
   let pending = cache.get(source.course_id);
   if (!pending) {
-    pending = loadCourseConnection(userId, source.course_id);
+    pending = loadCourseConnection(userId, source.course_id, "import_pump");
     cache.set(source.course_id, pending);
+    // A failed load is tried again for the next batch.
+    pending.catch(() => cache.delete(source.course_id));
   }
   return pending;
 }
 
-async function loadCourseConnection(userId: string, courseId: string): Promise<Connection | null> {
-  const { data: course } = await service
+async function loadCourseConnection(
+  userId: string,
+  courseId: string,
+  operation: "import_pump" | "import_process",
+): Promise<Connection | null> {
+  const { data: course, error } = await service
     .from("polya_courses")
     .select("connection_id")
     .eq("id", courseId)
+    .eq("user_id", userId)
     .maybeSingle();
+  // Guessing would send one school's token to another school's Canvas.
+  if (error) throw new Error(`course connection lookup failed: ${error.message}`);
   const connectionId = (course?.connection_id as string | null) ?? undefined;
   const loaded = await loadConnectionWithToken(userId, connectionId, {
     source: SOURCE,
     action: "query",
-    operation: "import_pump",
+    operation,
   });
   return loaded
     ? {
@@ -1372,11 +1393,12 @@ async function loadCourseConnection(userId: string, courseId: string): Promise<C
 // completion event), and return the shortest delay until a still-pending source
 // is claimable again — or null when nothing is left to do for the user.
 async function finalizeAndComputeWait(userId: string): Promise<number | null> {
-  const { data: courses } = await service
+  const { data: courses, error } = await service
     .from("polya_courses")
     .select("id")
     .eq("user_id", userId)
     .eq("import_status", "importing");
+  if (error) throw new Error(`importing courses lookup failed: ${error.message}`);
   const importing = (courses ?? []).map((c) => c.id as string);
   if (importing.length === 0) return null;
 
@@ -1429,20 +1451,21 @@ async function handleStatusAll(userId: string): Promise<Response> {
 
 // Re-queue everything that was skipped/failed (or needs OCR) so a fresh pass can
 // pick it up — e.g. after enabling Gemini billing or a transient outage clears.
-// Clears any partial output first so a clean re-parse can't duplicate units.
+// What was saved stays searchable until the new read replaces it
+// (replace-passages.ts); without a hash the new read is always a full one.
 async function handleRetryFailed(userId: string, courseId: string): Promise<Response> {
-  const { data: rows } = await service
+  const { data: rows, error: rowsError } = await service
     .from("polya_sources")
     .select("id")
     .eq("user_id", userId)
     .eq("course_id", courseId)
     .in("status", ["failed", "needs_ocr"]);
+  if (rowsError) throw new Error(`failed sources lookup failed: ${rowsError.message}`);
   const ids = (rows ?? []).map((row) => row.id as string);
 
   if (ids.length > 0) {
-    await service.from("polya_content_units").delete().in("source_id", ids);
-    await service.from("polya_procedures").delete().in("source_id", ids);
-    await service
+    await markImporting(userId, courseId);
+    const { error: requeueError } = await service
       .from("polya_sources")
       .update({
         status: "queued",
@@ -1451,14 +1474,11 @@ async function handleRetryFailed(userId: string, courseId: string): Promise<Resp
         claimed_at: null,
         next_attempt_at: null,
         pages_parsed: 0,
-        chunks_embedded: 0,
+        content_sha256: null,
       })
-      .in("id", ids);
-    await service
-      .from("polya_courses")
-      .update({ import_status: "importing" })
-      .eq("id", courseId)
-      .eq("user_id", userId);
+      .in("id", ids)
+      .in("status", ["failed", "needs_ocr"]);
+    if (requeueError) throw new Error(`re-queue failed: ${requeueError.message}`);
     await kickPump(userId); // process the re-queued items in the background
   }
 
@@ -1647,11 +1667,12 @@ async function handleExtensionImportStart(
   }
   const courseId = courseRow.id as string;
 
-  const { data: existingRows } = await service
+  const { data: existingRows, error: existingError } = await service
     .from("polya_sources")
     .select("origin, canvas_id, content_sha256, status")
     .eq("user_id", userId)
     .eq("course_id", courseId);
+  if (existingError) throw new Error(`existing sources lookup failed: ${existingError.message}`);
   const byKey = new Map(
     ((existingRows ?? []) as Array<{
       origin: string;
@@ -1699,7 +1720,7 @@ async function handleExtensionRegisterSource(
 
   const { data: existing } = await service
     .from("polya_sources")
-    .select("id")
+    .select("id, status")
     .eq("user_id", userId)
     .eq("course_id", body.course_id)
     .eq("origin", source.origin)
@@ -1725,7 +1746,8 @@ async function handleExtensionRegisterSource(
   if (existing) {
     const { error } = await service
       .from("polya_sources")
-      .update({ ...shared, needs_refresh: true })
+      // Interrupting a PDF partway: its saved hash is of pages not all read yet.
+      .update({ ...shared, needs_refresh: true, ...(existing.status === "parsing" ? { content_sha256: null } : {}) })
       .eq("id", existing.id as string);
     if (error) {
       console.error("[polya-import] extension source update failed:", error.message);
@@ -1767,6 +1789,7 @@ function httpErrorCode(status: number): string {
   if (status === 404) return "not_found";
   if (status === 403) return "forbidden";
   if (status === 400) return "bad_request";
+  if (status >= 500) return "internal";
   return "unauthorized";
 }
 

@@ -33,7 +33,7 @@ export interface SendDocumentOutput {
 export interface SendDocumentMiss {
   status: "not_found" | "no_page";
   message: string;
-  candidates?: string[];
+  candidates?: { title: string; source_id: string }[];
 }
 
 /** Words that carry meaning in a document request ("lecture 4 slides" -> ["lecture", "4"]). */
@@ -58,10 +58,30 @@ export function scoreTitle(title: string, terms: readonly string[]): number {
   return score;
 }
 
+/** A title as compared for an exact match: lowercase words and numbers, no .pdf. */
+function plainTitle(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/\.pdf$/, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/**
+ * The document the request names, by id or by title, or every match when several fit equally. A
+ * title the request names in full wins over longer ones that contain it, so "Midterm 1" can be
+ * picked next to "Midterm 1 Solutions".
+ */
 export function pickDocument(rows: readonly DocumentMatch[], query: string): DocumentMatch | DocumentMatch[] {
   const terms = queryTerms(query);
-  const exact = rows.find((r) => r.id === query.trim());
-  if (exact) return exact;
+  const byId = rows.find((r) => r.id === query.trim());
+  if (byId) return byId;
+  const named = plainTitle(query);
+  const exact = named ? rows.filter((r) => plainTitle(r.title) === named) : [];
+  if (exact.length === 1) return exact[0]!;
+  const meaning = terms.join(" ");
+  const sameWords = meaning ? rows.filter((r) => queryTerms(r.title).join(" ") === meaning) : [];
+  if (sameWords.length === 1) return sameWords[0]!;
   const scored = rows
     .map((r) => ({ r, s: scoreTitle(r.title, terms) }))
     .filter((x) => x.s > 0)

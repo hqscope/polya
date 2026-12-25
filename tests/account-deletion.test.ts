@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 
 import {
   chunk,
@@ -139,7 +140,13 @@ test("chunk splits into batches", () => {
 test("bucket and table inventory covers Polya", () => {
   assert.ok(USER_PREFIXED_BUCKETS.includes("polya_documents"));
   const polya = USER_TABLES.filter((t) => t.table.startsWith("polya_"));
-  assert.equal(polya.length, 21);
+  // Every Polya table a migration creates with a user_id is listed.
+  const dir = new URL("../supabase/migrations/", import.meta.url);
+  const sql = readdirSync(dir).map((file) => readFileSync(new URL(file, dir), "utf8")).join("\n");
+  const created = [...sql.matchAll(/create table (?:if not exists )?public\.(polya_\w+)\s*\(([\s\S]*?)\n\);/gi)]
+    .filter(([, , columns]) => /^\s*user_id\s/m.test(columns!))
+    .map(([, name]) => name!);
+  assert.deepEqual(polya.map((t) => t.table).sort(), [...new Set(created)].sort());
   assert.ok(polya.every((t) => t.onDelete === "cascade"));
   assert.ok(USER_TABLES.some((t) => t.table === "activity_hours" && t.onDelete === "none"));
 });

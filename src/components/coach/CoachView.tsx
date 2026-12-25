@@ -15,6 +15,8 @@ import {
   type ChatPhoto,
 } from "@/components/chat/Photos";
 import FailedReply from "@/components/chat/FailedReply";
+import { keepsFollowing } from "@/lib/follow-scroll";
+import { photosLeft } from "@/lib/photos";
 import SendButton from "@/components/chat/SendButton";
 import ExamFiles from "@/components/study/ExamFiles";
 import ExamForm from "@/components/study/ExamForm";
@@ -88,7 +90,15 @@ interface Props {
 }
 
 type Turn = { message: string; photos?: ChatPhoto[] } | { event: CoachEvent; label: string | null };
-type Failure = { message: string; canRetry: boolean; turn: Turn };
+type Failure = {
+  message: string;
+  canRetry: boolean;
+  turn: Turn;
+  /** The button's label, when it isn't "Try Again". */
+  action?: string;
+  /** The answer is already saved: the button reloads the page to show it. */
+  reload?: boolean;
+};
 
 const PASSTHROUGH = new Set(["too_long", "rate_limited", "unauthorized", "busy"]);
 
@@ -99,6 +109,31 @@ function failureFor(code: string | undefined, message: string, turn: Turn): Fail
   if (code && PASSTHROUGH.has(code)) return { message, canRetry: code !== "too_long", turn };
   return { message: "Polya couldn't answer just now.", canRetry: true, turn };
 }
+
+// The server won't open a conversation that already has something in it. Either
+// the opening is saved and this page is behind, or only its first half was
+// saved, and then a message from the student gets the coach going.
+async function openingConflict(conversationId: string | null, turn: Turn): Promise<Failure> {
+  if (conversationId) {
+    const { data, error } = await createBrowserSupabaseClient()
+      .from("polya_messages")
+      .select("id")
+      .eq("conversation_id", conversationId)
+      .eq("role", "assistant")
+      .limit(1);
+    if (!error && data.length === 0) {
+      return {
+        message: "Your coach's first message didn't come through.",
+        canRetry: true,
+        action: "Start now",
+        turn: { message: "Let's get started." },
+      };
+    }
+  }
+  return { message: "Your coach has already started. Reload the page to see it.", canRetry: true, action: "Reload", reload: true, turn };
+}
+
+const isOpening = (turn: Turn) => "event" in turn && turn.event.kind === "open";
 
 function fileSource(sourceId: string, title: string): TutorSource {
   return {
@@ -138,6 +173,8 @@ export default function CoachView(props: Props) {
   const [status, setStatus] = useState<CoachStatus | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The first turn has begun, so there's no more waiting for the coach to open.
+  const [begun, setBegun] = useState(false);
   const [input, setInput] = useState("");
   // Photos waiting in the message box.
   const photos = useChatPhotos();
@@ -160,6 +197,7 @@ export default function CoachView(props: Props) {
   const returningToReview = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const nearBottom = useRef(true);
+  const lastScrollTop = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const queue = useRef<Turn[]>([]);
   const busyRef = useRef(false);
@@ -207,6 +245,7 @@ export default function CoachView(props: Props) {
       }
       busyRef.current = true;
       setBusy(true);
+      setBegun(true);
       setStatus(null);
       setFailure(null);
       setNotice(null);
@@ -255,6 +294,15 @@ export default function CoachView(props: Props) {
         if (blocks > 0) void resync();
       };
       const fail = (message: string, code?: string) => {
+        if (code === "conflict" && isOpening(turn)) {
+          settled = true;
+          void openingConflict(conversationRef.current, turn).then((conflict) => {
+            undo();
+            setFailure(conflict);
+            finish();
+          });
+          return;
+        }
         if (!received) undo();
         // Already done (a reload resent an event): nothing to show.
         if (code !== "conflict") setFailure(failureFor(code, message, turn));
@@ -315,7 +363,10 @@ export default function CoachView(props: Props) {
         if (settled) return;
         if (controller.signal.aborted) {
           // Stopped: keep what arrived; stopped before anything, undo the turn.
-          if (!received) undo();
+          if (!received) {
+            undo();
+            if (isOpening(turn)) setFailure({ message: "You stopped Polya before it started.", canRetry: true, turn });
+          }
           finish();
           return;
         }
@@ -346,7 +397,8 @@ export default function CoachView(props: Props) {
       if (started.current) return;
       started.current = true;
       const turns: Turn[] = [];
-      if (props.initialMessages.length === 0 && !props.conversationId) turns.push({ event: { kind: "open" }, label: null });
+      // An opening that failed leaves a conversation with nothing in it: open again.
+      if (props.initialMessages.length === 0) turns.push({ event: { kind: "open" }, label: null });
       const review = props.reviewMockId ? props.mocks.find((m) => m.id === props.reviewMockId) : null;
       if (review && review.status === "submitted") {
         turns.push({
@@ -500,6 +552,10 @@ export default function CoachView(props: Props) {
     send(input, photos.ready);
   };
 
+  // A photo taken out of the box since the turn failed isn't sent again.
+  const withPhotosLeft = (turn: Turn): Turn =>
+    "message" in turn ? { ...turn, photos: photosLeft(turn.photos, photos.ready) } : turn;
+
   async function suggestTopics() {
     setSuggesting(true);
     setNotice(null);
@@ -587,6 +643,7 @@ export default function CoachView(props: Props) {
       topicTitle,
       mocks: rail.mocks,
       latestPlanKey: planKey,
+      plan: rail.plan,
       onCite,
       onGraded,
       onOpenSource: openSource,
@@ -595,7 +652,7 @@ export default function CoachView(props: Props) {
       onTogglePlan,
       onMockBuilt,
     }),
-    [courseId, exam.id, conversationId, today, cards, topicTitle, rail.mocks, planKey, onCite, onGraded, openSource, openDetails, onTogglePlan, onMockBuilt],
+    [courseId, exam.id, conversationId, today, cards, topicTitle, rail.mocks, rail.plan, planKey, onCite, onGraded, openSource, openDetails, onTogglePlan, onMockBuilt],
   );
 
   const details = (
@@ -633,7 +690,7 @@ export default function CoachView(props: Props) {
         examId={exam.id}
         topics={rail.topics}
         progress={progress}
-        onChange={(topics) => setRail((current) => ({ ...current, topics }))}
+        onChange={(edit) => setRail((current) => ({ ...current, topics: edit(current.topics) }))}
         onPractice={(topicId) => {
           setOverride(null);
           setSheet(null);
@@ -830,12 +887,13 @@ export default function CoachView(props: Props) {
             ref={scrollRef}
             onScroll={(e) => {
               const el = e.currentTarget;
-              nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+              nearBottom.current = keepsFollowing(el, lastScrollTop.current, nearBottom.current);
+              lastScrollTop.current = el.scrollTop;
             }}
             className="min-h-0 flex-1 overflow-y-auto px-4 pt-[26px] pb-2.5 sm:px-7"
           >
             <div className="mx-auto flex max-w-[700px] flex-col gap-[22px]">
-              {messages.length === 0 && !busy ? (
+              {messages.length === 0 && !begun ? (
                 <div role="status" className="flex flex-col items-center gap-2 pt-16 text-center">
                   <p className="eyebrow">{exam.title}</p>
                   <p className="m-0 flex items-center gap-2 text-[13px] text-ink2">
@@ -846,7 +904,14 @@ export default function CoachView(props: Props) {
               ) : null}
               <CoachThread messages={messages} busy={busy} status={status} activeCitation={activeCitation} shared={shared} />
               {failure && !busy ? (
-                <FailedReply message={failure.message} onRetry={failure.canRetry ? () => void runTurn(failure.turn) : undefined} />
+                <FailedReply
+                  message={failure.message}
+                  action={failure.action}
+                  onRetry={!failure.canRetry ? undefined : () => {
+                    if (failure.reload) window.location.reload();
+                    else void runTurn(withPhotosLeft(failure.turn));
+                  }}
+                />
               ) : null}
               {notice ? (
                 <p role="status" className="m-0 rounded-lg bg-rail px-3.5 py-3 text-[12.5px] text-ink2">
@@ -872,7 +937,7 @@ export default function CoachView(props: Props) {
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
+                    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                       event.preventDefault();
                       submitTyped();
                     }

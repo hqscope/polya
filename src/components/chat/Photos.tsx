@@ -285,6 +285,8 @@ export function PhotoDropZone({
 export function MessagePhotos({ photos }: { photos: readonly ChatPhoto[] }) {
   // null until this message's saved photos have links (or turned out to be gone).
   const [links, setLinks] = useState<Record<string, string> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const missingKey = photos
     .filter((photo) => !photo.url)
     .map((photo) => photo.path)
@@ -293,19 +295,37 @@ export function MessagePhotos({ photos }: { photos: readonly ChatPhoto[] }) {
   useEffect(() => {
     if (!missingKey) return;
     let cancelled = false;
-    void photoLinks(missingKey.split("\n")).then((found) => {
-      if (!cancelled) setLinks(found);
+    void photoLinks(missingKey.split("\n")).catch(() => null).then((found) => {
+      if (cancelled) return;
+      if (found) setLinks(found);
+      else setFailed(true);
     });
     return () => {
       cancelled = true;
     };
-  }, [missingKey]);
+  }, [missingKey, attempt]);
 
+  const waiting = !links && photos.some((photo) => !photo.url);
   return (
     <div className="flex flex-wrap justify-end gap-1.5">
+      {failed && waiting ? (
+        <p role="status" className="m-0 text-[12.5px] text-ink2">
+          Couldn&apos;t load {photos.length === 1 ? "your photo" : "your photos"}.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setFailed(false);
+              setAttempt((n) => n + 1);
+            }}
+            className="cursor-pointer font-semibold text-accent-ink hover:underline"
+          >
+            Try again
+          </button>
+        </p>
+      ) : null}
       {photos.map((photo, i) => {
         const url = photo.url ?? links?.[photo.path];
-        if (!url && links) return null;
+        if (!url && (links || failed)) return null;
         return url ? (
           <a key={photo.path} href={url} target="_blank" rel="noreferrer" className="block">
             {/* eslint-disable-next-line @next/next/no-img-element -- short-lived private links can't go through image optimization */}

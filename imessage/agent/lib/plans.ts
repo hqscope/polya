@@ -90,7 +90,7 @@ function sameTitle(a: string, b: string): boolean {
  * Checks and tidies the steps for a plan: each needs words and a real date from `today` up to the
  * due date (when there is one). Steps are ordered by date, keeping the given order within a day.
  * A step whose title matches an earlier version's step keeps that step's done flag, so editing a
- * plan doesn't undo progress.
+ * plan doesn't undo progress, and a finished step sent back unchanged may keep its past date.
  */
 export function cleanSteps(
   input: readonly StepInput[],
@@ -107,11 +107,14 @@ export function cleanSteps(
     const date = raw.date.trim();
     if (!title) return { ok: false, reason: `Step ${index + 1} has no words.` };
     if (!isIsoDate(date)) return { ok: false, reason: `Step ${index + 1} needs a date as YYYY-MM-DD.` };
-    if (date < today) return { ok: false, reason: `Step ${index + 1} is dated before today (${today}).` };
-    if (dueDate && date > dueDate) {
-      return { ok: false, reason: `Step ${index + 1} is dated after the due date (${dueDate}).` };
+    const finished = previous.filter((step) => step.done && sameTitle(step.title, title));
+    const done = finished.length > 0;
+    if (!finished.some((step) => step.date === date)) {
+      if (date < today) return { ok: false, reason: `Step ${index + 1} is dated before today (${today}).` };
+      if (dueDate && date > dueDate) {
+        return { ok: false, reason: `Step ${index + 1} is dated after the due date (${dueDate}).` };
+      }
     }
-    const done = previous.some((step) => step.done && sameTitle(step.title, title));
     steps.push({ title, date, done });
   }
   return { ok: true, steps: orderSteps(steps) };

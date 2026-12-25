@@ -107,12 +107,14 @@ export default async function ExamPage({
   let initialMessages: ReturnType<typeof toCoachMessages> = [];
   let initialCards: Record<string, CardState> = {};
   if (conversationId) {
-    const { data: rows } = await supabase
+    const { data: rows, error: rowsError } = await supabase
       .from("polya_messages")
       .select("id, role, content, sources, blocks, meta")
       .eq("conversation_id", conversationId)
       .order("created_at", { ascending: false })
       .limit(THREAD_LIMIT);
+    // A failed read isn't an empty thread.
+    if (rowsError) throw new Error("study-unavailable");
     initialMessages = toCoachMessages(((rows ?? []) as StoredMessage[]).reverse());
     const ids = questionIdsIn(initialMessages);
     if (ids.length > 0) {
@@ -124,6 +126,9 @@ export default async function ExamPage({
         supabase.from("polya_practice_keys").select("question_id, answers, explanation").in("question_id", ids),
         supabase.from("polya_practice_questions").select("id, sources").in("id", ids),
       ]);
+      // Without these, answered questions would come back looking unanswered.
+      if (cardAttempts.error || keys.error) throw new Error("study-unavailable");
+      if (sourceRows.error) console.warn("[polya] question sources didn't load:", sourceRows.error.message);
       const sourcesBy = new Map(((sourceRows.data ?? []) as { id: string; sources: TutorSource[] }[]).map((q) => [q.id, q.sources ?? []]));
       const rebuilt = gradedFromRows(
         (cardAttempts.data ?? []) as AttemptForCard[],

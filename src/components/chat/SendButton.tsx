@@ -1,9 +1,12 @@
 import { POLYA_CHAT_STOP } from "@/lib/chat-failure";
 
+// The keys keep these two separate buttons. Sharing one, a click on Stop turned
+// it into Send before the click finished, and sent the question again.
 /** Sends the message box's form, or stops the reply while one is streaming. */
 export default function SendButton({ busy, disabled, onStop }: { busy: boolean; disabled: boolean; onStop: () => void }) {
   return busy ? (
     <button
+      key="stop"
       type="button"
       onClick={onStop}
       className="ml-auto flex h-[26px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink hover:border-ink3"
@@ -13,6 +16,7 @@ export default function SendButton({ busy, disabled, onStop }: { busy: boolean; 
     </button>
   ) : (
     <button
+      key="send"
       type="submit"
       disabled={disabled}
       aria-label="Send"

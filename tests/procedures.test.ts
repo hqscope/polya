@@ -56,3 +56,21 @@ test("handles steps flowed onto one line (pdf text extraction style)", () => {
   assert.equal(procedures.length, 1);
   assert.equal(procedures[0]!.steps.length, 4);
 });
+
+test("a step that wraps onto a second line keeps all of its text", () => {
+  const [procedure] = extractProcedures([
+    { pageNum: 1, text: "1. Compute the mean of every\ngroup in the sample.\n2. Subtract the mean.\n3. Square the residuals." },
+  ]);
+  assert.deepEqual(procedure!.steps.map((s) => s.text), [
+    "Compute the mean of every group in the sample.",
+    "Subtract the mean.",
+    "Square the residuals.",
+  ]);
+});
+
+test("a second method on the page gets its own title", () => {
+  const steps = "1. Find the slope.\n2. Compute the intercept.\n3. Plot the line.";
+  const procedures = extractProcedures([{ pageNum: 1, text: `Title A\n${steps}\nTitle B\n${steps}` }]);
+  assert.deepEqual(procedures.map((p) => p.title), ["Title A", "Title B"]);
+  assert.equal(procedures[0]!.steps[2]!.text, "Plot the line.");
+});

@@ -401,19 +401,22 @@ describe("first run with Gradescope (no flood)", () => {
     rows.map((row) => ({ userId: STUDENT, sourceId: row.itemKey, kind: row.kind, sentAt: BASELINE_SENT_AT }));
 
   it("records every assignment it can see, plus the grades already in", () => {
-    assert.deepEqual(gradescopeBaseline([...before, before[0] as GsAssignment]), [
+    assert.deepEqual(gradescopeBaseline([...before, before[0] as GsAssignment], ["900"]), [
       { itemKey: "gs:900:1005", kind: "new_assignment" },
       { itemKey: "gs:900:1005", kind: "graded" },
       { itemKey: "gs:900:1006", kind: "new_assignment" },
       { itemKey: "gs:900:1007", kind: "new_assignment" },
       { itemKey: "gs:900:1008", kind: "new_assignment" },
       { itemKey: "gs:900:2001", kind: "new_assignment" },
+      { itemKey: "gs:900:baseline", kind: "new_assignment" },
     ]);
+    assert.deepEqual(gradescopeBaseline(before, ["901"]), [{ itemKey: "gs:901:baseline", kind: "new_assignment" }], "other courses are left alone");
+    assert.equal(isItemKey("gs:900:baseline"), true);
   });
 
   it("announces nothing the student already had, while due reminders still go out", () => {
     const items = mergeAssignments(STUDENT, [], before);
-    const baseline = asSent(gradescopeBaseline(before));
+    const baseline = asSent(gradescopeBaseline(before, ["900"]));
     assert.deepEqual(picked({ items, gradescope: before, sent: baseline }), [["gs:900:1007", "due_soon"]]);
     // Without the baseline the same run would have announced old work.
     assert.deepEqual(picked({ items, gradescope: before }), [
@@ -430,12 +433,12 @@ describe("first run with Gradescope (no flood)", () => {
       kind: "due_today",
       sentAt: "2026-10-15T15:30:00Z",
     }));
-    const sent = [...asSent(gradescopeBaseline(before)), ...threeToday];
+    const sent = [...asSent(gradescopeBaseline(before, ["900"])), ...threeToday];
     assert.deepEqual(picked({ items, gradescope: before, sent }), [["gs:900:1007", "due_soon"]]);
   });
 
   it("announces assignments and grades that show up after the baseline", () => {
-    const baseline = asSent(gradescopeBaseline(before));
+    const baseline = asSent(gradescopeBaseline(before, ["900"]));
     const later = [
       gs("1006", "Homework 6", "2026-10-14T06:59:00Z", "graded", { score: "7.5 / 10" }),
       ...before.filter((a) => a.assignment_id !== "1006"),

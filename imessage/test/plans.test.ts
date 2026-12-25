@@ -99,6 +99,20 @@ describe("cleanSteps", () => {
     assert.deepEqual(result.steps.map((s) => s.done), [true, false]);
   });
 
+  it("keeps a finished step on its earlier day while the rest is edited", () => {
+    const previous = [{ title: "Read section 3.2", date: "2026-11-15", done: true }, { title: "Draft problem 3", date: "2026-11-14", done: false }];
+    const edited = cleanSteps(
+      [{ title: "Read section 3.2", date: "2026-11-15" }, { title: "Draft problems 3 and 4", date: "2026-11-18" }],
+      previous,
+      "2026-11-17",
+      "2026-11-19",
+    );
+    assert.deepEqual(edited.ok && edited.steps.map((s) => [s.date, s.done]), [["2026-11-15", true], ["2026-11-18", false]]);
+    // Only a finished step, and only on the day it had.
+    assert.equal(cleanSteps([{ title: "Draft problem 3", date: "2026-11-14" }], previous, "2026-11-17", null).ok, false);
+    assert.equal(cleanSteps([{ title: "Read section 3.2", date: "2026-11-13" }], previous, "2026-11-17", null).ok, false);
+  });
+
   it("rejects dates before today, after the due date, and bad input", () => {
     assert.equal(cleanSteps([{ title: "x", date: "2026-11-15" }], [], "2026-11-16", null).ok, false);
     assert.equal(cleanSteps([{ title: "x", date: "2026-11-20" }], [], "2026-11-16", "2026-11-19").ok, false);

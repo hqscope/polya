@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { gradedView, parseAnswers, questionView, readChoices, type PracticeQuestion } from "../agent/lib/practice.ts";
+import { gradedView, matchTopics, parseAnswers, questionView, readChoices, type PracticeQuestion } from "../agent/lib/practice.ts";
 import { callStudy, StudyApiError } from "../agent/lib/study-api.ts";
 
 const QUESTION: PracticeQuestion = {
@@ -48,6 +48,25 @@ describe("reading texted answers", () => {
     assert.deepEqual(readChoices("union bound", options), [1]);
   });
 
+  it("reads a number as the choice's number even when the choices are numbers", () => {
+    const numbers = ["2", "3", "4"];
+    assert.deepEqual(readChoices("2", numbers), [1]);
+    assert.deepEqual(readChoices("(3)", numbers), [2]);
+    assert.deepEqual(readChoices("1, 3", numbers), [0, 2]);
+    assert.deepEqual(readChoices("4", numbers), [2], "no fourth choice, so it can only be the text");
+    assert.deepEqual(readChoices("9", numbers), []);
+    const parsed = parseAnswers([{ kind: "mc", prompt: "How many?", options: numbers }], ["2"]);
+    assert.deepEqual(parsed, { ok: true, responses: [{ kind: "mc", choice: 1 }] });
+  });
+
+  it("still reads other choice text as text", () => {
+    assert.deepEqual(readChoices("1/2", ["1/4", "1/3", "1/2"]), [2]);
+    assert.deepEqual(readChoices("-1", ["1", "0", "-1"]), [2]);
+    assert.deepEqual(readChoices("1.5", ["0.5", "1.5"]), [1]);
+    assert.deepEqual(readChoices("1,000", ["10", "1,000"]), [1]);
+    assert.deepEqual(readChoices("A", ["B", "A", "AB", "O"]), [1]);
+  });
+
   it("reads nothing for a choice that doesn't exist or isn't a choice", () => {
     assert.deepEqual(readChoices("4", options), []);
     assert.deepEqual(readChoices("1, 7", options), []);
@@ -79,6 +98,18 @@ describe("reading texted answers", () => {
       part: "d",
       reason: "That part has no answer yet.",
     });
+  });
+});
+
+describe("choosing a topic by name", () => {
+  const topics = [{ title: "Expectation" }, { title: "Conditional expectation" }, { title: "Bayes' rule" }];
+  const titles = (phrase: string) => matchTopics(topics, phrase).map((topic) => topic.title);
+
+  it("prefers the exact title, then any title with the words", () => {
+    assert.deepEqual(titles(" expectation "), ["Expectation"]);
+    assert.deepEqual(titles("conditional"), ["Conditional expectation"]);
+    assert.deepEqual(titles("expect"), ["Expectation", "Conditional expectation"]);
+    assert.deepEqual(titles("poisson"), []);
   });
 });
 

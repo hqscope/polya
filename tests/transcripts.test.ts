@@ -77,3 +77,39 @@ test("parseTranscript dispatches on kind", () => {
   assert.equal(parseTranscript("00:00:01,000 --> 00:00:03,000\nHi", "transcript_srt")[0]!.tStartMs, 1000);
   assert.equal(parseTranscript("plain words here", "transcript_txt")[0]!.tStartMs, null);
 });
+
+test("a long transcript with no paragraph breaks is split, not kept as one segment", () => {
+  const line = "The electron transport chain pumps protons.";
+  const text = Array.from({ length: 2_000 }, () => line).join("\n");
+  const segments = parseTranscript(text, "transcript_txt");
+  assert.ok(segments.length > 20);
+  assert.ok(segments.every((s) => s.text.length <= 2800));
+  // Nothing is lost, and pieces end between words.
+  assert.equal(segments.map((s) => s.text).join(" "), text.replace(/\n/g, " "));
+});
+
+test("one unbroken run of characters is still cut to size", () => {
+  const segments = parsePlainText("字".repeat(6_000));
+  assert.deepEqual(segments.map((s) => s.text.length), [2800, 2800, 400]);
+});
+
+test("vtt cue times may leave out the hours", () => {
+  const vtt = "WEBVTT\n\n00:01.000 --> 00:04.000\nFirst cue.\n\n59:58.500 --> 01:00:02.000\nPast the hour.";
+  const segments = parseTranscript(vtt, "transcript_vtt");
+  assert.equal(segments[0]!.tStartMs, 1_000);
+  assert.equal(segments.at(-1)!.tEndMs, 3_602_000);
+  assert.match(segments.map((s) => s.text).join(" "), /First cue\. Past the hour\./);
+});
+
+test("json times use one unit for the whole file", () => {
+  const cues = [
+    { startTime: 5_000, endTime: 9_000, text: "Early cue." },
+    { startTime: 200_000, endTime: 204_000, text: "Later cue." },
+  ];
+  assert.equal(parseKalturaJson(JSON.stringify(cues))[0]!.tStartMs, 5_000);
+  // A short millisecond file has no value over 100,000; its cue lengths give it away.
+  assert.equal(parseKalturaJson(JSON.stringify(cues.slice(0, 1)))[0]!.tStartMs, 5_000);
+  // startMs / endMs say what they are.
+  const ms = parseKalturaJson(JSON.stringify([{ startMs: 500, endMs: 900, text: "Hi." }]));
+  assert.deepEqual([ms[0]!.tStartMs, ms[0]!.tEndMs], [500, 900]);
+});

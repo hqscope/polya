@@ -7,12 +7,14 @@ import { HttpError } from "./auth-user.ts";
 import { service } from "./service.ts";
 
 export async function assertCourseOwned(userId: string, courseId: string): Promise<void> {
-  const { data } = await service
+  const { data, error } = await service
     .from("polya_courses")
     .select("id")
     .eq("id", courseId)
     .eq("user_id", userId)
     .maybeSingle();
+  // A failed read still refuses the request, but not as "not yours".
+  if (error) throw new Error(`course ownership lookup failed: ${error.message}`);
   // 404 for missing AND not-owned: don't reveal whether the id exists.
   if (!data) throw new HttpError("That course isn't in your library.", 404);
 }
@@ -22,11 +24,12 @@ export async function assertConversationOwned(
   conversationId: string,
   courseId: string,
 ): Promise<void> {
-  const { data } = await service
+  const { data, error } = await service
     .from("polya_conversations")
     .select("user_id, course_id, exam_id")
     .eq("id", conversationId)
     .maybeSingle();
+  if (error) throw new Error(`conversation ownership lookup failed: ${error.message}`);
   // An exam coach thread lives on its exam page (polya-coach), not in chat.
   if (!data || data.user_id !== userId || data.exam_id) {
     throw new HttpError("That conversation isn't available.", 404);

@@ -1,8 +1,8 @@
 // Sign-in and edge-function calls shared by the scripts that run against a
 // Polya backend (default: the local stack).
-const SUPABASE_URL = process.env.POLYA_SUPABASE_URL ?? "http://127.0.0.1:54331";
+const SUPABASE_URL = (process.env.POLYA_SUPABASE_URL ?? "http://127.0.0.1:54331").replace(/\/$/, "");
 const ANON_KEY = process.env.POLYA_ANON_KEY ?? "";
-const FUNCTIONS_URL = `${SUPABASE_URL.replace(/\/$/, "")}/functions/v1`;
+const FUNCTIONS_URL = `${SUPABASE_URL}/functions/v1`;
 
 /** Try sign-in, fall back to sign-up (local stack has confirmations disabled). */
 export async function signIn(email: string, password: string): Promise<{ token: string; userId: string }> {

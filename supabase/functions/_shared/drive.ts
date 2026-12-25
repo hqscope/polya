@@ -18,6 +18,7 @@
 // permission, trash or delete call, and there must never be one. The token
 // endpoints act on Polya's own grant, not on anything in the student's Drive.
 import {
+  FILE_TIMEOUT_MS,
   type FetchLike,
   looksLikePdf,
   readCapped,
@@ -26,6 +27,9 @@ import {
 } from "./safe-fetch.ts";
 
 export type { FetchLike } from "./safe-fetch.ts";
+
+/** A token call is one small request; past this Google isn't answering. */
+const TOKEN_TIMEOUT_MS = 20_000;
 
 export const TOKEN_URL = "https://oauth2.googleapis.com/token";
 export const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
@@ -274,6 +278,7 @@ async function postForm(
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams(params).toString(),
+      signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
     });
   } catch {
     // The thrown error can't carry the form (it holds secrets), so it's dropped.
@@ -503,7 +508,7 @@ export function createDriveClient(fetchFn: FetchLike, token: AccessTokenSource):
 
       let response: Response;
       try {
-        response = await fetchFn(url, { method: "GET", headers });
+        response = await fetchFn(url, { method: "GET", headers, signal: AbortSignal.timeout(FILE_TIMEOUT_MS) });
       } catch (error) {
         throw new DriveTransientError(`drive unreachable: ${String(error).slice(0, 200)}`);
       }

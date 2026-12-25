@@ -20,13 +20,15 @@ export async function embedAndInsertProcedures(
 ): Promise<number> {
   if (procedures.length === 0) return 0;
 
-  // Charged before the sidecar inserts, so a busy budget can't leave
-  // procedure rows behind for the retry to duplicate.
+  // Charged and embedded before the sidecar inserts, so a busy budget or a
+  // failed embedding can't leave procedure rows behind for the retry to
+  // duplicate.
   const texts = procedures.flatMap((procedure) => [
     procedureText(procedure),
     ...procedure.steps.map((step) => stepText(procedure, step)),
   ]);
   await chargeEmbeddingBudget(service, source.user_id, texts);
+  const embedded = await embedTexts(texts, "RETRIEVAL_DOCUMENT");
 
   let ordinal = ordinalStart;
   const unitRows: Array<Record<string, unknown>> = [];
@@ -92,7 +94,6 @@ export async function embedAndInsertProcedures(
     }
   }
 
-  const embedded = await embedTexts(texts, "RETRIEVAL_DOCUMENT");
   embedded.forEach((embedding, i) => {
     const row = unitRows[i]!;
     row.embedding = toVectorLiteral(embedding.values);
@@ -109,6 +110,7 @@ export async function embedAndInsertProcedures(
 export async function embedAndInsertTranscript(
   source: SourceRow,
   segments: TranscriptSegment[],
+  ordinalStart: number,
 ): Promise<number> {
   if (segments.length === 0) return 0;
 
@@ -120,7 +122,7 @@ export async function embedAndInsertTranscript(
     user_id: source.user_id,
     course_id: source.course_id,
     source_id: source.id,
-    ordinal: segment.ordinal,
+    ordinal: ordinalStart + segment.ordinal,
     unit_type: "transcript_segment",
     content_role: source.content_role,
     heading_path: source.title,

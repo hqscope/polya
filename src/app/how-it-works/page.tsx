@@ -110,16 +110,15 @@ export default function HowItWorksPage() {
             answer="Polya walks the same decision procedure your professor taught in class — step by step, citing the method slides as it goes."
           />
 
-          <SectionHeading num="04">
-            Study within your instructor&apos;s policy
-          </SectionHeading>
+          <SectionHeading num="04">Choose how much help you get</SectionHeading>
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
-            Instructors can set a per-course assistance policy — Open, Guided,
-            Practice, or Review — and Polya visibly follows it. You&apos;ll
-            see the active policy in every conversation, so what Polya will
-            and won&apos;t reveal is never a mystery.{" "}
+            You pick a study mode for each course — Open, Guided, Practice, or
+            Review — and Polya follows it. The mode shows in every
+            conversation, so you always know what Polya will and won&apos;t
+            reveal, and you can change it any time. What counts as permitted
+            help is still your instructor&apos;s call, so check your syllabus.{" "}
             <Link href="/for-instructors" className="font-semibold">
-              More on policies →
+              More on study modes&nbsp;→
             </Link>
           </p>
 

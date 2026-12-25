@@ -1,18 +1,20 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { MathSpan } from "@/components/MathText";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { POLYA_ERROR_GENERIC } from "@/lib/user-message";
 import { TOPIC_SELECT, type TopicRow } from "@/lib/study";
+import { addTopic, movedPositions, placeTopics, removeTopic, renameTopic, type TopicEdit } from "@/lib/topic-edits";
 import type { TopicProgress } from "../../../supabase/functions/_shared/study-progress.ts";
 
 interface Props {
   examId: string;
   topics: TopicRow[];
   progress: Map<string, TopicProgress>;
-  onChange: (topics: TopicRow[]) => void;
+  /** Applied to the list as it is once the save has finished. */
+  onChange: (edit: TopicEdit) => void;
   onPractice: (topicId: string) => void;
   /** The badge beside a topic (the exam coach shows its stage). */
   badge: (topic: TopicRow) => ReactNode;
@@ -27,14 +29,26 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
   const [error, setError] = useState<string | null>(null);
   const supabase = createBrowserSupabaseClient();
 
-  async function run(work: () => Promise<void>) {
+  // Edits save one at a time, each starting from the list the one before it
+  // left, so quick clicks can't give two topics the same place.
+  const latest = useRef(topics);
+  useEffect(() => {
+    latest.current = topics;
+  }, [topics]);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
+  function run(work: () => Promise<void>) {
     setError(null);
-    try {
-      await work();
-    } catch (err) {
+    queue.current = queue.current.then(work).catch((err: unknown) => {
       console.error("[polya] topic edit failed:", err);
       setError(POLYA_ERROR_GENERIC);
-    }
+    });
+    return queue.current;
+  }
+
+  function apply(edit: TopicEdit) {
+    latest.current = edit(latest.current);
+    onChange(edit);
   }
 
   const rename = (topic: TopicRow, title: string) =>
@@ -43,31 +57,27 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
       if (!clean || clean === topic.title) return;
       const { error: e } = await supabase.from("polya_study_topics").update({ title: clean }).eq("id", topic.id);
       if (e) throw e;
-      onChange(topics.map((t) => (t.id === topic.id ? { ...t, title: clean } : t)));
+      apply(renameTopic(topic.id, clean));
     });
 
   const remove = (topic: TopicRow) =>
     run(async () => {
       const { error: e } = await supabase.from("polya_study_topics").delete().eq("id", topic.id);
       if (e) throw e;
-      onChange(topics.filter((t) => t.id !== topic.id));
+      apply(removeTopic(topic.id));
     });
 
-  const move = (index: number, delta: -1 | 1) =>
+  const move = (topic: TopicRow, delta: -1 | 1) =>
     run(async () => {
-      const other = index + delta;
-      if (other < 0 || other >= topics.length) return;
-      const a = topics[index]!;
-      const b = topics[other]!;
-      const [r1, r2] = await Promise.all([
-        supabase.from("polya_study_topics").update({ position: b.position }).eq("id", a.id),
-        supabase.from("polya_study_topics").update({ position: a.position }).eq("id", b.id),
-      ]);
-      if (r1.error || r2.error) throw r1.error ?? r2.error;
-      const next = [...topics];
-      next[index] = { ...b, position: a.position };
-      next[other] = { ...a, position: b.position };
-      onChange(next);
+      const positions = movedPositions(latest.current, topic.id, delta);
+      if (!positions) return;
+      const saved = await Promise.all(
+        Object.entries(positions).map(([id, position]) =>
+          supabase.from("polya_study_topics").update({ position }).eq("id", id)),
+      );
+      const failed = saved.find((r) => r.error);
+      if (failed) throw failed.error;
+      apply(placeTopics(positions));
     });
 
   const add = () =>
@@ -78,14 +88,14 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) throw new Error("signed out");
-      const position = Math.min(999, topics.reduce((max, t) => Math.max(max, t.position), -1) + 1);
+      const position = Math.min(999, latest.current.reduce((max, t) => Math.max(max, t.position), -1) + 1);
       const { data, error: e } = await supabase
         .from("polya_study_topics")
         .insert({ user_id: user.id, exam_id: examId, title, position, origin: "student" })
         .select(TOPIC_SELECT)
         .single();
       if (e || !data) throw e;
-      onChange([...topics, data as TopicRow]);
+      apply(addTopic(data as TopicRow));
       setNewTitle("");
     });
 
@@ -126,7 +136,7 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
                   <span className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => void move(index, -1)}
+                      onClick={() => void move(topic, -1)}
                       disabled={index === 0}
                       aria-label="Move up"
                       className="h-7 w-7 cursor-pointer rounded-md text-ink3 hover:text-ink disabled:opacity-30"
@@ -135,7 +145,7 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
                     </button>
                     <button
                       type="button"
-                      onClick={() => void move(index, 1)}
+                      onClick={() => void move(topic, 1)}
                       disabled={index === topics.length - 1}
                       aria-label="Move down"
                       className="h-7 w-7 cursor-pointer rounded-md text-ink3 hover:text-ink disabled:opacity-30"

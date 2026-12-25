@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { FOCUS_TYPES, isRecordId, materialRoles } from "../../supabase/functions/_shared/material-focus.ts";
+import { STAGED as REPLACING_FROM } from "../../supabase/functions/_shared/staged-passages.ts";
 import { BOOKMARK_LIMIT, type ReadingMark } from "./reading-history.ts";
 import {
   canReadMaterial,
@@ -101,7 +102,7 @@ export async function savedPassages(db: SupabaseClient, { userId, courseId, book
       .select("id, source_id, content_role, unit_type, ordinal, heading_path, page_start, page_end, t_start_ms, t_end_ms", { count: "exact" })
       .eq("course_id", courseId).eq("user_id", userId)
       .in("source_id", [...new Set(batch.map((m) => m.sourceId))]).in("id", batch.map((m) => m.unitId))
-      .in("content_role", roles).in("unit_type", FOCUS_TYPES)
+      .in("content_role", roles).in("unit_type", FOCUS_TYPES).lt("ordinal", REPLACING_FROM)
       .order("id").range(start, end).abortSignal(signal),
     (row) => row.id,
   )));
@@ -181,7 +182,7 @@ export async function openMaterial(db: SupabaseClient, params: OpenMaterial): Pr
       .select("id, ordinal, content, heading_path, page_start, page_end, t_start_ms, t_end_ms", { count: "exact" })
       .eq("source_id", sourceId).eq("course_id", courseId).eq("user_id", userId)
       .in("content_role", teachBack ? ["material"] : materialRoles(mode)).in("unit_type", FOCUS_TYPES)
-      .order("ordinal").range(start, end).abortSignal(signal),
+      .lt("ordinal", REPLACING_FROM).order("ordinal").range(start, end).abortSignal(signal),
     (row) => row.ordinal,
   );
   signal.throwIfAborted();

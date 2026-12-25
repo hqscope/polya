@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { CheckInKind, CheckInLink, SentCheckIn } from "./check-ins.ts";
 import { serviceDb } from "./db.ts";
 import { isMissingTableError } from "./notes.ts";
-import { BASELINE_SENT_AT, isItemKey } from "./reminders.ts";
+import { BASELINE_SENT_AT, gradescopeCourseKey, isItemKey } from "./reminders.ts";
 
 /**
  * A claimed row's id: polya_imessage_check_ins.id as is, or `reminder:<id>` for a
@@ -148,20 +148,21 @@ export async function loadReminderSends(userId: string, itemKeys: readonly strin
 }
 
 /**
- * Whether the student's Gradescope baseline is recorded: any new_assignment row under a gs: key.
- * Null when polya_imessage_reminders doesn't exist yet.
+ * Which of these Gradescope courses still need a baseline: no gradescopeCourseKey row yet. Null when
+ * polya_imessage_reminders doesn't exist yet.
  */
-export async function hasGradescopeBaseline(userId: string): Promise<boolean | null> {
-  const { data, error } = await serviceDb()
-    .from(REMINDERS_TABLE)
-    .select("id")
-    .eq("user_id", userId)
-    .eq("kind", "new_assignment")
-    .like("item_key", "gs:%")
-    .limit(1);
-  if (isMissingTableError(error)) return null;
-  if (error) throw new Error(`Couldn't check sent reminders: ${error.message}`);
-  return Array.isArray(data) && data.length > 0;
+export async function coursesWithoutBaseline(userId: string, courseIds: readonly string[]): Promise<string[] | null> {
+  const db = serviceDb();
+  const results = await Promise.all(
+    chunks(courseIds.map(gradescopeCourseKey)).map((keys) =>
+      db.from(REMINDERS_TABLE).select("item_key").eq("user_id", userId).eq("kind", "new_assignment").in("item_key", keys),
+    ),
+  );
+  if (results.some((result) => isMissingTableError(result.error))) return null;
+  const failed = results.find((result) => result.error);
+  if (failed?.error) throw new Error(`Couldn't check sent reminders: ${failed.error.message}`);
+  const recorded = new Set(results.flatMap((result) => parseRows(z.object({ item_key: z.string() }), result.data)).map((row) => row.item_key));
+  return courseIds.filter((id) => !recorded.has(gradescopeCourseKey(id)));
 }
 
 /**

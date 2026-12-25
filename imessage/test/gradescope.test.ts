@@ -291,7 +291,7 @@ describe("selectRelevantAssignments", () => {
     const now = new Date("2026-10-15T12:00:00Z");
     const picked = selectRelevantAssignments(
       [
-        a("far-future", "2027-03-01T00:00:00Z"),
+        a("far-future", "2027-08-01T00:00:00Z"),
         a("next-week", "2026-10-22T00:00:00Z"),
         a("old", "2026-08-01T00:00:00Z"),
         a("old-but-late-open", "2026-09-20T00:00:00Z", "2026-10-05T00:00:00Z"),
