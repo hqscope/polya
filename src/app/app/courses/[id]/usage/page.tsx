@@ -5,7 +5,9 @@ import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import CourseHeader from "@/components/course/CourseHeader";
 import UsageRecord from "@/components/record/UsageRecord";
+import { allRows } from "@/lib/all-rows";
 import { loadUsageRecord } from "@/lib/load-usage-record";
+import { withoutReplies } from "@/lib/usage-record";
 import { isRecordId } from "../../../../../../supabase/functions/_shared/material-focus.ts";
 
 export const metadata: Metadata = { title: "How I used Polya" };
@@ -27,7 +29,8 @@ export default async function UsagePage({
   const [{ data: course, error }, record, files] = await Promise.all([
     supabase.from("polya_courses").select("name, code").eq("user_id", user.id).eq("id", id).maybeSingle(),
     loadUsageRecord(supabase, user.id, id, c),
-    c ? null : supabase.from("polya_sources").select("id, title").eq("user_id", user.id).eq("course_id", id),
+    c ? null : allRows<{ id: string; title: string }>((from, to) => supabase.from("polya_sources").select("id, title")
+      .eq("user_id", user.id).eq("course_id", id).order("id").range(from, to)),
   ]);
   if (error || files?.error) throw new Error("usage-unavailable");
   if (!course) redirect("/app");
@@ -43,7 +46,9 @@ export default async function UsagePage({
         courseId={id}
         courseName={[course.code, course.name].filter(Boolean).join(" · ")}
         files={files?.data ?? []}
-        {...record}
+        conversationId={c}
+        conversations={withoutReplies(record.conversations)}
+        practice={record.practice}
       />
     </div>
   );

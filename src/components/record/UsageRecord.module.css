@@ -33,6 +33,14 @@
   overflow-wrap: anywhere;
 }
 
+/* A term of chats is long: on screen, only draw what's in view. */
+@media screen {
+  .sheet > section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
+  }
+}
+
 @media print {
   @page {
     margin: 17mm 16mm 18mm;

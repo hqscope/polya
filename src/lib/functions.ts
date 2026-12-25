@@ -1,3 +1,4 @@
+import { throwIfUnreachable } from "@/lib/auth-reach";
 import { getSupabaseFunctionsUrl } from "@/lib/supabase/config";
 import { openDatabase } from "@/lib/supabase/lazy";
 import { POLYA_ERROR_GENERIC, POLYA_ERROR_SIGNED_OUT } from "@/lib/user-message";
@@ -18,7 +19,9 @@ async function authHeader(): Promise<string> {
   const supabase = await openDatabase();
   const {
     data: { session },
+    error,
   } = await supabase.auth.getSession();
+  throwIfUnreachable(error);
   if (!session?.access_token) {
     throw new FunctionError(POLYA_ERROR_SIGNED_OUT, "signed_out", 401);
   }

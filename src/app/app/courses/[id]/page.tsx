@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getAppSupabase, getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import ChatView from "@/components/chat/ChatView";
+import { allRows } from "@/lib/all-rows";
 import { courseReadiness } from "@/lib/course-readiness";
 import { materialStarters, starterQuestion, type StarterFile } from "@/lib/material-starters";
 import type { ChatMessage } from "@/components/chat/MessageBubble";
@@ -30,9 +31,8 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const { supabase, outage } = await getAuthenticatedAppUser();
-  if (outage) return { title: "Study" };
-  const { data: course } = await supabase
+  // Row access rules keep this to the student's own course, and every prefetched link runs it.
+  const { data: course } = await (await getAppSupabase())
     .from("polya_courses")
     .select("name")
     .eq("id", id)
@@ -103,10 +103,11 @@ export default async function CoursePage({
     // Each assistant row carries its own sources so [n] citations keep
     // resolving against the right evidence. Not used unless the thread above is theirs.
     conversationId
-      ? supabase.from("polya_messages")
+      ? allRows<ChatMessage & { id: string; sources: unknown; meta: unknown }>((from, to) => supabase.from("polya_messages")
           .select("id, role, content, sources, meta")
           .eq("conversation_id", conversationId)
-          .order("created_at", { ascending: true })
+          .order("created_at", { ascending: true }).order("id")
+          .range(from, to))
       : null,
   ]);
 
@@ -136,7 +137,7 @@ export default async function CoursePage({
     if (!thread.data) redirect(`/app/courses/${id}`);
     if (thread.data.exam_id) redirect(`/app/courses/${id}/study/${thread.data.exam_id}${answerId ? `?answer=${answerId}` : ""}`);
     if (history.error) throw new Error("conversation-unavailable");
-    const rows = (history.data ?? []) as Array<ChatMessage & { id: string; sources: unknown; meta: unknown }>;
+    const rows = history.data;
     const shown = await closeKeySources(supabase, mode, rows.map((row) => row.sources));
     initialMessages = rows.map((row, i) => {
       const photos = imagesFromMeta(row.meta).map((path) => ({ path }));

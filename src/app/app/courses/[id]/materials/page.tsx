@@ -65,8 +65,9 @@ export default async function MaterialsPage({ params, searchParams }: {
   if (courseError || policyError) throw new Error("materials-unavailable");
   if (!course) redirect("/app");
 
+  const mode = policy?.mode ?? "guided";
   const sources = rows.map(({ error, canvas_id, next_attempt_at, ...source }) => ({
-    ...source, wait: waitTime({ status: source.status, next_attempt_at }), replaces: replacedId({ origin: source.origin, canvas_id }), unread: unreadAdvice({ ...source, error }),
+    ...source, askable: canReadMaterial(source, mode), wait: waitTime({ status: source.status, next_attempt_at }), replaces: replacedId({ origin: source.origin, canvas_id }), unread: unreadAdvice({ ...source, error }),
   }));
   const canvasCourseId = String(course.canvas_course_id ?? "");
   const fromCanvas = isCanvasCourse(canvasCourseId);
@@ -74,8 +75,6 @@ export default async function MaterialsPage({ params, searchParams }: {
 
   const total = sources.length;
   const ready = sources.filter((s) => s.status === "ready").length;
-  const mode = policy?.mode ?? "guided";
-  const askable = sources.filter((s) => canReadMaterial(s, mode)).map((s) => s.id);
   const { status, open, unit } = await searchParams;
   const initialOpen = isRecordId(open) ? { sourceId: open, unitId: isRecordId(unit) ? unit : undefined } : undefined;
   const initialStatus = initialMaterialStatus(status);
@@ -106,7 +105,7 @@ export default async function MaterialsPage({ params, searchParams }: {
 
           {ownFiles ? (
             <section id="add-materials" className="flex scroll-mt-5 flex-col gap-3">
-              <MaterialUpload courseId={id} files={sources} askable={askable} />
+              <MaterialUpload courseId={id} files={sources} />
               {total === 0 ? (
                 <p className="m-0 text-[13px] leading-[1.65] text-ink2">
                   Stuck on one problem?{" "}
@@ -134,7 +133,7 @@ export default async function MaterialsPage({ params, searchParams }: {
                 ) : null}
               </div>
             )}
-            {ownFiles ? null : <MaterialUpload courseId={id} files={sources} askable={askable} />}
+            {ownFiles ? null : <MaterialUpload courseId={id} files={sources} />}
             <CourseSiteImport courseId={id} siteUrl={(course.site_url as string | null) ?? null} />
           </section>
 

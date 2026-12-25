@@ -14,16 +14,19 @@ import StarterLinks from "./StarterLinks";
 import RemoveReading from "./RemoveReading";
 import WaitingReply from "./WaitingReply";
 import findStyles from "./FindInChat.module.css";
+import { storedVisuals } from "../../../supabase/functions/_shared/visual-turn.ts";
 import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
 import { draftKey, readDraft, threadLocation } from "@/lib/question-draft";
 import { TUTOR_MESSAGE_MAX_CHARS } from "../../../supabase/functions/_shared/tutor-limits.ts";
-import { useQuestionDraft, type DraftNotice } from "./useQuestionDraft";
+import { useQuestionBox, useQuestionDraft, type DraftNotice } from "./useQuestionDraft";
 import { useSavedAnswers, type SavedAnswers } from "./useSavedAnswers";
 import { answerIndex, messageIndex } from "@/lib/saved-answers";
 import { streamTutor, type MasteryVerdict, type TutorSource } from "@/lib/sse";
 import { sourceToCheck } from "@/lib/citations";
 import { follow, keepsFollowing } from "@/lib/follow-scroll";
+import { newestMessages } from "@/lib/newest-messages";
 import { photosLeft } from "@/lib/photos";
+import { findSavedReply, FINISHING_MS } from "@/lib/saved-reply";
 import { track } from "@/lib/track";
 import { useMathReady } from "@/components/MathText";
 import MessageBubble, { type ChatMessage, type ChatVisual } from "@/components/chat/MessageBubble";
@@ -36,6 +39,7 @@ import {
   type ChatPhoto,
 } from "@/components/chat/Photos";
 import FailedReply from "@/components/chat/FailedReply";
+import RejoiningReply from "@/components/chat/RejoiningReply";
 import SendButton from "@/components/chat/SendButton";
 import ComposerMore from "@/components/chat/ComposerMore";
 import SourceRail from "@/components/chat/SourceRail";
@@ -136,6 +140,8 @@ export default function ChatView({
   const [railIndex, setRailIndex] = useState<number | null>(() => answerIndex(messages, initialAnswerId));
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const [busy, setBusy] = useState(false);
+  // The connection dropped mid-answer and Polya is looking for the finished one.
+  const [rejoining, setRejoining] = useState(false);
   const [material, setMaterial] = useState(initialMaterial);
   const draft = useQuestionDraft(userId, materialUnavailable ? null :
     draftKey(courseId, initialConversationId, initialMaterial, practiceId), initialInput);
@@ -151,6 +157,8 @@ export default function ChatView({
   const setInput = masteryCheckId ? setCheckAnswer : change;
   // Verdict badges keyed by the assistant message index they belong to.
   const [verdicts, setVerdicts] = useState<Record<number, MasteryVerdict>>({});
+  // Said once to a screen reader when a whole answer is in, never piece by piece.
+  const [arrived, setArrived] = useState(false);
   const [failedTurn, setFailedTurn] = useState<FailedTurn | null>(null);
   // Photos waiting in the question box.
   const photos = useChatPhotos();
@@ -164,16 +172,7 @@ export default function ChatView({
   const replying = useRef(false);
   const mathReady = useMathReady();
   const lastScrollTop = useRef(0);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const attached = useRef(false);
-  const attachInput = useCallback((box: HTMLTextAreaElement | null) => {
-    inputRef.current = box;
-    if (!box || attached.current) return;
-    attached.current = true;
-    // The server-rendered question box can receive text before React can
-    // handle input events. Adopt that edit before restoring the tab draft.
-    if (box.value !== box.defaultValue) change(box.value);
-  }, [change]);
+  const { inputRef, attachInput } = useQuestionBox(change);
   // From `lg` up an opened source fills the rail; below it, a bottom sheet.
   // Exactly one of them is mounted, so a source is only ever fetched once.
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
@@ -232,7 +231,7 @@ export default function ChatView({
     if (!box) return;
     box.style.height = "auto";
     box.style.height = `${box.scrollHeight}px`;
-  }, [input]);
+  }, [input, inputRef]);
 
   useEffect(() => {
     if (target && targetIndex !== null) {
@@ -259,7 +258,7 @@ export default function ChatView({
   }, [mathReady, target]);
 
   const send = useCallback(
-    async (text: string, attempt = false, mastery?: MasteryTurn, attached: ChatPhoto[] = []) => {
+    async (text: string, attempt = false, mastery?: MasteryTurn, attached: ChatPhoto[] = [], again = false) => {
       const trimmed = text.trim();
       if ((!trimmed && attached.length === 0) || busy) return;
 
@@ -268,6 +267,7 @@ export default function ChatView({
       if (mastery?.phase === "start") track("mastery_check_started", courseId);
 
       setFailedTurn(null);
+      setArrived(false);
       following.current = true;
       replying.current = true;
       releasePhotos(attached);
@@ -307,7 +307,41 @@ export default function ChatView({
         setStreaming("");
         setStreamingVisuals([]);
         setPendingSources([]);
+        setRejoining(false);
         setBusy(false);
+      };
+
+      const keepThread = () => {
+        if (thread && !controller.signal.aborted && window.location.pathname === `/app/courses/${courseId}`) {
+          move(draftKey(courseId, thread, material));
+          window.history.replaceState(null, "", threadLocation(courseId, thread, material));
+        }
+      };
+
+      // Shows the answer Polya saved for this turn, if there is one. A check needs more than its saved text.
+      const recover = async (forMs: number) => {
+        if (!thread || mastery) return false;
+        const from = thread;
+        const reply = await findSavedReply({
+          look: () => newestMessages(from, controller.signal),
+          asked: trimmed,
+          known: new Set(messages.flatMap((message) => message.id ?? [])),
+          forMs,
+          signal: controller.signal,
+        });
+        if (!reply || controller.signal.aborted) return false;
+        keepThread();
+        const shown = storedVisuals(reply.meta);
+        setMessages((prev) => [...prev, {
+          role: "assistant",
+          content: reply.content,
+          id: reply.id,
+          sources: Array.isArray(reply.sources) ? reply.sources as TutorSource[] : [],
+          visuals: shown.length > 0 ? shown : undefined,
+        }]);
+        setArrived(true);
+        finish();
+        return true;
       };
 
       // The turn didn't get an answer: take its bubble back out of the thread,
@@ -334,6 +368,10 @@ export default function ChatView({
         finish();
       };
 
+      // An answer that finished after the last try gave up is shown, not asked for twice.
+      if (again && await recover(0)) return;
+
+      let opened = false;
       try {
         await streamTutor(
           {
@@ -351,6 +389,7 @@ export default function ChatView({
           },
           {
             onSources: (payload) => {
+              opened = true;
               received = payload.sources;
               setPendingSources(payload.sources);
               setSearching(false);
@@ -383,11 +422,7 @@ export default function ChatView({
             },
             onDone: (payload) => {
               if (settled) return;
-              if (payload.message_id && thread && !controller.signal.aborted &&
-                  window.location.pathname === `/app/courses/${courseId}`) {
-                move(draftKey(courseId, thread, material));
-                window.history.replaceState(null, "", threadLocation(courseId, thread, material));
-              }
+              if (payload.message_id) keepThread();
               setMessages((prev) => {
                 if (verdict) {
                   setVerdicts((v) => ({ ...v, [prev.length]: verdict! }));
@@ -400,6 +435,7 @@ export default function ChatView({
               if (mastery?.phase === "answer" && verdict) {
                 setMasteryCheckId(null);
               }
+              setArrived(true);
               finish();
             },
             onError: (message, code) => {
@@ -408,25 +444,28 @@ export default function ChatView({
           },
           controller.signal,
         );
-        // The stream closed without finishing the answer.
-        if (!settled) fail();
       } catch {
-        if (settled) return;
-        if (controller.signal.aborted) {
-          // Stopped: keep what's arrived so far. Stopped before any text, the
-          // turn is undone and a typed question goes back into the box.
-          if (assembled.trim() || visuals.some((v) => v.spec !== null)) {
-            setMessages((prev) => [...prev, answer()]);
-          } else {
-            giveBack();
-          }
-          finish();
-          return;
-        }
-        fail();
+        // Cut off or stopped, the same as a stream that ends early.
       }
+      if (settled) return;
+      if (opened && !controller.signal.aborted) {
+        setRejoining(true);
+        if (await recover(FINISHING_MS)) return;
+      }
+      if (!controller.signal.aborted) {
+        fail();
+        return;
+      }
+      // Stopped: keep what's arrived so far. Stopped before any text, the
+      // turn is undone and a typed question goes back into the box.
+      if (assembled.trim() || visuals.some((v) => v.spec !== null)) {
+        setMessages((prev) => [...prev, answer()]);
+      } else {
+        giveBack();
+      }
+      finish();
     },
-    [busy, courseId, conversationId, messages.length, lectureOpen, boardText, releasePhotos, restorePhotos, material, consume, move, returnIfEmpty],
+    [busy, courseId, conversationId, messages, lectureOpen, boardText, releasePhotos, restorePhotos, material, consume, move, returnIfEmpty],
   );
 
   const stop = useCallback(() => abortRef.current?.abort(), []);
@@ -463,11 +502,11 @@ export default function ChatView({
     window.history.replaceState(null, "", `/app/courses/${courseId}`);
     startFresh(draftKey(courseId));
     inputRef.current?.focus();
-  }, [courseId, initialConversationId, initialMaterial, materialUnavailable, photos, practiceId, router, startFresh]);
+  }, [courseId, initialConversationId, initialMaterial, materialUnavailable, photos, practiceId, router, startFresh, inputRef]);
 
   const retry = useCallback(() => {
     if (!failedTurn) return;
-    void send(failedTurn.text, failedTurn.attempt, failedTurn.mastery, photosLeft(failedTurn.photos, photos.ready));
+    void send(failedTurn.text, failedTurn.attempt, failedTurn.mastery, photosLeft(failedTurn.photos, photos.ready), true);
   }, [failedTurn, photos.ready, send]);
 
   // Leaving the course mid-answer stops the stream.
@@ -672,6 +711,7 @@ export default function ChatView({
                   role={targetIndex === i ? "group" : undefined}
                   aria-label={targetIndex === i ? message.role === "assistant" ? "Selected answer" : "Selected question" : undefined}
                   className={`flex flex-col gap-2 ${targetIndex === i && finding === null ? "rounded-lg ring-1 ring-accent/50 ring-offset-4 ring-offset-surface outline-none" : ""}`}>
+                  <h2 className="sr-only">{message.role === "user" ? "You said" : "Polya said"}</h2>
                   {verdicts[i] ? (
                     <span
                       className={`self-start rounded-md px-2 py-[3px] text-[11px] font-bold uppercase tracking-[0.06em] ${VERDICT_BADGE[verdicts[i]!].className}`}
@@ -702,7 +742,7 @@ export default function ChatView({
                 </p>
               )}
 
-              {busy && !streaming && streamingVisuals.length === 0 ? (
+              {busy && !rejoining && !streaming && streamingVisuals.length === 0 ? (
                 <WaitingReply searching={searching} photo={Boolean(messages.at(-1)?.photos)} sources={pendingSources}
                   onOpen={(n) => openCitation(messages.length, n)} />
               ) : null}
@@ -718,6 +758,9 @@ export default function ChatView({
                   caret
                 />
               ) : null}
+
+              {rejoining ? <RejoiningReply /> : null}
+              <p role="status" className="sr-only">{arrived ? "Polya answered." : ""}</p>
 
               {failedTurn && !busy ? (
                 <FailedReply message={failedTurn.message} onRetry={!failedTurn.canRetry ? undefined : (byKeyboard) => {

@@ -18,6 +18,9 @@ export function draftKey(course: string, thread?: string, material?: MaterialFoc
   return JSON.stringify([course, thread, material?.source_id, material?.unit_id, thread ? undefined : practice]);
 }
 
+/** The box in an exam's coach. History > Drafts and the course list only open course questions, so they skip it. */
+export const examDraftKey = (exam: string) => JSON.stringify(["exam", exam]);
+
 function browserStore(): TabStore | null {
   try {
     return window.sessionStorage;

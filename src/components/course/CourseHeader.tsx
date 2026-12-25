@@ -40,7 +40,7 @@ export default function CourseHeader({ courseId, courseName, policyMode, actions
           My courses
         </Link>
         <span className="hidden text-[13px] text-ink3 sm:inline md:hidden lg:inline">/</span>
-        <h1 className="m-0 truncate text-[13.5px] font-semibold tracking-[-0.01em]">{courseName}</h1>
+        <h1 dir="auto" className="m-0 truncate text-[13.5px] font-semibold tracking-[-0.01em]">{courseName}</h1>
         {chip ? (
           <ChipLink
             href={active === "materials" ? "#study-mode" : `${base}/materials#study-mode`}

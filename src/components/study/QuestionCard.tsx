@@ -78,6 +78,8 @@ export default function QuestionCard({
   const [fixed, setFixed] = useState<readonly number[]>([]);
   const outcome = useRef<HTMLParagraphElement>(null);
   const justChecked = useRef(false);
+  // The same answer sent again after a dropped connection counts once.
+  const attemptId = useRef<string | null>(null);
   const checkedFrom = useRef<Element | null>(null);
 
   // The button that checked the answer is gone, so carry on from the outcome.
@@ -98,6 +100,7 @@ export default function QuestionCard({
   function update(i: number, patch: Partial<Draft>) {
     const next = drafts.map((draft, j) => (j === i ? { ...draft, ...patch } : draft));
     setDrafts(next);
+    attemptId.current = null;
     setMissedAgain(false);
     if (graded) return;
     onDraftChange?.(responsesFromDrafts(question.parts, next));
@@ -112,10 +115,12 @@ export default function QuestionCard({
     onSubmittingChange?.(true);
     setError(null);
     const responses = responsesFromDrafts(question.parts, drafts);
+    attemptId.current ??= crypto.randomUUID();
     try {
       const result = await invokeFunction<GradedAttempt>("polya-study", {
         action: "submit_attempt",
         question_id: question.id,
+        attempt_id: attemptId.current,
         responses,
       });
       justChecked.current = true;

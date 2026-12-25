@@ -66,7 +66,7 @@ export function courseShortcuts(
       };
     }
     for (const exam of row.polya_exams ?? []) {
-      const shortcut = upcomingExam(exam, userId, row.id, today, now);
+      const shortcut = upcomingExam(exam, userId, row.id, today, new Date(`${today}T12:00:00`));
       if (shortcut) upcoming.push(shortcut);
     }
   }

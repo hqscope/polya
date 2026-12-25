@@ -38,7 +38,6 @@ export interface QuestionRow {
   topic_id: string;
   stem: string;
   parts: PublicPart[];
-  sources: TutorSource[];
   status: string;
   created_at: string;
   /** "bank" (independently checked) or "coach" (written in a conversation). */
@@ -66,6 +65,8 @@ export interface CourseFile {
   id: string;
   title: string;
   status: string;
+  /** Polya has read it and can talk about it in this course's study mode. */
+  askable?: boolean;
 }
 
 /** What polya-study returns after grading. */

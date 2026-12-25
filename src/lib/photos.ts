@@ -2,6 +2,7 @@
 // upload it to the student's own storage folder, and get viewing links for
 // photos already saved. Used by the tutor, the exam coach, and Add materials.
 
+import { throwIfUnreachable } from "@/lib/auth-reach";
 import { openDatabase } from "@/lib/supabase/lazy";
 
 const BUCKET = "polya_documents";
@@ -59,7 +60,9 @@ export async function currentUserId(): Promise<string> {
   const supabase = await openDatabase();
   const {
     data: { user },
+    error,
   } = await supabase.auth.getUser();
+  throwIfUnreachable(error);
   if (!user) throw new PhotoError("Please sign in again to add photos.");
   return user.id;
 }

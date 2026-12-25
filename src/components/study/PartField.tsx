@@ -65,6 +65,7 @@ export default function PartField({ part, stem, index, count, name, draft, onCha
   const [preview, setPreview] = useState(false);
   const graded = (Boolean(result) && !again) || (selfCheck && Boolean(partKey));
   const mark = result ? verdict(result) : null;
+  const prompt = `${name}-prompt`;
   const label = count > 1 ? `part ${String.fromCharCode(97 + index)}` : "";
 
   return (
@@ -73,7 +74,7 @@ export default function PartField({ part, stem, index, count, name, draft, onCha
         {count > 1 ? (
           <span className="mt-[3px] shrink-0 font-mono text-[11px] text-ink3">({String.fromCharCode(97 + index)})</span>
         ) : null}
-        <div className="min-w-0 flex-1 text-[13.5px] leading-[1.7] whitespace-pre-line">
+        <div id={prompt} className="min-w-0 flex-1 text-[13.5px] leading-[1.7] whitespace-pre-line">
           <MathText text={part.prompt} />
           {part.kind === "free_response" && !graded && !selfCheck ? (
             <span className="ml-1.5 text-[11.5px] text-ink3">({part.points} points)</span>
@@ -102,6 +103,7 @@ export default function PartField({ part, stem, index, count, name, draft, onCha
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
+              aria-describedby={prompt}
               aria-label={`Answer${label ? ` to ${label}` : ""}`}
               placeholder="Like 0.25 or C(10,3)*0.5^10"
               className="w-full max-w-[340px] rounded-lg border border-line bg-surface px-3 py-[7px] pointer-coarse:min-h-11 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-ink3 focus:border-accent disabled:bg-rail"
@@ -128,6 +130,7 @@ export default function PartField({ part, stem, index, count, name, draft, onCha
               disabled={disabled || graded}
               rows={5}
               maxLength={3000}
+              aria-describedby={prompt}
               aria-label={`Written answer${label ? ` to ${label}` : ""}`}
               placeholder={selfCheck
                 ? "Write out your reasoning. You can compare it with an example afterward."
@@ -170,7 +173,7 @@ export default function PartField({ part, stem, index, count, name, draft, onCha
           ) : null}
         </div>
       ) : (
-        <div className="flex flex-col gap-1.5" role={part.kind === "mc" ? "radiogroup" : "group"} aria-label={label || part.prompt}>
+        <div className="flex flex-col gap-1.5" role={part.kind === "mc" ? "radiogroup" : "group"} aria-labelledby={prompt}>
           {part.options.map((option, j) => {
             const chosen = part.kind === "mc" ? draft.mc === j : draft.select.includes(j);
             const isKey =

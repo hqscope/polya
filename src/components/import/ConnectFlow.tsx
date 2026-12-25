@@ -303,7 +303,8 @@ export default function ConnectFlow({ hint, method, library, userId }: Props) {
       ) : null}
 
       {stage === "checking" ? (
-        <div role="status" className="flex items-center gap-2.5 py-2 text-[12.5px] text-ink2">
+        // As tall as the choices that usually follow, so what's below doesn't move.
+        <div role="status" className="flex min-h-[270px] items-start gap-2.5 py-2 text-[12.5px] text-ink2 sm:min-h-[225px]">
           <span className="size-4 shrink-0 rounded-full border-2 border-accent-soft border-t-accent motion-safe:animate-spin" />
           Checking your Canvas connection…
         </div>

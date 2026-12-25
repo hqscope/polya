@@ -231,6 +231,7 @@ export default function CoachThread({
           <div key={message.localId} data-chat-message={message.kind} id={found ? "found-message" : undefined} tabIndex={found ? -1 : undefined}
             role={found ? "group" : undefined} aria-label={found ? "Message you searched for" : undefined}
             className={`flex min-w-0 flex-col ${found ? "rounded-lg ring-1 ring-accent/50 ring-offset-4 ring-offset-surface outline-none" : ""}`}>
+            {message.kind === "event" ? null : <h2 className="sr-only">{message.kind === "user" ? "You said" : "Polya said"}</h2>}
             <CoachTurn
               message={message}
               shared={shared}

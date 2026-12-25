@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { getAppSupabase, getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
+import { allRows } from "@/lib/all-rows";
 import CourseHeader from "@/components/course/CourseHeader";
 import CoachView from "@/components/coach/CoachView";
 import type { CardState } from "@/components/coach/CoachThread";
@@ -30,6 +31,7 @@ const THREAD_LIMIT = 100;
 // A search result can be further back than the page normally shows.
 const LINKED_THREAD_LIMIT = 300;
 
+type ExamPageFile = Parameters<typeof canReadMaterial>[0] & Parameters<typeof replacedId>[0] & CourseFile;
 type Supabase = Awaited<ReturnType<typeof getAuthenticatedAppUser>>["supabase"];
 
 /**
@@ -108,24 +110,25 @@ export default async function ExamPage({
       .select(TOPIC_SELECT)
       .eq("exam_id", examId)
       .order("position", { ascending: true }),
-    supabase
+    allRows<QuestionRow>((from, to) => supabase
       .from("polya_practice_questions")
-      .select("id, topic_id, topic_ids, stem, parts, sources, status, origin, hide_topic, created_at")
+      .select("id, topic_id, topic_ids, stem, parts, status, origin, hide_topic, created_at")
       .eq("exam_id", examId)
-      .order("created_at", { ascending: false })
-      .limit(500),
-    supabase
+      .order("created_at", { ascending: false }).order("id")
+      .range(from, to)),
+    allRows<AttemptRow>((from, to) => supabase
       .from("polya_practice_attempts")
       .select("id, question_id, topic_id, topic_ids, score, all_correct, created_at")
       .eq("exam_id", examId)
-      .order("created_at", { ascending: false })
-      .limit(2000),
+      .order("created_at", { ascending: false }).order("id")
+      .range(from, to)),
     supabase.from("polya_exam_sources").select("source_id, kind").eq("exam_id", examId),
-    supabase
+    allRows<ExamPageFile>((from, to) => supabase
       .from("polya_sources")
       .select("id, title, status, content_role, module_name, folder_path, origin, canvas_id")
       .eq("course_id", id)
-      .order("created_at", { ascending: true }),
+      .order("created_at", { ascending: true }).order("id")
+      .range(from, to)),
     loadThread(supabase, examId, answerId ? LINKED_THREAD_LIMIT : THREAD_LIMIT),
     supabase
       .from("polya_study_errors")
@@ -160,22 +163,21 @@ export default async function ExamPage({
   if (mocks.error) console.warn("[polya] mock exams didn't load:", mocks.error.message);
 
   // With the study mode unread, no file is offered: a key could slip through.
-  const askable = policy.error ? [] : (files.data ?? [])
-    .filter((file) => canReadMaterial(file, policy.data?.mode ?? "guided")).map((file) => file.id);
+  const examFiles: CourseFile[] = (files.data ?? []).filter((file) => !replacedId(file)).map((file) => ({
+    id: file.id, title: file.title, status: file.status,
+    askable: !policy.error && canReadMaterial(file, policy.data?.mode ?? "guided"),
+  }));
 
   // An unread study mode keeps keys closed too.
   const mode = policy.error ? "practice" : (policy.data?.mode as string | undefined) ?? "guided";
-  const questionRows = (questions.data ?? []) as QuestionRow[];
   const replies = thread.messages.filter((message) => message.kind === "assistant");
   const cards = Object.values(thread.cards);
   const shown = await closeKeySources(supabase, mode, [
-    ...questionRows.map((question) => question.sources),
     ...replies.map((reply) => reply.sources),
     ...cards.map((card) => card.graded.sources),
   ]);
-  questionRows.forEach((question, i) => { question.sources = shown[i]!; });
-  replies.forEach((reply, i) => { reply.sources = shown[questionRows.length + i]!; });
-  cards.forEach((card, i) => { card.graded.sources = shown[questionRows.length + replies.length + i]!; });
+  replies.forEach((reply, i) => { reply.sources = shown[i]!; });
+  cards.forEach((card, i) => { card.graded.sources = shown[replies.length + i]!; });
 
   const startReview = review === "due";
   const reviewMockId = typeof review === "string" && !startReview ? review : null;
@@ -185,14 +187,14 @@ export default async function ExamPage({
       <CourseHeader courseId={id} courseName={course.data.name} />
       <CoachView
         key={answerId}
+        userId={user.id}
         courseId={id}
         exam={exam.data as ExamRow}
         topics={(topics.data ?? []) as TopicRow[]}
-        questions={questionRows}
-        attempts={(attempts.data ?? []) as AttemptRow[]}
+        questions={questions.data}
+        attempts={attempts.data}
         marks={(marks.data ?? []) as ExamFileMark[]}
-        files={(files.data ?? []).filter((file) => !replacedId(file)) as CourseFile[]}
-        askable={askable}
+        files={examFiles}
         errors={(errors.data ?? []) as StudyErrorRow[]}
         mocks={(mocks.data ?? []) as MockRow[]}
         mocksAvailable={!mocks.error}

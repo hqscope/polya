@@ -100,7 +100,7 @@ export default function ReviewQueue({ courseId, queue, now, busy, onStart, onOpe
           <li key={row.item.id} className="flex flex-wrap items-center gap-x-2 py-2.5 first:pt-1">
             <div className="min-w-0 flex-1">
               <div className="truncate text-[11px] font-medium text-ink2">{row.topicTitle}</div>
-              <p className="my-1 line-clamp-2 text-[13px] leading-[1.45] wrap-anywhere">
+              <p id={`${row.item.id}-stem`} className="my-1 line-clamp-2 text-[13px] leading-[1.45] wrap-anywhere">
                 <MathText text={row.item.stem} />
               </p>
               <p className="m-0 text-[11.5px] tabular-nums text-ink2">
@@ -114,7 +114,7 @@ export default function ReviewQueue({ courseId, queue, now, busy, onStart, onOpe
             {group === "due" ? (
               <button
                 type="button"
-                aria-label={`Retry ${row.item.stem}`}
+                aria-describedby={`${row.item.id}-stem`}
                 onClick={() => onStart([row])}
                 disabled={busy}
                 className="button-secondary h-9 shrink-0 cursor-pointer px-3 text-[12px] disabled:opacity-50"
@@ -126,7 +126,7 @@ export default function ReviewQueue({ courseId, queue, now, busy, onStart, onOpe
               <span className="shrink-0 text-[11.5px] font-medium tabular-nums text-amber">{reviewWait(row.lastAttemptAt, now)}</span>
             ) : null}
             {group !== "due" ? (
-              <button type="button" aria-expanded={looking === row.item.id} aria-label={`Last try and solution: ${row.item.stem}`}
+              <button type="button" aria-expanded={looking === row.item.id} aria-describedby={`${row.item.id}-stem`}
                 className="min-h-8 basis-full cursor-pointer text-left text-[12px] font-semibold text-accent-ink hover:underline"
                 onClick={() => setLooking(looking === row.item.id ? null : row.item.id)}>
                 {looking === row.item.id ? "Hide" : "Last try and solution"}

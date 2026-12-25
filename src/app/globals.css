@@ -234,6 +234,37 @@
     outline-offset: 1px;
   }
 
+  /* Forced colors flatten the borders and fills that say what's in use or chosen,
+     and paint the invisible letters that space out chemical formulas. */
+  @media (forced-colors: active) {
+    :is(input, textarea, select):focus-visible {
+      outline: 2px solid Highlight !important;
+    }
+
+    :is([aria-current="page"], [aria-current="step"], [aria-selected="true"], [aria-pressed="true"]) {
+      forced-color-adjust: none;
+      background: SelectedItem !important;
+      color: SelectedItemText !important;
+
+      *:not(.katex *) {
+        color: inherit !important;
+      }
+    }
+
+    label:has(:checked) {
+      outline: 2px solid SelectedItem;
+    }
+
+    .button-primary {
+      border: 1px solid;
+    }
+
+    .katex {
+      forced-color-adjust: none;
+      color: CanvasText;
+    }
+  }
+
   button,
   input,
   textarea {

@@ -17,7 +17,7 @@ export async function loadDueToday(supabase: Supabase) {
   const now = Date.now();
   const dates = datesOnEarth(now);
   // Extras on the home page: whatever can't be read, the page opens without.
-  const none = { rows: [], planned: [], steps: {} as Record<string, HomeStep>, latestDate: dates.latest, likelyDate: centralDate(now) };
+  const none = { rows: [], planned: [], steps: {} as Record<string, HomeStep>, latestDate: dates.latest, likelyDate: centralDate(now), loadedAt: now };
   const [exams, topics, attempts, mocks] = await Promise.all([
     supabase.from("polya_exams").select("id, course_id, title, exam_date, plan"),
     supabase.from("polya_study_topics").select("id, exam_id, position, title"),

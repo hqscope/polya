@@ -32,7 +32,7 @@ const CLOCK_SLACK_MS = 60_000;
 async function savedSince(topicId: string, since: number, known: ReadonlySet<string>): Promise<QuestionRow[]> {
   const { data, error } = await (await openDatabase())
     .from("polya_practice_questions")
-    .select("id, topic_id, topic_ids, stem, parts, sources, status, origin, hide_topic, created_at, tries:polya_practice_attempts(id)")
+    .select("id, topic_id, topic_ids, stem, parts, status, origin, hide_topic, created_at, tries:polya_practice_attempts(id)")
     .eq("topic_id", topicId)
     .eq("status", "active")
     .eq("origin", "bank")

@@ -194,7 +194,7 @@ function SwitchDialog({ courses, pathname, opener, close }: {
                   className="flex min-h-12 items-center gap-3 rounded-lg px-3 py-2 text-ink hover:bg-rail hover:text-ink aria-selected:bg-accent-soft aria-selected:text-accent-ink">
                   <span className="min-w-0 flex-1">
                     {course.code?.trim() && <span className="block truncate text-xs font-medium text-ink2">{course.code}</span>}
-                    <span className="block truncate text-sm font-semibold">{course.name}</span>
+                    <span dir="auto" className="block truncate text-left text-sm font-semibold">{course.name}</span>
                   </span>
                   {course.id === current?.id && <span className="text-xs text-ink2">Current</span>}
                   <span className="sr-only">Open {label}</span>

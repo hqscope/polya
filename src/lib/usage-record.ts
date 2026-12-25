@@ -216,6 +216,15 @@ export function inDates({ conversations, practice }: SavedWork, { from, to }: { 
   };
 }
 
+/** Polya's own words are most of the page and start left out, so they're only sent once the student asks for them. */
+export function withoutReplies(conversations: readonly RecordConversation[]): RecordConversation[] {
+  return conversations.map((conversation) => ({
+    ...conversation,
+    turns: conversation.turns.map((turn) =>
+      turn.by === "polya" ? { ...turn, parts: turn.parts.filter((part) => part.kind !== "text") } : turn),
+  }));
+}
+
 /** Stands in for a reply left out of the page that cited nothing. */
 export const REPLY_UNCITED = "Polya replied. No course sources cited.";
 

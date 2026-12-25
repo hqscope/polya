@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  clearDrafts, courseDrafts, draftKey, draftRestriction, DRAFT_MAX_AGE, DRAFT_STORAGE, leaveReadingDraft,
+  clearDrafts, courseDrafts, draftKey, draftRestriction, DRAFT_MAX_AGE, DRAFT_STORAGE, examDraftKey, leaveReadingDraft,
   latestDraftShortcut, readDraft, retryDraft, saveDraft, threadLocation,
 } from "../src/lib/question-draft.ts";
 import { memoryStorage } from "./helpers/memory-storage.ts";
@@ -352,4 +352,12 @@ test("a saved chat URL contains only the thread and an optional verified materia
   const selection = { ...material, title: "Private reading name", page: 123 };
   assert.equal(threadLocation("course", "thread", selection),
     "/app/courses/course?c=thread&source=reading-a&unit=chapter-2");
+});
+
+test("a message typed to an exam's coach is kept, and course lists don't offer it as a course question", () => {
+  const store = memoryStorage();
+  assert.equal(saveDraft(user, examDraftKey(practice), text, store, now), true);
+  assert.equal(readDraft(user, examDraftKey(practice), store, now), text);
+  assert.deepEqual(courseDrafts(user, course, store, now), []);
+  assert.equal(latestDraftShortcut(user, [{ id: course }], store, now), null);
 });

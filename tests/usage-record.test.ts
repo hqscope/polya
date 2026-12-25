@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  inDates, modesUsed, practiceRecords, recordText, recordTurns, recordZone, type MessageRow,
+  inDates, modesUsed, practiceRecords, recordText, recordTurns, recordZone, withoutReplies, type MessageRow,
 } from "../src/lib/usage-record.ts";
 
 const row = (extra: Partial<MessageRow>): MessageRow => ({
@@ -127,4 +127,11 @@ test("the copied record says what was asked, the mode, what Polya gave and the s
   assert.doesNotMatch(text, /Your belief before|Here is one/);
   const full = recordText({ ...record, readings: [], course: "STAT 20", intro: "", omits: "", replies: true, zone });
   assert.match(full, /Your belief before the data/);
+});
+
+test("the page sent first holds none of Polya's own words, and copies the same without them", () => {
+  const brief = { ...record, conversations: withoutReplies(record.conversations) };
+  assert.doesNotMatch(JSON.stringify(brief), /Your belief before|Here is one/);
+  const options = { readings: [], course: "STAT 20", intro: "", omits: "", replies: false, zone };
+  assert.equal(recordText({ ...brief, ...options }), recordText({ ...record, ...options }));
 });

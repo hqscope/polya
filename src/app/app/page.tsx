@@ -7,6 +7,7 @@ import CourseHandoff from "@/components/app/CourseHandoff";
 import { courseHint } from "@/lib/course-handoff";
 import { courseReadiness } from "@/lib/course-readiness";
 import { loadDueToday } from "@/lib/load-due-today";
+import { loadRecentWork } from "@/lib/load-recent-work";
 import CourseGrid from "@/components/app/CourseGrid";
 import DueToday from "@/components/app/DueToday";
 import ResumeDraft from "@/components/app/ResumeDraft";
@@ -42,6 +43,7 @@ export default async function AppHomePage({
     supabase.from("polya_course_policies").select("course_id, mode"),
     supabase.from("polya_course_source_counts").select("course_id, total, ready, in_progress", { count: "exact" }),
     loadDueToday(supabase),
+    loadRecentWork(supabase),
   ]);
 
   const { user, outage } = await getAuthenticatedAppUser();
@@ -52,7 +54,7 @@ export default async function AppHomePage({
     return redirectToLogin();
   }
 
-  const [{ data: courses, error: coursesError }, { data: policies, error: policiesError }, counts, { steps, ...due }] = await reading;
+  const [{ data: courses, error: coursesError }, { data: policies, error: policiesError }, counts, { steps, ...due }, activity] = await reading;
 
   // A failed load isn't an empty library: show the retry notice
   // (`app/app/error.tsx`), not "Bring in your first course".
@@ -142,7 +144,8 @@ export default async function AppHomePage({
           <ResumeDraft key={`draft/${account}`} userId={account} courses={cards} />
         )}
         <DueToday {...due} courses={cards} />
-        <CourseGrid key={`courses/${user.id}`} courses={cards} userId={account} steps={steps} handoff={Boolean(hint)} />
+        <CourseGrid key={`courses/${user.id}`} courses={cards} userId={account} steps={steps} handoff={Boolean(hint)}
+          activity={activity} loadedAt={due.loadedAt} likelyDate={due.likelyDate} />
 
         <TextPolyaCard />
       </div>

@@ -107,8 +107,10 @@ function backend(options: Options = {}): Call[] {
         return jsonResponse(options.key ?? []);
       case "POST polya_practice_questions":
         return jsonResponse({ id: QUESTION_ID, ...(body as object), status: "active", created_at: "2026-12-01T00:00:00Z" }, 201);
-      case "POST polya_practice_attempts":
-        return jsonResponse({ id: "00000000-0000-4000-8000-0000000000d1", created_at: "2026-12-01T00:00:00Z" }, 201);
+      case "POST polya_practice_attempts": {
+        const { id = "00000000-0000-4000-8000-0000000000d1", topic_ids, results, score, all_correct } = body as Record<string, unknown>;
+        return jsonResponse({ id, topic_ids, results, score, all_correct, created_at: "2026-12-01T00:00:00Z" }, 201);
+      }
       case "POST polya_practice_keys":
       case "POST polya_events":
         return jsonResponse(null, 201);
@@ -426,6 +428,33 @@ Deno.test("a written part is graded against its rubric in one call, and the atte
   assertEquals(names(calls).filter((n) => n === "claude").length, 1);
   const grader = calls.find((c) => c.what === "claude")!.body as { messages: { content: { text: string }[] }[] };
   assert(grader.messages[0]!.content[0]!.text.includes("<student_answer>"));
+});
+
+Deno.test("the same answer sent again after a dropped connection comes back as it was graded, and counts once", async () => {
+  const attemptId = "00000000-0000-4000-8000-0000000000d2";
+  const send = () => handler(post({
+    action: "submit_attempt",
+    question_id: QUESTION_ID,
+    attempt_id: attemptId,
+    responses: [{ kind: "numeric", answer: "1/1024" }, { kind: "free_response", text: "Fixed number of independent tosses." }],
+  }));
+  let calls = backend({
+    question: WRITTEN_QUESTION,
+    key: WRITTEN_KEY,
+    claude: [claudeReply({ grades: [{ item: 1, met: [1, 2], awarded: 3, feedback: "Say why p is the same.", misconception: "" }] })],
+  });
+  const first = await (await send()).json();
+  assertEquals(first.attempt_id, attemptId);
+
+  const { attempt_id: id, topic_ids, results, score, all_correct, created_at } = first;
+  calls = backend({
+    question: WRITTEN_QUESTION,
+    key: WRITTEN_KEY,
+    attempts: [{ id, topic_ids, results, score, all_correct, created_at }],
+  });
+  assertEquals(await (await send()).json(), first);
+  assert(!names(calls).includes("claude"));
+  assert(!names(calls).includes("POST polya_practice_attempts"));
 });
 
 Deno.test("a typo in another part is a 400 before any grader call; a blank written part too", async () => {

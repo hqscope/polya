@@ -2,21 +2,29 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
-import { courseNavLabel, isCoursePath, type NavCourse } from "@/lib/app-nav";
+import { isCoursePath, type NavCourse } from "@/lib/app-nav";
 
 function NavItem({
   href,
   active,
+  waits = false,
   children,
 }: {
   href: string;
   active: boolean;
+  /** Fetch the page ahead only once the student points at it: the list can hold every course they have. */
+  waits?: boolean;
   children: React.ReactNode;
 }) {
+  const [near, setNear] = useState(!waits);
   return (
     <Link
       href={href}
+      prefetch={near ? null : false}
+      onMouseEnter={() => setNear(true)}
+      onFocus={() => setNear(true)}
       aria-current={active ? "page" : undefined}
       className={`tap shrink-0 content-center truncate rounded-md border px-2.5 py-1.5 text-[13px] leading-[1.45] font-medium ${
         active
@@ -54,8 +62,16 @@ export default function SidebarNav({ courses }: { courses: NavCourse[] }) {
                 key={course.id}
                 href={`/app/courses/${course.id}`}
                 active={isCoursePath(pathname, course.id)}
+                waits
               >
-                {courseNavLabel(course)}
+                <span className="flex">
+                  {course.code ? <>
+                    <span className="max-w-[60%] shrink-0 truncate">{course.code}</span>
+                    <span className="whitespace-pre"> · </span>
+                  </> : null}
+                  {/* On its own, so a right-to-left name is cut at its end, not its start. */}
+                  <span dir="auto" className="truncate">{course.name}</span>
+                </span>
               </NavItem>
             ))}
           </nav>

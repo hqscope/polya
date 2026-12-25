@@ -1,3 +1,4 @@
+import { allRows } from "@/lib/all-rows";
 import type { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { conversationTitle } from "@/lib/conversations";
 import {
@@ -13,27 +14,20 @@ interface ConversationRow {
   created_at: string;
 }
 
-// The most rows one request returns.
-const PAGE = 1000;
 // Ids go in the address, which has a length limit.
 const IDS = 50;
 
-async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
-  const rows: T[] = [];
-  for (;;) {
-    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
-    if (error) throw new Error("usage-unavailable");
-    const next = data as T[];
-    rows.push(...next);
-    if (next.length < PAGE) return rows;
-  }
+async function rowsOf<T>(page: Parameters<typeof allRows>[0]): Promise<T[]> {
+  const { data, error } = await allRows<T>(page);
+  if (error) throw new Error("usage-unavailable");
+  return data;
 }
 
 /** One conversation (with its exam's practice), or everything in the course. */
 export async function loadUsageRecord(
   supabase: Supabase, userId: string, courseId: string, conversationId?: string,
 ): Promise<{ conversations: RecordConversation[]; practice: PracticeRecord[] }> {
-  const threads = await allRows<ConversationRow>((from, to) => {
+  const threads = await rowsOf<ConversationRow>((from, to) => {
     const query = supabase.from("polya_conversations").select("id, title, exam_id, created_at")
       .eq("user_id", userId).eq("course_id", courseId).not("last_message_at", "is", null);
     return (conversationId ? query.eq("id", conversationId) : query).order("created_at").order("id").range(from, to);
@@ -43,20 +37,20 @@ export async function loadUsageRecord(
   const examId = conversationId ? threads[0]?.exam_id : undefined;
 
   const [exams, messages] = await Promise.all([
-    allRows<{ id: string; title: string }>((from, to) => {
+    rowsOf<{ id: string; title: string }>((from, to) => {
       const query = supabase.from("polya_exams").select("id, title").eq("user_id", userId).eq("course_id", courseId);
       return (examId ? query.eq("id", examId) : query).order("created_at").order("id").range(from, to);
     }),
-    Promise.all(batches.map((ids) => allRows<MessageRow>((from, to) => supabase.from("polya_messages")
+    Promise.all(batches.map((ids) => rowsOf<MessageRow>((from, to) => supabase.from("polya_messages")
       .select("id, conversation_id, role, content, sources, blocks, meta, policy_mode, created_at")
       .eq("user_id", userId).in("conversation_id", ids).order("created_at").order("id").range(from, to)))),
   ]);
 
   const examIds = examId === null ? [] : exams.map(({ id }) => id);
   const [questions, attempts] = examIds.length === 0 ? [[], []] : await Promise.all([
-    allRows<PracticeQuestionRow>((from, to) => supabase.from("polya_practice_questions")
+    rowsOf<PracticeQuestionRow>((from, to) => supabase.from("polya_practice_questions")
       .select("id, exam_id, stem, parts").eq("user_id", userId).in("exam_id", examIds).order("id").range(from, to)),
-    allRows<PracticeTryRow>((from, to) => supabase.from("polya_practice_attempts")
+    rowsOf<PracticeTryRow>((from, to) => supabase.from("polya_practice_attempts")
       .select("id, question_id, exam_id, responses, results, created_at")
       .eq("user_id", userId).in("exam_id", examIds).order("created_at").order("id").range(from, to)),
   ]);

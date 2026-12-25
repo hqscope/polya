@@ -1,3 +1,4 @@
+import { throwIfUnreachable } from "@/lib/auth-reach";
 import { getSupabaseFunctionsUrl, getSupabaseConfig } from "@/lib/supabase/config";
 import { openDatabase } from "@/lib/supabase/lazy";
 import { AI_BUSY_CODE, AI_BUSY_POLYA_TUTOR } from "@/lib/ai-busy";
@@ -96,7 +97,9 @@ export async function openFunctionStream(
   const supabase = await openDatabase();
   const {
     data: { session },
+    error,
   } = await supabase.auth.getSession();
+  throwIfUnreachable(error);
   if (!session?.access_token) {
     return { ok: false, message: POLYA_ERROR_SIGNED_OUT, code: "unauthorized", status: 401 };
   }

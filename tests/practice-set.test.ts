@@ -15,7 +15,7 @@ function question(id: string, topic_id = "a", overrides: Partial<QuestionRow> = 
   return {
     id, topic_id, created_at: ago(10), stem: "Pick one.",
     parts: [{ kind: "mc", prompt: "Which is even?", options: ["1", "2"] }],
-    sources: [], status: "active", ...overrides,
+    status: "active", ...overrides,
   };
 }
 
@@ -158,7 +158,7 @@ test("a long question remains reachable at 30 min while larger sets stay out", (
 function review(id: string): ReviewQuestion {
   return {
     ...question(id),
-    topic_ids: null,
+    topic_ids: null, sources: [],
     attempt: { id: "attempt", question_id: id, responses: [{ kind: "mc", choice: 0 }], results: [], all_correct: false, score: 0 },
     key: { question_id: id, answers: [{ kind: "mc", correct: 1 }], explanation: "Two is even." },
   };

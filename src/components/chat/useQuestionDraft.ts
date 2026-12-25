@@ -23,6 +23,20 @@ function subscribe(notify: () => void) {
 
 const noStoredDraft = () => null;
 
+/** The box a question is typed in. A slow phone shows it before the page can hear typing,
+ * so text already in it is adopted before a saved draft is restored. */
+export function useQuestionBox(change: (text: string) => void) {
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const attached = useRef(false);
+  const attachInput = useCallback((box: HTMLTextAreaElement | null) => {
+    inputRef.current = box;
+    if (!box || attached.current) return;
+    attached.current = true;
+    if (box.value !== box.defaultValue) change(box.value);
+  }, [change]);
+  return { inputRef, attachInput };
+}
+
 /** A course, practice link or passage starts its own draft. The first successful
  * reply gives it a conversation ID. Move any follow-up typed mid-stream too. */
 export function useQuestionDraft(owner: string, initialKey: string | null, initialText: string) {

@@ -15,7 +15,7 @@ function question(id: string, overrides: Partial<QuestionRow> = {}): QuestionRow
   return {
     id, topic_id: "a", created_at: ago(5 * day), stem: "Compute this.",
     parts: [{ kind: "numeric", prompt: "What is 2 + 2?" }],
-    sources: [], status: "active", ...overrides,
+    status: "active", ...overrides,
   };
 }
 
@@ -61,7 +61,7 @@ test("reports, active mock reservations, coach cards, removed topics and stale r
 });
 
 test("mixed prompts have no topic label, prior sources, keys or responses", () => {
-  const q = { ...question("one", { hide_topic: true }), answers: ["prior key"], responses: ["prior response"], explanation: "prior help" };
+  const q = { ...question("one", { hide_topic: true }), answers: ["prior key"], responses: ["prior response"], explanation: "prior help", sources: ["prior source"] };
   const row = reviewQueue({ ...defaults, questions: [q], attempts: [attempt(q.id, day)] }).due[0]!;
   assert.equal(row.topicTitle, "Mixed practice");
   assert.equal(row.topicKey, "mixed");

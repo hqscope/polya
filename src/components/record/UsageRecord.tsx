@@ -7,6 +7,7 @@ import RichText from "@/components/chat/RichText";
 import MathText from "@/components/MathText";
 import { useReadingHistory } from "@/components/materials/useReadingHistory";
 import { photoLinks } from "@/lib/photos";
+import { recordReplies } from "@/lib/record-replies";
 import {
   inDates, modesLine, recordText, recordZone, REPLY_UNCITED, type PracticeRecord, type RecordConversation, type RecordTurn,
 } from "@/lib/usage-record";
@@ -21,6 +22,9 @@ interface Props {
   courseId: string;
   courseName: string;
   files: { id: string; title: string }[];
+  /** Set when the page covers one conversation. */
+  conversationId?: string;
+  /** Without Polya's own words, which are fetched when the student includes them. */
   conversations: RecordConversation[];
   practice: PracticeRecord[];
 }
@@ -45,16 +49,19 @@ function useRecordPhotos(conversations: readonly RecordConversation[]) {
   return links;
 }
 
-export default function UsageRecord({ userId, courseId, courseName, files, conversations, practice }: Props) {
+export default function UsageRecord({ userId, courseId, courseName, files, conversationId, conversations: brief, practice }: Props) {
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [dates, setDates] = useState({ from: "", to: "" });
-  const [replies, setReplies] = useState(false);
+  const [wanted, setWanted] = useState(false);
+  const [full, setFull] = useState<RecordConversation[] | "failed" | null>(null);
+  const replies = wanted && Array.isArray(full);
+  const conversations = replies ? full : brief;
   const [copied, setCopied] = useState<{ text: string; ok: boolean } | null>(null);
   const [now] = useState(() => Date.now());
   const sheet = useRef<HTMLElement>(null);
-  const links = useRecordPhotos(conversations);
+  const links = useRecordPhotos(brief);
   const { history } = useReadingHistory(userId, courseId);
-  // The server doesn't know the student's time zone, so dates wait for the browser.
+  // The server doesn't know the student's time zone, so the page to print waits for the browser.
   const timeZone = useSyncExternalStore(never, () => Intl.DateTimeFormat().resolvedOptions().timeZone, () => null);
   const zone = useMemo(() => (timeZone ? recordZone(timeZone) : null), [timeZone]);
 
@@ -75,6 +82,7 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
     ...(readings.length ? [{ id: READINGS, title: "Readings I opened", detail: `${readings.length}` }] : []),
   ];
   const included = items.filter(({ id }) => !left.has(id));
+  const adding = wanted && !replies;
   const all = included.length === items.length;
 
   if (items.length === 0 && !dates.from && !dates.to) {
@@ -83,6 +91,15 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
         Nothing to print yet. Your chats and practice in this course will show up here.
       </p>
     );
+  }
+
+  async function includeReplies(include: boolean) {
+    setWanted(include);
+    if (!include || Array.isArray(full)) return;
+    setFull(null);
+    const loaded = await recordReplies(courseId, conversationId).catch(() => null);
+    setFull(loaded ?? "failed");
+    if (!loaded) setWanted(false);
   }
 
   async function print() {
@@ -128,11 +145,11 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
               </p>
             </div>
             <div className="flex gap-2">
-              <button type="button" disabled={!zone || included.length === 0} onClick={() => void copy()}
+              <button type="button" disabled={!zone || adding || included.length === 0} onClick={() => void copy()}
                 className="button-secondary cursor-pointer disabled:cursor-default disabled:opacity-50">
                 <Copy size={15} aria-hidden /> Copy text
               </button>
-              <button type="button" disabled={!links || included.length === 0} onClick={() => void print()}
+              <button type="button" disabled={!links || !zone || adding || included.length === 0} onClick={() => void print()}
                 className="button-primary cursor-pointer disabled:cursor-default disabled:opacity-50">
                 <Printer size={15} aria-hidden /> Print
               </button>
@@ -149,10 +166,13 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
                 onChange={(event) => setDates({ ...dates, to: event.target.value })} />
             </label>
             <label className="flex min-h-10 cursor-pointer items-center gap-2">
-              <input type="checkbox" className="size-4 accent-accent" checked={replies} onChange={(event) => setReplies(event.target.checked)} />
+              <input type="checkbox" className="size-4 accent-accent" checked={wanted} onChange={(event) => void includeReplies(event.target.checked)} />
               Include Polya’s full replies
             </label>
           </div>
+          <p role="status" className="m-0 text-[13px] text-ink2 empty:hidden">
+            {adding ? "Adding Polya’s replies…" : full === "failed" ? "Polya’s replies didn’t load. Tick the box to try again." : ""}
+          </p>
           {items.length === 0 ? <p role="status" className="m-0 text-[13px] text-ink2">Nothing saved between these dates.</p> : null}
           {items.length > 1 ? (
             <fieldset className="m-0 min-w-0 rounded-[10px] border border-line bg-surface px-3.5 py-2">
@@ -193,10 +213,10 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
               {intro}
             </p>
           </header>
-          {shown.map((conversation) => (
+          {zone && shown.map((conversation) => (
             <Conversation key={conversation.id} conversation={conversation} zone={zone} links={links} replies={replies} />
           ))}
-          {practiced.map((exam) => <Practice key={exam.examId} exam={exam} zone={zone} />)}
+          {zone && practiced.map((exam) => <Practice key={exam.examId} exam={exam} zone={zone} />)}
           {opened.length ? (
             <section className="mb-7">
               <h2 className="text-[16px]">Readings I opened</h2>
@@ -215,7 +235,7 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
 
 function Conversation({ conversation, zone, links, replies }: {
   conversation: RecordConversation;
-  zone: Zone | null;
+  zone: Zone;
   links: Record<string, string> | null;
   replies: boolean;
 }) {
@@ -229,7 +249,7 @@ function Conversation({ conversation, zone, links, replies }: {
   );
 }
 
-function Turn({ turn, zone, links, replies }: { turn: RecordTurn; zone: Zone | null; links: Record<string, string> | null; replies: boolean }) {
+function Turn({ turn, zone, links, replies }: { turn: RecordTurn; zone: Zone; links: Record<string, string> | null; replies: boolean }) {
   if (turn.by === "polya") {
     const parts = turn.parts.filter((part) => replies || part.kind !== "text");
     if (parts.length === 0 && turn.sources.length === 0) return <p className="mt-2 mb-0 text-ink2">{REPLY_UNCITED}</p>;
@@ -250,7 +270,7 @@ function Turn({ turn, zone, links, replies }: { turn: RecordTurn; zone: Zone | n
       </div>
     );
   }
-  const when = zone?.time(turn.at);
+  const when = zone.time(turn.at);
   if (turn.by === "event") {
     return <p className="mt-4 mb-0 font-semibold">{turn.text}<span className="font-normal text-ink2"> · {when}</span></p>;
   }
@@ -272,7 +292,7 @@ function Turn({ turn, zone, links, replies }: { turn: RecordTurn; zone: Zone | n
   );
 }
 
-function Practice({ exam, zone }: { exam: PracticeRecord; zone: Zone | null }) {
+function Practice({ exam, zone }: { exam: PracticeRecord; zone: Zone }) {
   return (
     <section className="mb-8">
       <h2 className="text-[16px]">Practice: {exam.title}</h2>
@@ -287,7 +307,7 @@ function Practice({ exam, zone }: { exam: PracticeRecord; zone: Zone | null }) {
             {question.tries.map((attempt) => (
               <div key={attempt.id} className={`${styles.keep} mt-1.5 ml-5 border-l-2 border-line pl-3.5`}>
                 <h3 className="text-[12px] font-semibold text-ink2">
-                  My answer<span className="font-normal"> · {zone?.time(attempt.at)} · {attempt.score}</span>
+                  My answer<span className="font-normal"> · {zone.time(attempt.at)} · {attempt.score}</span>
                 </h3>
                 {attempt.answers.map((answer, part) => (
                   <p key={part} className="m-0 whitespace-pre-wrap wrap-anywhere">

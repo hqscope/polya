@@ -12,7 +12,7 @@ const exam = (id: string, exam_date: string | null = "2027-01-08", course_id = "
   ({ id, course_id, title: "Exam " + id, exam_date });
 const topic = (exam_id: string) => ({ id: "topic-" + exam_id, title: "Vectors", exam_id });
 const question = (id: string, exam_id: string): QuestionRow & { exam_id: string } => ({
-  id, exam_id, topic_id: "topic-" + exam_id, stem: "Compute this.", sources: [], status: "active", created_at: "",
+  id, exam_id, topic_id: "topic-" + exam_id, stem: "Compute this.", status: "active", created_at: "",
   parts: [{ kind: "numeric", prompt: "What is 2 + 2?" }],
 });
 const attempt = (question_id: string, exam_id: string, age: number, score = 0) => ({

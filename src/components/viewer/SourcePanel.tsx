@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import CitationPassage from "@/components/viewer/CitationPassage";
 import { citedSource } from "@/lib/cited-source";
@@ -54,6 +54,17 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
   const framesPdf = !useMediaQuery("(pointer: coarse)", false);
   const { source_id: sourceId, unit_id: unitId, page_start: startPage } = source;
   const excerpt = source.n > 0 && unitId && typeof source.snippet === "string" ? source.snippet : "";
+
+  // Beside the page, a source opened from the keyboard takes the focus and gives it back. A sheet does its own.
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement;
+    if (!(opener instanceof HTMLElement) || !opener.matches(":focus-visible") || panel.current?.closest('[role="dialog"]')) return;
+    panel.current?.focus();
+    return () => {
+      if (document.activeElement === document.body) opener.focus({ preventScroll: true });
+    };
+  }, []);
 
   useEffect(() => {
     if (source.closed) return;
@@ -141,7 +152,9 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
   const passage = signedUrl && framesPdf ? null : bodyText;
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col">
+    <div ref={panel} role="group" aria-label={closed ?? source.title} tabIndex={-1}
+      onKeyDown={(event) => { if (event.key === "Escape") onBack(); }}
+      className="flex h-full min-h-0 min-w-0 flex-col -outline-offset-2">
       <div className="flex h-10 shrink-0 items-center border-b border-line-soft px-3.5">
         <button
           type="button"

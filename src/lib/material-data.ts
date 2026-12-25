@@ -19,7 +19,7 @@ import {
 } from "./materials.ts";
 
 const FIELDS = "id, title, origin, source_kind, status, module_name, folder_path, content_role, created_at, error, canvas_id, next_attempt_at";
-const PAGE_SIZE = 250;
+const PAGE_SIZE = 1000;
 
 // PostgREST installations can cap a page below the requested range. Advance
 // by the actual rows received. Never silently present a partial document.

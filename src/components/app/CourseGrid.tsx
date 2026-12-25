@@ -1,18 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { CalendarDays, ChevronRight, MessagesSquare } from "lucide-react";
 
 import CourseCard, { type CourseCardData } from "./CourseCard";
 import StudyWeek from "./StudyWeek";
-import { openDatabase } from "@/lib/supabase/lazy";
-import { localToday } from "@/lib/local-date";
 import {
   changeCoursePin, coursePinKey, courseShortcuts, visiblePins, type CourseActivity,
 } from "@/lib/course-return";
 import type { HomeStep } from "@/lib/next-step";
 import { storageSubscriber } from "@/lib/storage-events";
+import { useToday } from "@/lib/use-today";
 
 const changed = "polya-course-pins";
 
@@ -26,60 +25,16 @@ function readPins(key: string | null) {
   }
 }
 
-function RecentWork({ courses, userId, steps }: { courses: CourseCardData[]; userId: string; steps: Record<string, HomeStep> }) {
-  const [work, setWork] = useState<ReturnType<typeof courseShortcuts> | null>(null);
+function RecentWork({ courses, userId, steps, activity, loadedAt, likelyDate }: {
+  courses: CourseCardData[]; userId: string; steps: Record<string, HomeStep>;
+} & Pick<Props, "activity" | "loadedAt" | "likelyDate">) {
   const [weekOpen, setWeekOpen] = useState(false);
-  const [dayVersion, setDayVersion] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const now = new Date();
-    const today = localToday(now);
-    // Keep both views in sync when a late study session crosses midnight.
-    const tomorrow = new Date(now);
-    tomorrow.setHours(24, 0, 0, 0);
-    function refreshDate() {
-      if (localToday() !== today) {
-        setWork(null);
-        setDayVersion((n) => n + 1);
-      }
-    }
-    const timer = window.setTimeout(refreshDate, tomorrow.getTime() - now.getTime() + 50);
-    document.addEventListener("visibilitychange", refreshDate);
-    // Use the student's local calendar day. One optional read covers the
-    // whole library, with at most one thread and two exams per course.
-    async function load() {
-      const db = await openDatabase();
-      const { data, error } = await db.from("polya_courses")
-        .select("id,user_id,polya_conversations(id,course_id,user_id,exam_id,title,last_message_at),polya_exams(id,course_id,user_id,title,exam_date)")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false }).limit(courses.length)
-        .eq("polya_conversations.user_id", userId)
-        .is("polya_conversations.exam_id", null)
-        .not("polya_conversations.last_message_at", "is", null)
-        .order("last_message_at", { referencedTable: "polya_conversations", ascending: false })
-        .limit(1, { referencedTable: "polya_conversations" })
-        .eq("polya_exams.user_id", userId)
-        .gte("polya_exams.exam_date", today)
-        .order("exam_date", { referencedTable: "polya_exams", ascending: true })
-        .limit(2, { referencedTable: "polya_exams" })
-        .abortSignal(controller.signal);
-      if (!controller.signal.aborted && !error && data) {
-        setWork(courseShortcuts(data as CourseActivity[], userId, courses, today, now));
-      }
-    }
-    // Optional shortcuts should never block opening, adding or deleting a course.
-    void load().catch(() => {});
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", refreshDate);
-    };
-  }, [courses, userId, dayVersion]);
-
-  if (!work || (!work.recent && !work.exams.length)) return null;
-  const { recent, exams } = work;
-  const step = steps[localToday()];
+  // Part of the first paint, so nothing moves under a finger. The browser then sets the student's own date.
+  const today = useToday() ?? likelyDate;
+  const { recent, exams } = useMemo(() => courseShortcuts(activity, userId, courses, today, new Date(loadedAt)),
+    [activity, userId, courses, today, loadedAt]);
+  if (!recent && !exams.length) return null;
+  const step = steps[today];
   const courseName = (id: string) => courses.find((course) => course.id === id)?.name;
   return (
     <section aria-label="Recent work and upcoming exams"
@@ -95,7 +50,7 @@ function RecentWork({ courses, userId, steps }: { courses: CourseCardData[]; use
               <span className="text-[11.5px] text-ink2">{recent.when}</span>
             </div>
             <span className="line-clamp-2 text-[15px] leading-[1.4] font-[650] wrap-anywhere">{recent.title}</span>
-            <span className="truncate text-[12px] text-ink2">{courseName(recent.courseId)}</span>
+            <span dir="auto" className="truncate text-left text-[12px] text-ink2">{courseName(recent.courseId)}</span>
           </div>
           <ChevronRight size={17} aria-hidden className="shrink-0 text-accent-ink motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
         </Link>
@@ -116,7 +71,7 @@ function RecentWork({ courses, userId, steps }: { courses: CourseCardData[]; use
               className="flex min-h-10 items-center justify-between gap-2 border-b border-line-soft py-1 text-ink last:border-b-0 hover:text-accent-ink">
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-[13.5px] font-semibold">{exam.title}</span>
-                <span className="truncate text-[11.5px] text-ink2">{courseName(exam.courseId)}</span>
+                <span dir="auto" className="truncate text-left text-[11.5px] text-ink2">{courseName(exam.courseId)}</span>
                 {next ? <span className="text-[13px] font-semibold text-accent-ink wrap-anywhere">{next.title} →</span> : null}
               </span>
               <time dateTime={exam.date} className={`shrink-0 text-[12px] font-medium ${next ? "self-start pt-0.5 text-ink2" : "text-accent-ink"}`}>{exam.when}</time>
@@ -133,13 +88,21 @@ function RecentWork({ courses, userId, steps }: { courses: CourseCardData[]; use
   );
 }
 
-export default function CourseGrid({ courses, userId, steps, handoff }: {
+interface Props {
   courses: CourseCardData[];
   /** The soonest exam's next step, by the date it is where the student is. */
   steps: Record<string, HomeStep>;
   userId: string | null;
   handoff: boolean;
-}) {
+  /** Each course's latest chat and next exams. */
+  activity: CourseActivity[];
+  /** When the page was made. */
+  loadedAt: number;
+  /** Today's date until the browser gives the student's own. */
+  likelyDate: string;
+}
+
+export default function CourseGrid({ courses, userId, steps, handoff, activity, loadedAt, likelyDate }: Props) {
   const key = coursePinKey(userId);
   const raw = useSyncExternalStore(subscribe, () => readPins(key), () => null);
   const pins = visiblePins(raw, courses);
@@ -160,7 +123,8 @@ export default function CourseGrid({ courses, userId, steps, handoff }: {
 
   return (
     <>
-      {userId && !handoff && <RecentWork key={courses.map((course) => course.id).join(",")} userId={userId} courses={courses} steps={steps} />}
+      {userId && !handoff && <RecentWork userId={userId} courses={courses} steps={steps}
+        activity={activity} loadedAt={loadedAt} likelyDate={likelyDate} />}
       <div role="status" className={notice?.failed ? "text-[13px] text-danger" : "sr-only"}>{notice?.message}</div>
       <div className="grid gap-3.5 sm:grid-cols-2">
         {ordered.map((course) => (

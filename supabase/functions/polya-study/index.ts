@@ -151,6 +151,7 @@ interface StudyBody {
   exam_id?: unknown;
   topic_id?: unknown;
   question_id?: unknown;
+  attempt_id?: unknown;
   responses?: unknown;
   note?: unknown;
   mock_id?: unknown;
@@ -279,7 +280,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
           body.stream === true,
         );
       case "submit_attempt":
-        return await submitAttempt(user.id, requireId(body.question_id, "question"), body.responses);
+        return await submitAttempt(user.id, requireId(body.question_id, "question"), body.responses, body.attempt_id);
       case "flag_question":
         return await flagQuestion(user.id, requireId(body.question_id, "question"), body.note);
       case "build_mock":
@@ -953,7 +954,26 @@ const partQuestions = (stem: string, parts: readonly PublicPart[]) => parts.map(
 // ---------------------------------------------------------------------------
 // submit_attempt
 // ---------------------------------------------------------------------------
-async function submitAttempt(userId: string, questionId: string, rawResponses: unknown): Promise<Response> {
+interface SavedAttempt {
+  id: string;
+  created_at: string;
+  topic_ids: string[];
+  results: unknown;
+  score: number;
+  all_correct: boolean;
+}
+
+const ATTEMPT_COLUMNS = "id, created_at, topic_ids, results, score, all_correct";
+
+// `rawAttemptId` is the page's own id for this answer. Sent again after a dropped
+// connection, the answer that was already graded comes back instead of counting twice.
+async function submitAttempt(
+  userId: string,
+  questionId: string,
+  rawResponses: unknown,
+  rawAttemptId: unknown,
+): Promise<Response> {
+  const attemptId = isRecordId(rawAttemptId) ? rawAttemptId : null;
   const responses = parseResponses(rawResponses);
   if (!responses) throw new HttpError("Those answers couldn't be read.", 400);
 
@@ -979,6 +999,25 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
   }
 
   const keys = key.answers as PartKey[];
+  const courseId = question.course_id as string;
+  const reply = async (attempt: SavedAttempt) => {
+    const mode = await courseMode(userId, courseId);
+    const [shownSources] = await closeKeySources(service, mode, [question.sources], userId);
+    const { id: attempt_id, ...graded } = attempt;
+    return json({ attempt_id, ...graded, answers: keys, explanation: key.explanation, sources: shownSources });
+  };
+  if (attemptId) {
+    const { data: saved, error: savedError } = await service
+      .from("polya_practice_attempts")
+      .select(ATTEMPT_COLUMNS)
+      .eq("id", attemptId)
+      .eq("user_id", userId)
+      .eq("question_id", questionId)
+      .maybeSingle();
+    if (savedError) throw savedError;
+    if (saved) return await reply(saved as SavedAttempt);
+  }
+
   const parts = question.parts as PublicPart[];
   const questions = partQuestions(question.stem as string, parts);
   // Check every other part first, so a typo doesn't spend a grader call.
@@ -1006,6 +1045,7 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
   const { data: attempt, error } = await service
     .from("polya_practice_attempts")
     .insert({
+      ...(attemptId ? { id: attemptId } : {}),
       user_id: userId,
       question_id: question.id,
       exam_id: question.exam_id,
@@ -1016,29 +1056,18 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
       score: graded.grade.score,
       all_correct: graded.grade.allCorrect,
     })
-    .select("id, created_at")
+    .select(ATTEMPT_COLUMNS)
     .single();
   if (error) throw error;
 
-  const courseId = question.course_id as string;
-  const [[shownSources]] = await Promise.all([
-    courseMode(userId, courseId).then((mode) => closeKeySources(service, mode, [question.sources], userId)),
+  const [response] = await Promise.all([
+    reply(attempt as SavedAttempt),
     trackServer(userId, "study_attempt", courseId, {
       score: graded.grade.score,
       written_parts: written.get(0)?.size ?? 0,
     }),
   ]);
-  return json({
-    attempt_id: (attempt as { id: string } | null)?.id ?? null,
-    created_at: (attempt as { created_at: string } | null)?.created_at ?? new Date().toISOString(),
-    topic_ids: attemptTopicIds(question as { topic_id: string; topic_ids: string[] | null }),
-    results: graded.grade.results,
-    score: graded.grade.score,
-    all_correct: graded.grade.allCorrect,
-    answers: keys,
-    explanation: key.explanation,
-    sources: shownSources,
-  });
+  return response;
 }
 
 // ---------------------------------------------------------------------------

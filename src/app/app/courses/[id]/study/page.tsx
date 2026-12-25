@@ -11,13 +11,16 @@ import NextStepCard from "@/components/study/NextStepCard";
 import StudyNext from "@/components/study/StudyNext";
 import StudySession from "@/components/study/StudySession";
 import TeachBack from "@/components/study/TeachBack";
+import { allRows } from "@/lib/all-rows";
 import { loadNextStep } from "@/lib/load-next-step";
-import { canTeachBack } from "@/lib/materials";
+import { canTeachBack, type Material } from "@/lib/materials";
 import { nextStep } from "@/lib/next-step";
 import { examDateLabel, type CourseFile } from "@/lib/study";
 import { replacedId } from "../../../../../../supabase/functions/_shared/file-replacement.ts";
 
 export const metadata = { title: "Study" };
+
+type StudyFile = Material & { canvas_id: string | null };
 
 const summary = "min-h-9 cursor-pointer content-center text-[13px] font-semibold text-accent-ink";
 
@@ -35,12 +38,13 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
         .select("id, title, exam_date, plan, created_at")
         .eq("course_id", id)
         .order("created_at", { ascending: false }),
-      supabase
+      allRows<StudyFile>((from, to) => supabase
         .from("polya_sources")
         .select("id, title, status, content_role, module_name, folder_path, origin, source_kind, canvas_id")
         .eq("user_id", user.id)
         .eq("course_id", id)
-        .order("created_at", { ascending: true }),
+        .order("created_at", { ascending: true }).order("id")
+        .range(from, to)),
       supabase.from("polya_study_topics").select("exam_id"),
     ]);
   if (courseError || examsError) throw new Error("study-unavailable");

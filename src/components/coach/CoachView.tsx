@@ -17,8 +17,13 @@ import {
 } from "@/components/chat/Photos";
 import ComposerMore from "@/components/chat/ComposerMore";
 import FailedReply from "@/components/chat/FailedReply";
+import RejoiningReply from "@/components/chat/RejoiningReply";
+import { useQuestionBox, useQuestionDraft } from "@/components/chat/useQuestionDraft";
 import { follow, keepsFollowing } from "@/lib/follow-scroll";
+import { newestMessages } from "@/lib/newest-messages";
 import { photosLeft } from "@/lib/photos";
+import { examDraftKey } from "@/lib/question-draft";
+import { findSavedReply, FINISHING_MS } from "@/lib/saved-reply";
 import SendButton from "@/components/chat/SendButton";
 import ExamFiles from "@/components/study/ExamFiles";
 import ExamForm from "@/components/study/ExamForm";
@@ -42,6 +47,7 @@ import {
   applyCoachBlock,
   latestPlanKey,
   latestReplies,
+  toCoachMessages,
   togglePlanItem,
   type CoachMessage,
   type RailState,
@@ -80,6 +86,7 @@ import { errorStatus, progressByTopic, stagesByTopic } from "../../../supabase/f
 import type { CoachQuestion } from "../../../supabase/functions/_shared/coach-blocks.ts";
 
 interface Props {
+  userId: string;
   courseId: string;
   exam: ExamRow;
   topics: TopicRow[];
@@ -87,8 +94,6 @@ interface Props {
   attempts: AttemptRow[];
   marks: ExamFileMark[];
   files: CourseFile[];
-  /** Files the student can ask about in this course's study mode. */
-  askable: string[];
   errors: StudyErrorRow[];
   mocks: MockRow[];
   mocksAvailable: boolean;
@@ -185,7 +190,9 @@ export default function CoachView(props: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   // The first turn has begun, so there's no more waiting for the coach to open.
   const [begun, setBegun] = useState(false);
-  const [input, setInput] = useState("");
+  // The connection dropped mid-answer and Polya is looking for the finished one.
+  const [rejoining, setRejoining] = useState(false);
+  const { value: input, change, consume, returnIfEmpty } = useQuestionDraft(props.userId, examDraftKey(props.exam.id), "");
   // Photos waiting in the message box.
   const photos = useChatPhotos();
   const { release: releasePhotos, restore: restorePhotos } = photos;
@@ -213,7 +220,7 @@ export default function CoachView(props: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const returningToReview = useRef(false);
   const practiceButton = useRef<HTMLButtonElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const { inputRef, attachInput } = useQuestionBox(change);
   const nearBottom = useRef(true);
   // An opened thread starts at its end; a reply that arrives now is held at its start.
   const replying = useRef(false);
@@ -225,6 +232,11 @@ export default function CoachView(props: Props) {
   const localCounter = useRef(0);
   const conversationRef = useRef(conversationId);
   const started = useRef(false);
+  // The saved replies on the page, so an earlier one is never taken for the one being looked for.
+  const knownReplies = useRef<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    knownReplies.current = new Set(messages.flatMap((m) => m.kind === "assistant" ? m.messageId ?? [] : []));
+  }, [messages]);
 
   const topicTitle = useCallback((id: string) => rail.topics.find((t) => t.id === id)?.title ?? null, [rail.topics]);
 
@@ -259,7 +271,7 @@ export default function CoachView(props: Props) {
   }, [exam.id]);
 
   const runTurn = useCallback(
-    async (turn: Turn) => {
+    async (turn: Turn, again = false) => {
       if (busyRef.current) {
         if ("event" in turn) queue.current.push(turn);
         return;
@@ -288,7 +300,7 @@ export default function CoachView(props: Props) {
         { localId: replyId, kind: "assistant", segments: [], sources: [], streaming: true },
       ]);
       if ("message" in turn) {
-        setInput("");
+        consume(turn.message);
         releasePhotos(turn.photos ?? []);
       }
 
@@ -303,7 +315,7 @@ export default function CoachView(props: Props) {
       const undo = () => {
         setMessages((prev) => prev.filter((m) => m.localId !== replyId && m.localId !== promptId));
         if ("message" in turn) {
-          setInput((current) => (current.trim() ? current : turn.message));
+          returnIfEmpty(turn.message);
           restorePhotos(turn.photos ?? []);
         }
       };
@@ -314,6 +326,7 @@ export default function CoachView(props: Props) {
         update((m) => ({ ...m, streaming: false }));
         setBusy(false);
         setStatus(null);
+        setRejoining(false);
         if (blocks > 0) void resync();
       };
       const fail = (message: string, code?: string) => {
@@ -332,6 +345,34 @@ export default function CoachView(props: Props) {
         finish();
       };
 
+      // Shows the reply Polya saved for this turn, if there is one.
+      const recover = async (forMs: number) => {
+        const thread = conversationRef.current;
+        if (!thread) return false;
+        const reply = await findSavedReply({
+          look: () => newestMessages(thread, controller.signal),
+          asked: "message" in turn ? turn.message : null,
+          known: knownReplies.current,
+          forMs,
+          signal: controller.signal,
+        });
+        if (!reply || controller.signal.aborted) return false;
+        const [saved] = toCoachMessages([reply]);
+        if (saved?.kind !== "assistant") return false;
+        for (const segment of saved.segments) {
+          if (segment.type !== "block") continue;
+          blocks++;
+          setRail((current) => applyCoachBlock(current, segment.block));
+        }
+        update((m) => ({ ...saved, localId: m.localId }));
+        finish();
+        return true;
+      };
+
+      // A reply that finished after the last try gave up is shown, not asked for twice.
+      if (again && await recover(0)) return;
+
+      let opened = false;
       try {
         await streamCoach(
           {
@@ -347,6 +388,7 @@ export default function CoachView(props: Props) {
           },
           {
             onSources: ({ sources, conversation_id }) => {
+              opened = true;
               conversationRef.current = conversation_id;
               setConversationId(conversation_id);
               update((m) => ({ ...m, sources }));
@@ -381,22 +423,26 @@ export default function CoachView(props: Props) {
           },
           controller.signal,
         );
-        if (!settled) fail("Polya couldn't answer just now.");
       } catch {
-        if (settled) return;
-        if (controller.signal.aborted) {
-          // Stopped: keep what arrived; stopped before anything, undo the turn.
-          if (!received) {
-            undo();
-            if (isOpening(turn)) setFailure({ message: "You stopped Polya before it started.", canRetry: true, turn });
-          }
-          finish();
-          return;
-        }
-        fail("Polya couldn't answer just now.");
+        // Cut off or stopped, the same as a stream that ends early.
       }
+      if (settled) return;
+      if (opened && !controller.signal.aborted) {
+        setRejoining(true);
+        if (await recover(FINISHING_MS)) return;
+      }
+      if (!controller.signal.aborted) {
+        fail("Polya couldn't answer just now.");
+        return;
+      }
+      // Stopped: keep what arrived; stopped before anything, undo the turn.
+      if (!received) {
+        undo();
+        if (isOpening(turn)) setFailure({ message: "You stopped Polya before it started.", canRetry: true, turn });
+      }
+      finish();
     },
-    [exam.id, resync, releasePhotos, restorePhotos],
+    [exam.id, resync, releasePhotos, restorePhotos, consume, returnIfEmpty],
   );
 
   // Answers that arrive mid-turn wait their turn, in order.
@@ -474,7 +520,7 @@ export default function CoachView(props: Props) {
     if (!box) return;
     box.style.height = "auto";
     box.style.height = `${box.scrollHeight}px`;
-  }, [input, practice, drill, choosing]);
+  }, [input, practice, drill, choosing, inputRef]);
 
   const onGraded = useCallback(
     (question: CoachQuestion, graded: GradedAttempt, responses: PartResponse[]) => {
@@ -536,7 +582,9 @@ export default function CoachView(props: Props) {
   }, [wide]);
 
   // Closing the details or a source takes its Back button away with it.
-  const focusTab = () => requestAnimationFrame(() => document.getElementById(`coach-tab-${tab}`)?.focus());
+  const focusTab = () => requestAnimationFrame(() => {
+    if (document.activeElement === document.body) document.getElementById(`coach-tab-${tab}`)?.focus();
+  });
 
   const onTogglePlan = useCallback(
     (itemId: string, done: boolean) => {
@@ -745,7 +793,7 @@ export default function CoachView(props: Props) {
         badge={(topic) => <StageBadge stage={stages.get(topic.id)?.stage ?? "not_started"} />}
       />
       <ExamFiles examId={exam.id} files={props.files} marks={marks} onChange={setMarks} />
-      <MaterialUpload courseId={courseId} files={props.files} askable={props.askable} />
+      <MaterialUpload courseId={courseId} files={props.files} />
       {conversationId ? (
         <Link href={`/app/courses/${courseId}/usage?c=${conversationId}`} prefetch={false}
           className="text-[12.5px] font-semibold text-accent-ink hover:underline">
@@ -898,7 +946,7 @@ export default function CoachView(props: Props) {
           attempts={attempts}
           topicId={drill.topicId}
           reservedIds={reserved}
-          readings={props.files.filter((file) => props.askable.includes(file.id))}
+          readings={props.files.filter((file) => file.askable)}
           returns={daysLeft === null || daysLeft > 1}
           onBack={leavePractice}
           onQuestionsAdded={(added) => setQuestions((current) =>
@@ -1023,6 +1071,7 @@ export default function CoachView(props: Props) {
                   That message is too far back to open here.
                 </p>
               ) : null}
+              {rejoining ? <RejoiningReply /> : null}
               {failure && !busy ? (
                 <FailedReply
                   message={failure.message}
@@ -1030,7 +1079,7 @@ export default function CoachView(props: Props) {
                   onRetry={!failure.canRetry ? undefined : (byKeyboard) => {
                     if (byKeyboard) inputRef.current?.focus();
                     if (failure.reload) window.location.reload();
-                    else void runTurn(withPhotosLeft(failure.turn));
+                    else void runTurn(withPhotosLeft(failure.turn), true);
                   }}
                 />
               ) : null}
@@ -1054,9 +1103,9 @@ export default function CoachView(props: Props) {
               >
                 <PhotoTray photos={photos} />
                 <textarea
-                  ref={inputRef}
+                  ref={attachInput}
                   value={input}
-                  onChange={(event) => setInput(event.target.value)}
+                  onChange={(event) => change(event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                       event.preventDefault();

@@ -57,7 +57,7 @@ export default function DueToday({ rows, planned, courses, latestDate, likelyDat
             {tasks.length > 0 && (
               <div className="px-3.5 pt-2.5 pb-1">
                 <Link href={exam.href} prefetch={false} className="block text-ink hover:text-accent-ink">
-                  <span className="block truncate text-[13.5px] font-semibold">{names.get(exam.courseId)}</span>
+                  <span dir="auto" className="block truncate text-left text-[13.5px] font-semibold">{names.get(exam.courseId)}</span>
                   <span className="block text-[12.5px] text-ink2 wrap-anywhere">{exam.examTitle}</span>
                 </Link>
                 <div className={today ? undefined : "invisible"}>
@@ -71,7 +71,7 @@ export default function DueToday({ rows, planned, courses, latestDate, likelyDat
               <Link href={review.href} prefetch={false}
                 className={`flex min-h-12 items-center gap-3 px-3.5 py-2.5 text-ink hover:bg-accent-soft hover:text-ink focus-visible:-outline-offset-2 ${tasks.length > 0 ? "border-t border-line-soft" : ""}`}>
                 <span className="min-w-0 flex-1">
-                  {tasks.length === 0 && <span className="block truncate text-[13.5px] font-semibold">{names.get(exam.courseId)}</span>}
+                  {tasks.length === 0 && <span dir="auto" className="block truncate text-left text-[13.5px] font-semibold">{names.get(exam.courseId)}</span>}
                   <span className="block text-[12.5px] text-ink2 wrap-anywhere">
                     {tasks.length === 0 && `${exam.examTitle} · `}{review.due} missed {review.due === 1 ? "question" : "questions"}
                     {tasks.length > 0 && " to try again"}

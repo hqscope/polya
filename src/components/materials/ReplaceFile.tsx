@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { ACCEPT } from "@/components/import/MaterialUpload";
 import StorageFullNotice from "@/components/import/StorageFullNotice";
+import { throwIfUnreachable } from "@/lib/auth-reach";
 import { AI_BUSY_POLYA_IMPORT_DETAIL } from "@/lib/ai-busy";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import { announceImportStarted } from "@/lib/import-events";
@@ -68,7 +69,8 @@ export function useFileReplacement({ courseId, sourceId, onReplaced }: {
     try {
       if (!path) {
         const db = await openDatabase();
-        const { data: { user } } = await db.auth.getUser();
+        const { data: { user }, error: unreachable } = await db.auth.getUser();
+        throwIfUnreachable(unreachable);
         if (!user) throw new FunctionError(POLYA_ERROR_SIGNED_OUT, "signed_out", 401);
         const prepared = await prepareMaterial(row, user.is_anonymous ?? false);
         storing = true;

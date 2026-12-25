@@ -287,10 +287,17 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
     const onVisible = () => {
       if (document.visibilityState === "visible") tick();
     };
+    // Time ran out with no connection: hand the answers in once it's back.
+    const onOnline = () => {
+      autoTried.current = false;
+      tick();
+    };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
     };
   }, [phase.kind, clock, handIn, questions]);
 

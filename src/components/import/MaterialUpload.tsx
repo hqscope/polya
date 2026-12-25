@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import StorageFullNotice from "@/components/import/StorageFullNotice";
+import { throwIfUnreachable } from "@/lib/auth-reach";
 import { openDatabase } from "@/lib/supabase/lazy";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { StorageFull } from "@/lib/storage-full";
@@ -20,9 +21,7 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_PAGES } from "../../../supabase/functions/
 interface Props {
   courseId: string;
   /** The course's files, so a new upload can show when it's ready. */
-  files: readonly { id: string; status: string; wait?: string | null }[];
-  /** Files Polya has read and can talk about in this course's study mode. */
-  askable?: string[];
+  files: readonly { id: string; status: string; wait?: string | null; askable?: boolean }[];
 }
 
 interface Added {
@@ -65,7 +64,7 @@ export default function MaterialUpload(props: Props) {
   return <CourseUpload key={props.courseId} {...props} />;
 }
 
-function CourseUpload({ courseId, files: library, askable = [] }: Props) {
+function CourseUpload({ courseId, files: library }: Props) {
   const router = useRouter();
   const active = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -115,7 +114,8 @@ function CourseUpload({ courseId, files: library, askable = [] }: Props) {
     const added: Added[] = [];
     try {
       const supabase = await openDatabase();
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: unreachable } = await supabase.auth.getUser();
+      throwIfUnreachable(unreachable);
       if (!user) throw new FunctionError(POLYA_ERROR_SIGNED_OUT, "signed_out", 401);
       if (owner && owner !== user.id) {
         pending.clear();
@@ -238,10 +238,10 @@ function CourseUpload({ courseId, files: library, askable = [] }: Props) {
       )}
 
       <p role="status" className="m-0 text-[12.5px] text-accent-ink empty:hidden [overflow-wrap:anywhere]">{busy ?? note}</p>
-      {!busy && latest.map(({ id, title, note: left }) => (left || askable.includes(id)) && (
+      {!busy && latest.map(({ id, title, note: left }) => (left || saved.get(id)?.askable) && (
         <div key={id} className="flex min-w-0 flex-col items-start gap-1 text-[12.5px] text-ink2 [overflow-wrap:anywhere]">
           {left && <p className="m-0">{latest.length > 1 && <bdi className="font-medium text-ink">{title}: </bdi>}{left}</p>}
-          {askable.includes(id) && (
+          {saved.get(id)?.askable && (
             <Link href={`/app/courses/${courseId}?source=${id}`} prefetch={false} className="button-secondary min-h-11">
               {latest.length > 1 ? <>Ask about “{title}”</> : "Ask about this file"}
             </Link>
