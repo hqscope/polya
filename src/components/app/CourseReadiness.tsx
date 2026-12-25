@@ -15,14 +15,17 @@ function introduction(counts: Readiness | null) {
       : "Pick a place to start, or ask your own question.",
   ];
   if (counts.working) return [
-    "Your materials are on the way",
-    "You can draft a question now. Open a reading once it’s ready.",
+    "Polya is reading your files",
+    "This page updates when they’re ready. To start now, add a photo of the problem below.",
   ];
   if (counts.attention) return [
     "No materials are ready yet",
     "Check which items Polya couldn’t read, or upload a copy with selectable text.",
   ];
-  return ["Start with a reading", "Add your slides, a class website, or a reading to ask questions about this course."];
+  return [
+    "What are you stuck on?",
+    "Type the problem or add a photo of it below. Add your course files and Polya can answer from those too.",
+  ];
 }
 
 export default function CourseReadiness({ courseId, courseName, counts, chat, keepDraft }: {
@@ -61,7 +64,7 @@ export default function CourseReadiness({ courseId, courseName, counts, chat, ke
         {counts ? (
           <>
             {counts.ready > 0 && link("?status=ready",
-              chat ? `${counts.ready} ${counts.ready === 1 ? "reading" : "readings"} ready` : `${counts.ready} ready`)}
+              chat ? `${counts.ready} ${counts.ready === 1 ? "file" : "files"} ready` : `${counts.ready} ready`)}
             {counts.working > 0 && link("?status=working", `${counts.working} in progress`, "text-ink2")}
             {counts.attention > 0 && link("?status=attention",
               `${counts.attention} ${counts.attention === 1 ? "needs" : "need"} attention`, "text-amber")}

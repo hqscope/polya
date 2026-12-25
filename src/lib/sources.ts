@@ -9,7 +9,7 @@ export function sourceStatusLabel(status: string): string {
     case "failed":
       return "Couldn't read";
     case "needs_ocr":
-      return "Scanned — skipped";
+      return "Scanned, not read";
     case "skipped":
       return "Skipped";
     default:

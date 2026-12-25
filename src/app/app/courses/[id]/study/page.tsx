@@ -45,6 +45,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
   const examRows = (exams ?? []) as { id: string; title: string; exam_date: string | null }[];
   const readings = examRows.length ? [] : (files ?? []).filter(canTeachBack).map(({ id, title }) => ({ id, title }));
   const examFiles: CourseFile[] = (files ?? []).map(({ id, title, status }) => ({ id, title, status }));
+  const anyReady = (files ?? []).some((file) => file.status === "ready");
   const examForm = <ExamForm courseId={id} files={examFiles} />;
   const session = <StudySession key={`${user.id}:${id}`} />;
 
@@ -60,7 +61,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
                 "Open an exam to practice. You answer first, then see a worked solution with the pages it comes from."
               ) : readings.length
                 ? "Try one passage now, or add an exam for practice questions based on your course."
-                : "You can start a study session before you have an exam date."}
+                : "Add an exam or quiz below for practice questions based on your course."}
             </p>
           </div>
 
@@ -94,12 +95,13 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
             <>
               {readings.length ? (
                 <TeachBack key={`${user.id}:${id}`} courseId={id} userId={user.id} readings={readings} />
-              ) : (
+              ) : anyReady ? null : (
                 <div className="text-[13px] leading-relaxed text-ink2">
+                  No files are ready yet.{" "}
                   <Link href={`/app/courses/${id}/materials`} className="font-semibold text-accent-ink hover:underline">
-                    Check your materials
+                    Add or check your files
                   </Link>{" "}
-                  or add a reading. Once it’s ready, you can practice explaining a passage from memory.
+                  first, so practice comes from your course.
                 </div>
               )}
               {session}

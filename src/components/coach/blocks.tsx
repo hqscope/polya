@@ -85,7 +85,7 @@ export function MasteryTracker({
               onClick={() => onDrill(topic.id)}
               className="shrink-0 cursor-pointer text-[11.5px] font-semibold text-accent-ink hover:underline"
             >
-              Drill
+              Practice
             </button>
           </div>
         </li>

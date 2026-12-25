@@ -159,7 +159,12 @@ export function sampleNumber(text: string): number | null {
   return match[2] || value > 1 ? value / 100 : value;
 }
 
-export function answerSample(text: string): { message: ChatMessage; solved: boolean; rung: number } {
+const STUCK = /\b(?:idk|stuck|help|hint|no idea|don['’]?t know)\b/i;
+
+/** `rung` is how many steps of the ladder the student has seen. */
+export function answerSample(text: string, rung = 0): { message: ChatMessage; solved: boolean; rung: number } {
+  const next = SAMPLE_LADDER[rung];
+  if (next && STUCK.test(text)) return { message: next, solved: false, rung: rung + 1 };
   const value = sampleNumber(text);
   if (value === null) return { message: NOT_A_NUMBER, solved: false, rung: 0 };
   const is = (target: number) => Math.abs(value - target) < 0.0005;

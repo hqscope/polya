@@ -41,7 +41,7 @@ const STEPS = [
   {
     num: "03",
     title: "Climb the ladder",
-    body: "Stuck on a problem? Polya starts with a hint, then a step, then a worked example — the full solution when that’s what serves the learning. You choose how much help you get in each course.",
+    body: "Stuck on a problem? Polya starts with a hint, then a step, then a worked example, and the full solution when that’s what serves the learning. You choose how much help you get in each course.",
   },
 ];
 
@@ -49,17 +49,17 @@ const FEATURES = [
   {
     num: "01",
     title: "Answers with receipts",
-    body: "Every claim carries a citation. Click it and the exact PDF page or lecture moment opens beside the answer — verify it yourself, in one click.",
+    body: "What comes from your course carries a citation. Click it and the exact PDF page or lecture moment opens beside the answer, so you can check it yourself in one click.",
   },
   {
     num: "02",
     title: "Teaches instead of finishing",
-    body: "Ask “solve this” and Polya starts with a hint, then a step, then a worked example — the full solution only when that’s what helps you learn.",
+    body: "Ask “solve this” and Polya starts with a hint, then a step, then a worked example. You get the full solution only when that’s what helps you learn.",
   },
   {
     num: "03",
     title: "Lets you set the limits",
-    body: "Pick a study mode for each course — Open, Guided, Practice, or Review — and Polya changes how much it reveals. Switch any time.",
+    body: "Pick a study mode for each course (Open, Guided, Practice, or Review) and Polya changes how much it reveals. Switch any time.",
   },
 ];
 
@@ -75,7 +75,7 @@ function ReceiptsDemo() {
       <div className="flex items-center gap-[7px] rounded-md border border-line-soft bg-rail px-[9px] py-1.5">
         <span className="font-mono text-[10px] text-accent-ink">12:40</span>
         <span className="overflow-hidden text-[11px] text-ellipsis whitespace-nowrap text-ink2">
-          Lecture 9 — the exact moment, opened
+          Lecture 9, opened at the exact moment
         </span>
       </div>
     </div>
@@ -155,8 +155,8 @@ export default function LandingPage() {
           <p className="mt-5 max-w-[560px] text-[16.5px] leading-[1.65] text-pretty text-ink2">
             Polya works from your actual course: PDF readings and slides,
             pages and lecture recordings from Canvas, plus files you add. It
-            works through problems with you the way a good tutor would. Every answer shows exactly where in your course
-            it came from.
+            works through problems with you the way a good tutor would. It shows where in your course
+            an answer came from, and tells you when your course doesn’t cover it.
           </p>
           <div className="mt-7 flex items-center gap-3">
             <Link href="/login" className="button-primary">
@@ -280,10 +280,10 @@ export default function LandingPage() {
               </p>
               <div className="mt-1.5 flex items-center gap-4">
                 <Link
-                  href="/login"
+                  href="/try"
                   className="button-secondary h-9 self-start bg-bg px-4 text-[13px]"
                 >
-                  See it with a course
+                  Try a sample problem
                 </Link>
                 <Link href="/for-instructors" className="text-[13px] font-semibold">
                   Learn more →
@@ -318,7 +318,7 @@ export default function LandingPage() {
                 <div className="flex flex-col gap-0.5 rounded-lg border border-line-soft bg-surface px-3 py-2.5">
                   <span className="text-[12.5px] font-[650]">Review</span>
                   <span className="text-[11px] leading-[1.55] text-ink2">
-                    Post-deadline — full worked solutions plus suggested
+                    Post-deadline: full worked solutions plus suggested
                     practice.
                   </span>
                 </div>

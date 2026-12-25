@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { getAuthenticatedAppUser } from "@/lib/auth/session";
@@ -95,28 +96,42 @@ export default async function MaterialsPage({ params, searchParams }: {
             </div>
             <nav aria-label="Manage course materials" className="flex flex-wrap items-center gap-4 text-[13px] font-semibold">
               <a href="#study-mode">Study mode</a>
-              <a href="#add-materials" className="button-secondary">Add materials</a>
+              {ownFiles ? null : <a href="#add-materials" className="button-secondary">Add materials</a>}
             </nav>
           </div>
 
-          <MaterialLibrary key={`${user.id}:${id}:${initialStatus}`} userId={user.id} courseId={id} canvasCourseId={canvasCourseId}
-            sources={sources} mode={mode} initialStatus={initialStatus} />
+          {ownFiles ? (
+            <section id="add-materials" className="flex scroll-mt-5 flex-col gap-3">
+              <MaterialUpload courseId={id} files={sources} askable={askable} />
+              {total === 0 ? (
+                <p className="m-0 text-[13px] leading-[1.65] text-ink2">
+                  Stuck on one problem?{" "}
+                  <Link href={`/app/courses/${id}`} className="font-semibold text-accent-ink underline">Send a photo of it in Chat</Link>
+                  {" "}and add your files later.
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+
+          {ownFiles && total === 0 ? null : <MaterialLibrary key={`${user.id}:${id}:${initialStatus}`} userId={user.id} courseId={id} canvasCourseId={canvasCourseId}
+            sources={sources} mode={mode} initialStatus={initialStatus} />}
 
           {fromCanvas && course.connection_id ? <UnreadFiles courseId={id} /> : null}
 
-          <section id="add-materials" className="flex scroll-mt-5 flex-col gap-5 border-t border-line pt-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[17px]">Add materials</h2>
-              {fromCanvas ? (
-                <RefreshMaterials
-                  canvasCourseId={canvasCourseId}
-                  connectionId={(course.connection_id as string | null) ?? null}
-                />
-              ) : null}
-            </div>
-            {ownFiles ? <MaterialUpload courseId={id} askable={askable} /> : null}
+          <section id={ownFiles ? undefined : "add-materials"} className="flex scroll-mt-5 flex-col gap-5 border-t border-line pt-6">
+            {ownFiles ? null : (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-[17px]">Add materials</h2>
+                {fromCanvas ? (
+                  <RefreshMaterials
+                    canvasCourseId={canvasCourseId}
+                    connectionId={(course.connection_id as string | null) ?? null}
+                  />
+                ) : null}
+              </div>
+            )}
             <CourseSiteImport courseId={id} siteUrl={(course.site_url as string | null) ?? null} />
-            {ownFiles ? null : <MaterialUpload courseId={id} askable={askable} />}
+            {ownFiles ? null : <MaterialUpload courseId={id} files={sources} askable={askable} />}
           </section>
 
           <div id="study-mode" className="scroll-mt-5 border-t border-line pt-6">

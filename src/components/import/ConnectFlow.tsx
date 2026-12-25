@@ -63,7 +63,7 @@ function StepIndicator({ current }: { current: number }) {
           <div
             key={step.n}
             aria-current={active ? "step" : undefined}
-            className={`flex flex-1 items-center gap-[9px] ${active ? "min-w-fit" : "min-w-0"}`}
+            className={`flex items-center gap-[9px] ${i < STEPS.length - 1 ? "flex-1" : ""} ${active ? "min-w-fit" : "min-w-0"}`}
           >
             <span
               className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-bold ${

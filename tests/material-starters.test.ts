@@ -40,3 +40,11 @@ test("a starter's question waits for the student and an unknown one falls back t
   assert.match(starterQuestion("hint"), /one hint/);
   for (const value of [undefined, "answer", ["quiz", "hint"]]) assert.match(starterQuestion(value), /main ideas/);
 });
+
+test("opening a file without a chosen start asks a question that fits the file", () => {
+  assert.match(starterQuestion(undefined, file("Homework 3"), "guided"), /one hint/);
+  assert.match(starterQuestion(undefined, file("Midterm 1 practice"), "guided"), /Wait for my attempt/);
+  assert.match(starterQuestion(undefined, file("Lecture 7 slides"), "guided"), /main ideas/);
+  assert.match(starterQuestion(undefined, file("Lecture 7 slides"), "practice"), /Wait for my attempt/);
+  assert.match(starterQuestion("quiz", file("Homework 3"), "guided"), /Wait for my attempt/);
+});

@@ -178,7 +178,7 @@ export default async function CoursePage({
   const wantsMaterial = source !== undefined && !practiceId;
   if (wantsMaterial && isRecordId(source) && (unit === undefined || isRecordId(unit))) {
     const { data: reading } = await supabase.from("polya_sources")
-      .select("title, status, content_role, module_name, folder_path")
+      .select("id, title, status, content_role, module_name, folder_path, origin, source_kind")
       .eq("id", source).eq("course_id", id).eq("user_id", user.id).maybeSingle();
     if (reading && canReadMaterial(reading, mode)) {
       let query = supabase.from("polya_content_units")
@@ -194,7 +194,7 @@ export default async function CoursePage({
         };
         if (!conversationId) initialInput = unit
           ? "Help me work through this passage. What should I notice first?"
-          : starterQuestion(start);
+          : starterQuestion(start, reading as StarterFile, mode);
       }
     }
   }

@@ -58,3 +58,12 @@ test("finding q or p skips the step the student has already done", () => {
 test("the sample page is in the sitemap", () => {
   assert.ok((PUBLIC_PATHS as readonly string[]).includes("/try"));
 });
+
+test("saying you're stuck in words gets the next step until the steps run out", () => {
+  for (const text of ["i dont know", "I don't know", "I don’t know", "idk", "help", "I'm stuck", "hint please", "no idea"]) {
+    assert.equal(answerSample(text, 1).message, SAMPLE_LADDER[1], text);
+    assert.equal(answerSample(text, 1).rung, 2, text);
+  }
+  assert.match(answerSample("idk", SAMPLE_LADDER.length).message.content, /only reads a number/);
+  assert.match(answerSample("why is it 2pq?", 1).message.content, /only reads a number/);
+});

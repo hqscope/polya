@@ -711,7 +711,7 @@ export default function CoachView(props: Props) {
         badge={(topic) => <StageBadge stage={stages.get(topic.id)?.stage ?? "not_started"} />}
       />
       <ExamFiles examId={exam.id} files={props.files} marks={marks} onChange={setMarks} />
-      <MaterialUpload courseId={courseId} askable={props.askable} />
+      <MaterialUpload courseId={courseId} files={props.files} askable={props.askable} />
       {conversationId ? (
         <Link href={`/app/courses/${courseId}/usage?c=${conversationId}`} prefetch={false}
           className="text-[12.5px] font-semibold text-accent-ink hover:underline">
@@ -859,12 +859,12 @@ export default function CoachView(props: Props) {
         <div className="ml-auto flex max-w-full flex-wrap items-center gap-1.5">
           <button
             type="button"
-            aria-label="Drill weak spots"
+            aria-label="Practice weak spots"
             onClick={() => setDrill({ topicId: null })}
             disabled={rail.topics.length === 0}
             className="button-secondary h-7 cursor-pointer rounded-md px-2.5 text-[12px] disabled:opacity-50"
           >
-            <span>Drill<span className="max-[400px]:hidden"> weak spots</span></span>
+            <span>Practice<span className="max-[400px]:hidden"> weak spots</span></span>
           </button>
           {canStartMock ? (
             <Link href={`/app/courses/${courseId}/study/${exam.id}/mock/${openMock.id}`} className="button-secondary h-7 rounded-md px-2.5 text-[12px]">

@@ -13,7 +13,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "What is Polya?",
     answer:
-      "Polya is an AI tutor that works from your actual course. Connect a class on Canvas or upload your own files, and Polya helps the way a good tutor would: hints and steps first, with every answer citing exactly where in the course it came from.",
+      "Polya is an AI tutor that works from your actual course. Connect a class on Canvas or upload your own files, and Polya helps the way a good tutor would: hints and steps first, with citations to the course materials it uses. If your course doesn’t cover something, Polya says so.",
   },
   {
     question: "Does Polya work with my school’s Canvas?",
@@ -33,7 +33,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Will Polya just give me the answer?",
     answer:
-      "Not by default. Ask “solve this” and Polya starts with a hint, then a step, then a worked example — the full solution comes when that’s what actually helps you learn. You stay in control of how far up the ladder you go.",
+      "Not by default. Ask “solve this” and Polya starts with a hint, then a step, then a worked example. The full solution comes when that’s what actually helps you learn. You stay in control of how far up the ladder you go.",
   },
   {
     question: "Is using Polya cheating?",
@@ -43,12 +43,12 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Where do Polya’s answers come from?",
     answer:
-      "From your course. Every claim carries a citation that opens the exact PDF page, slide, or lecture moment behind it — so you can check the source yourself in one click.",
+      "From your course. Every claim carries a citation that opens the exact PDF page, slide, or lecture moment behind it, so you can check the source yourself in one click.",
   },
   {
     question: "Can my instructor control how much help Polya gives?",
     answer:
-      "Not yet. Today you choose the study mode for each course yourself — Open, Guided, Practice, or Review — and Polya visibly follows it, with the active mode shown in every conversation. If you teach a course and want to set it for your students, get in touch.",
+      "Not yet. Today you choose the study mode for each course yourself (Open, Guided, Practice, or Review), and Polya visibly follows it, with the active mode shown in every conversation. If you teach a course and want to set it for your students, get in touch.",
   },
   {
     question: "Can I text Polya?",

@@ -68,7 +68,7 @@ async function sketchFile(sketch: Sketch, paper: PaperSize): Promise<File> {
 }
 
 /** Opens the sketch pad. What's drawn stays until it's sent. */
-export function SketchButton({ photos, disabled }: { photos: ChatPhotos; disabled?: boolean }) {
+export function SketchButton({ photos, disabled, compact }: { photos: ChatPhotos; disabled?: boolean; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const { waiting } = photos.sketch;
   return (
@@ -85,7 +85,7 @@ export function SketchButton({ photos, disabled }: { photos: ChatPhotos; disable
         }`}
       >
         <PenLine size={14} strokeWidth={1.75} aria-hidden />
-        Sketch
+        <span className={compact ? "max-sm:sr-only" : ""}>Sketch</span>
       </button>
       {open ? <SketchDialog photos={photos} onClose={() => setOpen(false)} /> : null}
     </>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { invokeFunction } from "@/lib/functions";
@@ -47,11 +48,15 @@ export default function TokenForm({ onConnected }: Props) {
         </label>
         <input
           id="canvas-base-url"
-          type="url"
+          type="text"
+          inputMode="url"
+          autoCapitalize="none"
+          autoComplete="url"
+          spellCheck={false}
           required
           value={baseUrl}
           onChange={(event) => setBaseUrl(event.target.value)}
-          placeholder="https://canvas.youruniversity.edu"
+          placeholder="canvas.youruniversity.edu"
           className="w-full rounded-lg border border-line bg-surface px-3 py-[9px] text-[13px] shadow-card outline-none placeholder:text-ink3 focus:border-accent"
         />
       </div>
@@ -71,22 +76,26 @@ export default function TokenForm({ onConnected }: Props) {
         />
       </div>
 
-      <details className="rounded-lg border border-line-soft bg-rail px-3.5 py-2.5 text-[12.5px] text-ink2">
+      <details open className="rounded-lg border border-line-soft bg-rail px-3.5 py-2.5 text-[12.5px] text-ink2">
         <summary className="cursor-pointer font-semibold text-ink">
-          Where do I find this?
+          How to get a Canvas access token
         </summary>
-        <ol className="mt-2 mb-0.5 list-decimal pl-[18px] leading-[1.9]">
-          <li>In Canvas, open Account → Settings.</li>
+        <ol className="mt-2 mb-0.5 list-decimal pl-[18px] leading-[1.7]">
+          <li>Open Canvas in your web browser, not the app, and go to Account → Settings.</li>
           <li>
             Under Approved Integrations, choose <em>+ New Access Token</em>.
           </li>
           <li>Give it a purpose (e.g. &ldquo;Polya&rdquo;), generate it, and copy the token.</li>
           <li>Paste it above. Polya keeps it private and only reads your courses.</li>
         </ol>
+        <p className="m-0 mt-2 leading-[1.7]">
+          No New Access Token button? Your school may have turned it off.{" "}
+          <Link href="/app/connect?method=files" className="font-semibold text-accent-ink underline">Upload your own files instead</Link>.
+        </p>
       </details>
 
       {error ? (
-        <p className="m-0 rounded-lg bg-amber-soft px-3 py-2.5 text-[12.5px] text-amber">
+        <p role="alert" className="m-0 rounded-lg bg-amber-soft px-3 py-2.5 text-[12.5px] text-amber">
           {error}
         </p>
       ) : null}

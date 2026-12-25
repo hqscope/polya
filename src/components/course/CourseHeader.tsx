@@ -47,8 +47,8 @@ export default function CourseHeader({ courseId, courseName, policyMode, actions
         <h1 className="m-0 truncate text-[13.5px] font-semibold tracking-[-0.01em]">{courseName}</h1>
         {chip ? (
           <Link
-            href={`${base}/materials`}
-            title="Set for this course — see the materials page"
+            href={`${base}/materials#study-mode`}
+            title="Change how much help you get in this course"
             className="shrink-0 rounded bg-accent-soft px-2 py-[3px] text-[10px] font-[650] uppercase tracking-[0.07em] text-accent-ink hover:text-accent-ink"
           >
             {chip[0]}

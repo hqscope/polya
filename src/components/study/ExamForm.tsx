@@ -177,19 +177,24 @@ function ExamDraft({ courseId, files, exam, onSaved, onCancel }: Props) {
           />
         </label>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-semibold">Example questions</span>
-          <span className="text-[12px] text-ink2">
-            Paste a few past quiz or homework questions so practice matches how your instructor asks. Optional.
-          </span>
-          <textarea
-            value={examplesNote}
-            onChange={(e) => setExamplesNote(e.target.value)}
-            rows={4}
-            maxLength={40_000}
-            className={`${FIELD} resize-y`}
-          />
-        </label>
+        <details open={Boolean(exam?.examples_note)} className="rounded-[10px] border border-line bg-surface px-3.5 py-2.5">
+          <summary className="cursor-pointer text-[13px] font-semibold">
+            Example questions
+            <span className="ml-2 inline-block text-[12px] font-medium text-ink2">Optional</span>
+          </summary>
+          <label className="mt-2.5 flex flex-col gap-1.5">
+            <span className="text-[12px] text-ink2">
+              Paste a few past quiz or homework questions so practice matches how your instructor asks.
+            </span>
+            <textarea
+              value={examplesNote}
+              onChange={(e) => setExamplesNote(e.target.value)}
+              rows={4}
+              maxLength={40_000}
+              className={`${FIELD} resize-y`}
+            />
+          </label>
+        </details>
 
         {options.length > 0 ? (
           <details className="rounded-[10px] border border-line bg-surface px-3.5 py-2.5">

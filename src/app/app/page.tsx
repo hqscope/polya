@@ -14,14 +14,14 @@ import TextPolyaCard from "@/components/TextPolya";
 import { normalizeMode, studyRulesFor } from "../../../supabase/functions/_shared/study-rules.ts";
 
 const firstCourseOptions = [
+  { method: "files", title: "Upload your own files", Icon: FileUp,
+    detail: "Name a course and add PDFs, Word or PowerPoint files, or photos of your notes." },
   { method: "canvas", title: "Connect Canvas", Icon: GraduationCap,
-    detail: "Use a saved school or a Canvas access token, then pick your classes." },
-  { method: "extension", title: "Use the Scope extension", Icon: Puzzle,
-    detail: "Bring in a course from a Canvas tab in your desktop browser." },
+    detail: "Bring in whole classes with a Canvas access token. We’ll show you where to find it." },
   { method: "website", title: "Add a course website", Icon: Globe2,
     detail: "Start with a public class page that links to readings or slides." },
-  { method: "files", title: "Upload your own files", Icon: FileUp,
-    detail: "Name a course and add your PDFs, photos of notes or lecture transcripts." },
+  { method: "extension", title: "Use the Scope extension", Icon: Puzzle,
+    detail: "On a computer, bring in a course from an open Canvas tab." },
 ];
 
 export default async function AppHomePage({
@@ -78,7 +78,7 @@ export default async function AppHomePage({
             <p className="eyebrow">Welcome to Polya</p>
             <h1 className="mt-2 text-[23px]">Bring in your first course</h1>
             <p className="mt-2 max-w-md text-[13.5px] leading-[1.65] text-ink2">
-              Once your materials are ready, you can ask about a reading, trace an answer to its source or try a practice question.
+              Got something due tonight? Start with your own files. You can connect Canvas later.
             </p>
           </div>
           {handoff}

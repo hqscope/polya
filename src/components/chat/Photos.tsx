@@ -239,7 +239,7 @@ export function PhotoTray({ photos }: { photos: ChatPhotos }) {
 }
 
 /** Opens the photo picker (the camera too, on a phone). */
-export function AddPhotoButton({ photos, disabled }: { photos: ChatPhotos; disabled?: boolean }) {
+export function AddPhotoButton({ photos, disabled, compact }: { photos: ChatPhotos; disabled?: boolean; compact?: boolean }) {
   return (
     <label
       title="Add a photo of a problem, your work, or a slide"
@@ -252,7 +252,7 @@ export function AddPhotoButton({ photos, disabled }: { photos: ChatPhotos; disab
         <circle cx="8" cy="8.5" r="2.25" />
         <path d="M5.5 3.75l1-1.5h3l1 1.5" />
       </svg>
-      Photo
+      <span className={compact ? "max-sm:sr-only" : ""}>Photo</span>
       <input
         type="file"
         accept="image/*"

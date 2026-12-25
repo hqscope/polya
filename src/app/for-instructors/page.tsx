@@ -8,7 +8,7 @@ import { contactEmail, defaultOpenGraph } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "For instructors & universities",
   description:
-    "A tutor that teaches from the materials you assigned, follows a visible study mode — Open, Guided, Practice, or Review — and cites a source for every answer.",
+    "A tutor that teaches from the materials you assigned, follows a visible study mode (Open, Guided, Practice, or Review), and cites the course materials it uses.",
   alternates: { canonical: "/for-instructors" },
   openGraph: { ...defaultOpenGraph, url: "/for-instructors" },
 };
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 const POLICIES = [
   {
     name: "Open",
-    body: "Full answers allowed on request — a fit for self-study, review-heavy courses, and contexts where getting unstuck fast matters more than the struggle.",
+    body: "Full answers allowed on request. A fit for self-study, review-heavy courses, and contexts where getting unstuck fast matters more than the struggle.",
   },
   {
     name: "Guided",
@@ -44,9 +44,9 @@ export default function ForInstructorsPage() {
           </h1>
           <p className="m-0 mt-4 max-w-[620px] text-[15.5px] leading-[1.65] text-pretty text-ink2">
             Students already use AI to get through school. Polya turns that
-            help into a tutor — one that teaches from what you assigned,
-            follows a study mode shown in every conversation, and shows its
-            sources on every answer.
+            help into a tutor that teaches from what you assigned,
+            follows a study mode shown in every conversation, and cites
+            the course materials it uses.
           </p>
 
           <h2 className="mt-12 text-[21px] tracking-[-0.02em]">
@@ -88,7 +88,7 @@ export default function ForInstructorsPage() {
             generic recipe from the internet.
           </p>
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
-            Every claim carries a citation a student can open — the exact
+            Every claim carries a citation a student can open: the exact
             page, slide, or lecture moment. Verifiable help builds the habit
             you actually want in your students: checking the source.
           </p>
@@ -113,8 +113,8 @@ export default function ForInstructorsPage() {
           </p>
 
           <div className="mt-12 flex flex-wrap items-center gap-x-4 gap-y-3">
-            <Link href="/login" className="button-primary">
-              See it with a course
+            <Link href="/try" className="button-primary">
+              Try a sample problem
             </Link>
             <p className="m-0 text-[13.5px] text-ink2">
               Questions about how your students use Polya?{" "}

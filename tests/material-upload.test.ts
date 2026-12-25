@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MAX_OFFICE_BYTES, reviewMaterials, selectedMaterial, uploadSize } from "../src/lib/material-upload.ts";
+import { MAX_OFFICE_BYTES, reviewMaterials, selectedMaterial, uploadNotice, uploadSize } from "../src/lib/material-upload.ts";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_TITLE_CHARS, uploadSpecFor } from "../supabase/functions/_shared/upload-checks.ts";
 
 const file = (name: string, size = 42, lastModified = 77) => ({ name, size, lastModified });
@@ -67,4 +67,19 @@ test("Word and PowerPoint files are accepted whatever their pictures weigh, and 
   assert.match(rows[2]!.message!, /200 MB/);
   for (const i of [3, 4]) assert.match(rows[i]!.message!, /\.docx, \.pptx or PDF/);
   assert.match(rows[5]!.message!, /Choose a PDF, Word/);
+});
+
+test("the note after an upload follows the file from reading to ready, or says it couldn't be read", () => {
+  const notes = { title: "Homework 3", status: "parsing" };
+  assert.match(uploadNotice([notes]), /Added “Homework 3”\. Polya is reading it now/);
+  assert.match(uploadNotice([{ title: "Homework 3" }]), /reading it now/);
+  assert.equal(uploadNotice([{ ...notes, status: "ready" }]), "“Homework 3” is ready.");
+  for (const status of ["failed", "skipped", "needs_ocr"]) {
+    assert.match(uploadNotice([{ ...notes, status }]), /couldn’t read “Homework 3”/, status);
+  }
+
+  const slides = { title: "Slides", status: "ready" };
+  assert.match(uploadNotice([notes, slides]), /Added 2 files\. Polya is reading them now/);
+  assert.equal(uploadNotice([slides, slides]), "Your 2 files are ready.");
+  assert.match(uploadNotice([slides, { title: "Scan", status: "skipped" }]), /couldn’t read “Scan”/);
 });

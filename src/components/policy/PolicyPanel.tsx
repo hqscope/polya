@@ -11,7 +11,7 @@ const SAVE_FAILED = "Couldn't save. Try again.";
 type Mode = "open" | "guided" | "practice" | "review";
 
 const MODES: Array<{ mode: Mode; label: string; blurb: string }> = [
-  { mode: "open", label: "Open", blurb: "Full answers when you ask — best for reading up." },
+  { mode: "open", label: "Open", blurb: "Full answers when you ask. Best for reading up." },
   {
     mode: "guided",
     label: "Guided",
@@ -20,12 +20,12 @@ const MODES: Array<{ mode: Mode; label: string; blurb: string }> = [
   {
     mode: "practice",
     label: "Practice",
-    blurb: "Quiz stance — you commit to an answer before Polya reveals anything.",
+    blurb: "You answer first. Polya doesn't reveal anything until you do.",
   },
   {
     mode: "review",
     label: "Review",
-    blurb: "After a deadline — full worked solutions plus a suggested next practice.",
+    blurb: "For after a deadline: full worked solutions and what to practice next.",
   },
 ];
 

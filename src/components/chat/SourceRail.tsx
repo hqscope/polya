@@ -15,7 +15,7 @@ export default function SourceRail({ sources, activeCitation, onSelect }: Props)
   if (sources.length === 0) {
     return (
       <p className="m-0 px-[3px] pt-1 text-[11px] leading-[1.6] text-ink3">
-        Sources for each answer show up here — every claim Polya makes points
+        Sources for each answer show up here. Every claim Polya makes points
         back to where it came from in your course.
       </p>
     );

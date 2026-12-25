@@ -66,7 +66,7 @@ export default function SampleChat({ lecture }: { lecture: string }) {
     event.preventDefault();
     const text = input.trim();
     if (!text) return;
-    const result = answerSample(text);
+    const result = answerSample(text, rung);
     say(text, result.message);
     setRung(Math.max(rung, result.rung));
     setSolved(result.solved);

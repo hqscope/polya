@@ -77,8 +77,8 @@ interface FailedTurn extends ChatFailure {
 
 const VERDICT_BADGE: Record<MasteryVerdict, { label: string; className: string }> = {
   pass: { label: "You've got it", className: "bg-accent-soft text-accent-ink" },
-  partial: { label: "Close — one gap", className: "bg-amber-soft text-amber" },
-  fail: { label: "Not yet — keep going", className: "bg-amber-soft text-amber" },
+  partial: { label: "Close, one gap left", className: "bg-amber-soft text-amber" },
+  fail: { label: "Not yet, keep going", className: "bg-amber-soft text-amber" },
 };
 
 const draftNotices: Record<DraftNotice, string> = {
@@ -566,8 +566,7 @@ export default function ChatView({
                     <>
                       <h2 className="mt-3 max-w-lg text-[19px] break-words">{material.title}</h2>
                       <p className="mt-2.5 max-w-sm text-[13px] leading-[1.65] text-ink2">
-                        {material.unit_id ? "Start with the passage you chose. " : "Start with this reading. "}
-                        Edit the question below or choose a prompt.
+                        Send the question below, change it, or pick another way to start.
                       </p>
                       {!busy && !answeringCheck && (
                         <MaterialPrompts draft={draft.value} pristine={draft.pristine} onCompose={(text) => {
@@ -788,18 +787,18 @@ export default function ChatView({
                 aria-label="Ask about your course"
                 placeholder={
                   answeringCheck
-                    ? "Try it on your own — then send your answer"
+                    ? "Try it on your own, then send your answer"
                     : "Ask about your course…"
                 }
                 className="max-h-[120px] min-h-[22px] resize-none border-none bg-transparent px-1 pt-1 text-[13.5px] leading-normal outline-none placeholder:text-ink3"
               />
               <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                <AddPhotoButton photos={photos} disabled={busy} />
-                <SketchButton photos={photos} disabled={busy} />
+                <AddPhotoButton photos={photos} disabled={busy} compact={messages.length > 0} />
+                <SketchButton photos={photos} disabled={busy} compact={messages.length > 0} />
                 {answeringCheck ? (
                   <>
                     <span className="min-w-0 truncate text-[11px] font-semibold text-accent-ink">
-                      Checking yourself — answer without Polya&apos;s help.
+                      Checking yourself: answer without Polya&apos;s help.
                     </span>
                     <button
                       type="button"

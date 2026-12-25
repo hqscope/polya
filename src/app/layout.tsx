@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   creator: ownerName,
   publisher: ownerName,
   title: {
-    default: "Polya — AI study help that teaches",
+    default: "Polya: AI study help that teaches",
     template: "%s | Polya",
   },
   description: siteDescription,

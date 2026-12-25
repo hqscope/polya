@@ -14,7 +14,7 @@ export default function ContactPage() {
   return (
     <ProsePage title="Contact">
       <p>
-        Polya is built and run by {ownerName}. Questions, problems, or ideas —
+        Polya is built and run by {ownerName}. Questions, problems, or ideas:
         we read everything.
       </p>
 
@@ -22,13 +22,13 @@ export default function ContactPage() {
       <p>
         Write to <a href={`mailto:${contactEmail}`}>{contactEmail}</a>. If
         something looks wrong, include your school, the course, and a
-        screenshot — it helps us fix things fast.
+        screenshot. It helps us fix things fast.
       </p>
 
       <h2>Instructors &amp; universities</h2>
       <p>
         Exploring Polya for a course, a department, or a campus? Say hello at{" "}
-        <a href={`mailto:${contactEmail}`}>{contactEmail}</a> — we&apos;d love
+        <a href={`mailto:${contactEmail}`}>{contactEmail}</a>. We&apos;d love
         to talk.
       </p>
 

@@ -4,6 +4,7 @@ import {
   UPLOAD_TOO_LARGE_MESSAGE,
   uploadSpecFor,
 } from "../../supabase/functions/_shared/upload-checks.ts";
+import { statusGroup } from "./materials.ts";
 import { OLD_FORMAT } from "./office-zip.ts";
 
 const kinds = new Map([
@@ -71,6 +72,18 @@ export function reviewMaterials<T extends FileInfo>(files: readonly T[], isPhoto
       material: { title, kind, ext: spec.ext },
     };
   });
+}
+
+export function uploadNotice(files: readonly { title: string; status?: string }[]): string {
+  const unread = files.filter(({ status }) => statusGroup(status ?? "") === "attention");
+  if (unread.length) {
+    const names = unread.map(({ title }) => `“${title}”`).join(", ");
+    return `Polya couldn’t read ${names}. Try a clearer copy or a PDF with selectable text.`;
+  }
+  const one = files.length === 1;
+  const what = one ? `“${files[0]!.title}”` : `${files.length} files`;
+  if (files.every(({ status }) => status === "ready")) return one ? `${what} is ready.` : `Your ${what} are ready.`;
+  return `Added ${what}. Polya is reading ${one ? "it" : "them"} now. When that’s done, you can ask about ${one ? "it" : "them"} here.`;
 }
 
 // Match the 30 × 1024² byte limit used by the document bucket. For photos

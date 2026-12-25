@@ -30,12 +30,12 @@ export const contactEmail = "hello@askpolya.com";
 export const SCOPE_SITE_URL = "https://www.canvascope.org";
 
 export const siteDescription =
-  "Polya is an AI tutor that knows your courses and walks you through the work — hints, steps, and explanations that build understanding instead of handing you answers.";
+  "Polya is an AI tutor that knows your courses and walks you through the work with hints, steps, and explanations that build understanding instead of handing you answers.";
 
-export const landingTitle = "Polya — the AI tutor that knows your course";
+export const landingTitle = "Polya: the AI tutor that knows your course";
 
 export const landingDescription =
-  "A course-aware AI tutor for your classes: hints, steps, and worked examples from your Canvas course or your own files, with a citation on every answer.";
+  "A course-aware AI tutor for your classes: hints, steps, and worked examples from your Canvas course or your own files, with citations to the course materials it uses.";
 
 // Every indexable public route, in sitemap order. sitemap.ts and the IndexNow
 // ping derive from this list — keep it equal to the routes that actually ship.

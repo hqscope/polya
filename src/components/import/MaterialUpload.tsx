@@ -14,7 +14,7 @@ import { POLYA_ERROR_SIGNED_OUT, userMessage } from "@/lib/user-message";
 import { announceImportStarted } from "@/lib/import-events";
 import { isImageFile, PhotoError, shrinkToJpeg } from "@/lib/photos";
 import { OfficeFileError } from "@/lib/office-zip";
-import { reviewMaterials, selectedMaterial, uploadSize, type MaterialChoice } from "@/lib/material-upload";
+import { reviewMaterials, selectedMaterial, uploadNotice, uploadSize, type MaterialChoice } from "@/lib/material-upload";
 import { PHOTOS_NEED_ACCOUNT_MESSAGE } from "../../../supabase/functions/_shared/chat-images.ts";
 import {
   IMAGE_TOO_LARGE_MESSAGE,
@@ -28,6 +28,8 @@ import {
 
 interface Props {
   courseId: string;
+  /** The course's files, so a new upload can show when it's ready. */
+  files: readonly { id: string; status: string }[];
   /** Files Polya has read and can talk about in this course's study mode. */
   askable?: string[];
 }
@@ -66,17 +68,13 @@ async function finishImport(courseId: string, added: Added[]) {
     }
   }
   if (!done) announceImportStarted();
-  const what = added.length === 1 ? `“${added[0]!.title}”` : `${added.length} files`;
-  return done
-    ? `Added ${what}. It's ready to study.`
-    : `Added ${what}. ${added.length === 1 ? "It's" : "They're"} being prepared for your library.`;
 }
 
 export default function MaterialUpload(props: Props) {
   return <CourseUpload key={props.courseId} {...props} />;
 }
 
-function CourseUpload({ courseId, askable = [] }: Props) {
+function CourseUpload({ courseId, files: library, askable = [] }: Props) {
   const router = useRouter();
   const active = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -86,13 +84,11 @@ function CourseUpload({ courseId, askable = [] }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [storageFull, setStorageFull] = useState<StorageFull | null>(null);
-  const [note, setNote] = useState<string | null>(null);
   const [latest, setLatest] = useState<Added[]>([]);
 
   function reset() {
     setStorageFull(null);
     setProblem(null);
-    setNote(null);
     setLatest([]);
   }
 
@@ -217,7 +213,7 @@ function CourseUpload({ courseId, askable = [] }: Props) {
         }
       }
       if (added.length > 0) {
-        setNote(await finishImport(courseId, added));
+        await finishImport(courseId, added);
         setLatest(added);
         router.refresh();
       }
@@ -234,6 +230,8 @@ function CourseUpload({ courseId, askable = [] }: Props) {
   const selected = batch?.rows.filter(selectedMaterial) ?? [];
   const count = selected.length;
   const skipped = (batch?.rows.length ?? 0) - count;
+  const status = new Map(library.map((file) => [file.id, file.status]));
+  const note = latest.length ? uploadNotice(latest.map(({ id, title }) => ({ title, status: status.get(id) }))) : null;
   const bytes = selected.reduce((sum, row) => sum + row.file.size, 0);
   function edit(rows: MaterialChoice[]) {
     if (batch && !active.current) {
@@ -247,15 +245,21 @@ function CourseUpload({ courseId, askable = [] }: Props) {
 
   return (
     <section className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">Add your own files</span>
-        <h2 className="text-[15.5px] tracking-[-0.015em]">Upload PDFs, Word, PowerPoint, photos, or transcripts</h2>
-      </div>
+      <h2 className="text-[15.5px] tracking-[-0.015em]">Upload your own files</h2>
       <p className="m-0 text-[13px] leading-[1.65] text-ink2">
-        Choose PDFs up to {uploadSize(MAX_UPLOAD_BYTES)} and {MAX_UPLOAD_PAGES} pages, Word or PowerPoint
-        files (.docx, .pptx), photos of notes or slides, or lecture transcripts (.txt, .json, .vtt, .srt). From Word and PowerPoint,
-        Polya reads the text but not the pictures or equations. One file uploads right away. You can review a group before adding it.
+        PDFs, Word, PowerPoint, photos of notes or slides, or lecture transcripts.
       </p>
+
+      {!busy && (!batch || count === 0) && (
+        <label className={`${library.length ? "button-secondary" : "button-primary"} min-h-11 cursor-pointer self-start focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
+          {batch ? "Choose other files" : "Choose files"}
+          <input ref={picker} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(event) => {
+            const files = Array.from(event.target.files ?? []);
+            event.target.value = "";
+            choose(files);
+          }} />
+        </label>
+      )}
 
       <p role="status" className="m-0 text-[12.5px] text-accent-ink empty:hidden [overflow-wrap:anywhere]">{busy ?? note}</p>
       {!busy && latest.map(({ id, title, note: left }) => (left || askable.includes(id)) && (
@@ -329,16 +333,13 @@ function CourseUpload({ courseId, askable = [] }: Props) {
         </div>
       )}
 
-      {!busy && (!batch || count === 0) && (
-        <label className="button-secondary min-h-11 cursor-pointer self-start focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
-          {batch ? "Choose other files" : "Choose files"}
-          <input ref={picker} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(event) => {
-            const files = Array.from(event.target.files ?? []);
-            event.target.value = "";
-            choose(files);
-          }} />
-        </label>
-      )}
+      <details className="text-[12.5px] leading-[1.65] text-ink2">
+        <summary className="min-h-8 cursor-pointer content-center self-start font-medium">File types and limits</summary>
+        <p className="m-0">
+          PDFs up to {uploadSize(MAX_UPLOAD_BYTES)} and {MAX_UPLOAD_PAGES} pages. Word and PowerPoint as .docx or .pptx: Polya
+          reads the text but not the pictures or equations. Transcripts as .txt, .json, .vtt or .srt.
+        </p>
+      </details>
     </section>
   );
 }

@@ -23,11 +23,18 @@ const QUESTION: Record<Start, string> = {
   hint: "I’m starting this assignment. Ask me what I’ve tried, then give me one hint.",
 };
 
-export function starterQuestion(start: string | string[] | undefined): string {
-  return QUESTION[start === "quiz" || start === "hint" ? start : "ideas"];
+const isAssignment = (kind: InventoryKind) => kind === "homework" || kind === "discussion";
+
+// Practice mode asks before it explains, so it never opens with a summary.
+function firstStart(kind: InventoryKind, mode: string): Start {
+  if (isAssignment(kind)) return "hint";
+  return kind === "practice_exam" || mode === "practice" ? "quiz" : "ideas";
 }
 
-const isAssignment = (kind: InventoryKind) => kind === "homework" || kind === "discussion";
+export function starterQuestion(start: string | string[] | undefined, file?: StarterFile, mode = "guided"): string {
+  if (start === "quiz" || start === "hint" || start === "ideas") return QUESTION[start];
+  return QUESTION[file ? firstStart(classifySource(file), mode) : "ideas"];
+}
 
 /** Up to three first questions about the student's own files: a reading, an
  * assignment and a practice exam when there are any, then whatever is left.
@@ -43,13 +50,11 @@ export function materialStarters(files: readonly StarterFile[], mode: string): M
     usable.find(({ kind }) => kind === "practice_exam"),
   ].filter((row) => row !== undefined);
   const chosen = [...new Set([...firsts, ...usable])].slice(0, 3);
-  // Practice mode asks before it explains, so it never opens with a summary.
-  let summarized = mode === "practice";
+  let summarized = false;
   return chosen.map(({ file, kind }) => {
-    let start: Start = "quiz";
-    if (isAssignment(kind)) start = "hint";
-    else if (kind !== "practice_exam" && !summarized) {
-      start = "ideas";
+    let start = firstStart(kind, mode);
+    if (start === "ideas") {
+      if (summarized) start = "quiz";
       summarized = true;
     }
     return { id: file.id, start, label: `${LABEL[start]} ${file.title}` };
