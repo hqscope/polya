@@ -18,7 +18,7 @@ import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { StorageFull } from "@/lib/storage-full";
 import { detectStorageFull } from "@/lib/storage-full-client";
 import { AI_BUSY_POLYA_IMPORT_DETAIL } from "@/lib/ai-busy";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { track } from "@/lib/track";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { userMessage } from "@/lib/user-message";
@@ -244,7 +244,7 @@ export default function ConnectFlow({ hint, method, library, userId }: Props) {
     try {
       // Another tab, the extension, or a lost response may already have
       // started this request. Recheck the exact selected IDs before sending.
-      const { data, error } = await createBrowserSupabaseClient()
+      const { data, error } = await (await openDatabase())
         .from("polya_courses").select("id, canvas_course_id, connection_id, import_status")
         .eq("user_id", userId).in("canvas_course_id", selected);
       if (request.current !== attempt) return;

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { saveInOrder } from "@/lib/save-in-order";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 
 // `polya.policy.saveFailed`
 const SAVE_FAILED = "Couldn't save. Try again.";
@@ -75,7 +75,7 @@ export default function PolicyPanel({ courseId, initialMode, initialNote }: Prop
   const [saves] = useState(() =>
     saveInOrder<Settings>(saved, async (next) => {
       try {
-        const supabase = createBrowserSupabaseClient();
+        const supabase = await openDatabase();
         const {
           data: { user },
         } = await supabase.auth.getUser();

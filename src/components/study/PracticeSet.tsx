@@ -51,6 +51,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   const closeViewer = useCallback(() => setViewing(null), []);
   const question = queue[index];
   const graded = answers.get(question?.id)?.graded ?? null;
+  const single = items.length === 1;
   const skipped = items.filter((q) => !answers.has(q.id));
   const missed = items.flatMap((q, i) => answers.get(q.id)?.graded.all_correct === false
     ? [{ id: q.id, number: i + 1, topic: topicTitle(q.topic_id) }] : []);
@@ -144,11 +145,11 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
             >
               ← {backLabel}
             </button>
-            <span className="text-[12px] tabular-nums text-ink2">{answers.size} of {items.length} answered</span>
+            {single ? null : <span className="text-[12px] tabular-nums text-ink2">{answers.size} of {items.length} answered</span>}
           </div>
 
           <div>
-            <div role="progressbar" aria-label="Questions answered" aria-valuenow={answers.size}
+            {single ? null : <div role="progressbar" aria-label="Questions answered" aria-valuenow={answers.size}
               aria-valuemin={0} aria-valuemax={items.length} className="mb-4 flex gap-1 [@media(max-height:400px)]:mb-1">
               {items.map((q) => (
                 <span
@@ -158,10 +159,10 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                   }`}
                 />
               ))}
-            </div>
+            </div>}
             <h2 ref={heading} tabIndex={-1} className="text-[18px] outline-none">
               {question
-                ? `Question ${index + 1} of ${queue.length}`
+                ? single ? (!question.hide_topic && topicTitle(question.topic_id)) || "Question" : `Question ${index + 1} of ${queue.length}`
                 : skipped.length ? "Your practice so far" : "Practice complete"}
             </h2>
             {from === "mock" ? (
@@ -212,9 +213,9 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                       Last try {reviewScore(previous)} · <strong className="text-ink">This try {reviewScore(graded.score)}</strong>
                     </p>
                   ) : null}
-                  <button type="button" onClick={advance}
+                  <button type="button" onClick={single ? onBack : advance}
                     className={`${settled ? "button-primary" : "button-secondary"} cursor-pointer`}>
-                    {index + 1 === queue.length ? "See summary" : "Next question"}
+                    {single ? "Done" : index + 1 === queue.length ? "See summary" : "Next question"}
                   </button>
                 </>}
               />

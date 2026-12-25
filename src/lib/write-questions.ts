@@ -3,7 +3,7 @@ import { FunctionError } from "@/lib/functions";
 import { questionsUnderWay, shareWrites, type WriteListener, type WriteMark, type WriteStage } from "@/lib/shared-write";
 import { openFunctionStream, readEvents } from "@/lib/sse";
 import type { QuestionRow } from "@/lib/study";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { POLYA_ERROR_GENERIC } from "@/lib/user-message";
 import { withWriteRetry } from "@/lib/write-retry";
 
@@ -30,7 +30,7 @@ const CLOCK_SLACK_MS = 60_000;
 
 /** Questions saved for a topic since a write began that this page doesn't have and nobody has answered. */
 async function savedSince(topicId: string, since: number, known: ReadonlySet<string>): Promise<QuestionRow[]> {
-  const { data, error } = await createBrowserSupabaseClient()
+  const { data, error } = await (await openDatabase())
     .from("polya_practice_questions")
     .select("id, topic_id, topic_ids, stem, parts, sources, status, origin, hide_topic, created_at, tries:polya_practice_attempts(id)")
     .eq("topic_id", topicId)

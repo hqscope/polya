@@ -18,6 +18,7 @@ import {
   formatRemaining,
   isAnswered,
   mockDraftKey,
+  otherAnswersCounted,
   parseMockDraft,
   remainingMs,
   timeToHandIn,
@@ -115,6 +116,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
   const [pace, setPace] = useState<PaceSettings>({ open: false, reserve: 0 });
   const [handingIn, setHandingIn] = useState<"idle" | "manual" | "auto">("idle");
   const [review, setReview] = useState<MockReview | null>(initialReview);
+  const [otherAnswers, setOtherAnswers] = useState(false);
 
   // Read only in handlers and timers, never while rendering.
   const scroller = useRef<HTMLDivElement>(null);
@@ -244,6 +246,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
         } catch {
           // Leftover answers are harmless; they're ignored once handed in.
         }
+        setOtherAnswers(otherAnswersCounted(questions, current, result.questions));
         setReview(result);
         setPhase({ kind: "report" });
       } catch (err) {
@@ -298,7 +301,8 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
   if (phase.kind === "report") {
     return review ? (
       <MockReport key={mock.id} courseId={courseId} examId={examId} mockId={mock.id} title={mock.title}
-        minutes={mock.minutes} review={review} topics={topics} initialFlags={draft.flagged} />
+        minutes={mock.minutes} review={review} topics={topics} initialFlags={draft.flagged}
+        otherAnswers={otherAnswers} />
     ) : (
       <Centered>
         <h2 className="text-[19px]">{mock.title}</h2>

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 
 import ExamFilePicker from "@/components/study/ExamFilePicker";
 import { addExamFiles, choicesSaved, chosenExamFiles, examFileOptions } from "@/lib/exam-files";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { POLYA_ERROR_GENERIC } from "@/lib/user-message";
 import { FILE_KIND_LABEL, type CourseFile, type ExamFileMark } from "@/lib/study";
 
@@ -43,7 +43,7 @@ function ExamFileList({ examId, files, marks, onChange }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const supabase = createBrowserSupabaseClient();
+      const supabase = await openDatabase();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("signed out");
       if (remove) {

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useReadingHistory } from "@/components/materials/useReadingHistory";
 import { openMaterial } from "@/lib/material-data";
 import type { Passage } from "@/lib/materials";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 
 type Source = { id: string; title: string };
 interface Props {
@@ -42,7 +42,7 @@ export default function TeachBack({ courseId, userId, readings }: Props) {
     request.current = controller;
     const signal = controller.signal;
     try {
-      const reading = await openMaterial(createBrowserSupabaseClient(), {
+      const reading = await openMaterial(await openDatabase(), {
         courseId, userId, sourceId: source.id, purpose: "teach-back", signal,
       });
       if (signal.aborted) return;

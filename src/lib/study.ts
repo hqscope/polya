@@ -210,6 +210,27 @@ export function scoreLabel(parts: readonly PublicPart[], results: readonly PartR
   return `${right} of ${parts.length} right`;
 }
 
+/** What a checked question says first, and what to do about it. */
+export function outcomeText(
+  parts: readonly PublicPart[],
+  results: readonly PartResult[],
+  { open, fixed, missedAgain }: { /** Parts still open for another try. */ open: number; fixed: number; missedAgain: boolean },
+): [string, string] {
+  const counts = "Your first try is the one that counts.";
+  const setup = "Check how you set it up, or see the solution.";
+  if (parts.length === 1 && parts[0]!.kind !== "free_response") {
+    if (missedAgain) return ["Still not quite.", setup];
+    if (open > 0) return ["Not quite.", `Change your answer and check again. ${counts}`];
+    if (fixed > 0) return ["You got it.", counts];
+    return [results[0]?.ok && results[0].correct ? "Right." : "Not quite.", ""];
+  }
+  const lead = `${scoreLabel(parts, results)}${fixed > 0 ? " on your first try" : ""}.`;
+  if (missedAgain) return [lead, `Still not quite. ${setup}`];
+  if (open > 0) return [lead, `Change ${open === 1 ? "the answer" : "the answers"} marked “Not quite” and check again. ${counts}`];
+  const right = results.filter((result) => result.ok && result.correct).length;
+  return [lead, fixed > 0 && right + fixed === parts.length ? "You worked out the rest yourself." : ""];
+}
+
 export const FILE_KIND_LABEL: Record<ExamFileMark["kind"], string> = {
   formula_sheet: "Formula sheet",
   past_exam: "Past exam",

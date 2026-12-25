@@ -6,7 +6,7 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 
 import ExamFilePicker from "@/components/study/ExamFilePicker";
 import { addExamFiles, choicesSaved, chosenExamFiles, examFileOptions } from "@/lib/exam-files";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { POLYA_ERROR_GENERIC } from "@/lib/user-message";
 import type { CourseFile, ExamFileMark, ExamRow } from "@/lib/study";
 
@@ -60,7 +60,7 @@ function ExamDraft({ courseId, files, exam, onSaved, onCancel }: Props) {
     setError(null);
     let saved = created;
     try {
-      const supabase = createBrowserSupabaseClient();
+      const supabase = await openDatabase();
       const {
         data: { user },
       } = await supabase.auth.getUser();

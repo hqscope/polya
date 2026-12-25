@@ -20,6 +20,7 @@ import {
   emptyDraft,
   partsReady,
   responsesFromDrafts,
+  outcomeText,
   scoreLabel,
   STAGE_CLASS,
   STAGE_LABEL,
@@ -171,4 +172,22 @@ test("answer drafts round-trip, written parts must be filled, scores read natura
   for (const stage of MASTERY_STAGES) {
     assert.ok(STAGE_LABEL[stage] && STAGE_CLASS[stage], stage);
   }
+});
+
+test("a checked question with one part says how it went without counting to one", () => {
+  const one = [{ kind: "numeric" as const, prompt: "P(A)?" }];
+  const two = [...one, ...one];
+  const miss = { ok: true as const, correct: false };
+  const hit = { ok: true as const, correct: true };
+  const said = (parts: typeof one, results: (typeof miss | typeof hit)[], state: { open?: number; fixed?: number; missedAgain?: boolean } = {}) =>
+    outcomeText(parts, results, { open: 0, fixed: 0, missedAgain: false, ...state });
+  assert.deepEqual(said(one, [hit]), ["Right.", ""]);
+  assert.deepEqual(said(one, [miss]), ["Not quite.", ""]);
+  assert.deepEqual(said(one, [miss], { open: 1 }), ["Not quite.", "Change your answer and check again. Your first try is the one that counts."]);
+  assert.deepEqual(said(one, [miss], { open: 1, missedAgain: true }), ["Still not quite.", "Check how you set it up, or see the solution."]);
+  assert.deepEqual(said(one, [miss], { fixed: 1 }), ["You got it.", "Your first try is the one that counts."]);
+  assert.equal(said(two, [hit, miss], { open: 1 })[0], "1 of 2 right.");
+  assert.match(said(two, [hit, miss], { open: 1 })[1], /^Change the answer marked “Not quite”/);
+  assert.deepEqual(said(two, [hit, miss], { fixed: 1 }), ["1 of 2 right on your first try.", "You worked out the rest yourself."]);
+  assert.deepEqual(said(two, [miss, miss], { fixed: 1 }), ["0 of 2 right on your first try.", ""]);
 });

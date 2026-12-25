@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Bookmark, ExternalLink, History, Pin, Search, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import {
   conversationPinsKey, historyRow, matchingThreads, pinnedThreads, setThreadPin, type HistoryRow,
 } from "@/lib/conversation-history";
@@ -126,7 +126,7 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
   useEffect(() => {
     const abort = new AbortController();
     async function load() {
-      const db = createBrowserSupabaseClient();
+      const db = await openDatabase();
       const seen = new Map<string, HistoryRow>();
       let offset = 0;
       for (;;) {

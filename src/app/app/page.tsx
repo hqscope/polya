@@ -52,7 +52,7 @@ export default async function AppHomePage({
     return redirectToLogin();
   }
 
-  const [{ data: courses, error: coursesError }, { data: policies, error: policiesError }, counts, due] = await reading;
+  const [{ data: courses, error: coursesError }, { data: policies, error: policiesError }, counts, { steps, ...due }] = await reading;
 
   // A failed load isn't an empty library: show the retry notice
   // (`app/app/error.tsx`), not "Bring in your first course".
@@ -142,7 +142,7 @@ export default async function AppHomePage({
           <ResumeDraft key={`draft/${account}`} userId={account} courses={cards} />
         )}
         <DueToday {...due} courses={cards} />
-        <CourseGrid key={`courses/${user.id}`} courses={cards} userId={account} handoff={Boolean(hint)} />
+        <CourseGrid key={`courses/${user.id}`} courses={cards} userId={account} steps={steps} handoff={Boolean(hint)} />
 
         <TextPolyaCard />
       </div>

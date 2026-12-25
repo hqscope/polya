@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronRight, RefreshCw } from "lucide-react";
 
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import type { CourseShortcut } from "@/lib/course-return";
 import { studyWeek, weekDays, type StudyDay } from "@/lib/study-week";
 import type { CourseCardData } from "./CourseCard";
@@ -106,7 +106,7 @@ export default function StudyWeek({ courses, userId, nextExam }: {
     async function load() {
       const now = new Date();
       const week = weekDays(now);
-      const db = createBrowserSupabaseClient();
+      const db = await openDatabase();
       const { data, error } = await db.from("polya_exams")
         .select("id,course_id,user_id,title,exam_date,plan")
         .eq("user_id", userId)

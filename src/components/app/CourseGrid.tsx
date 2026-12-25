@@ -6,11 +6,12 @@ import { CalendarDays, ChevronRight, MessagesSquare } from "lucide-react";
 
 import CourseCard, { type CourseCardData } from "./CourseCard";
 import StudyWeek from "./StudyWeek";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { localToday } from "@/lib/local-date";
 import {
   changeCoursePin, coursePinKey, courseShortcuts, visiblePins, type CourseActivity,
 } from "@/lib/course-return";
+import type { HomeStep } from "@/lib/next-step";
 import { storageSubscriber } from "@/lib/storage-events";
 
 const changed = "polya-course-pins";
@@ -25,7 +26,7 @@ function readPins(key: string | null) {
   }
 }
 
-function RecentWork({ courses, userId }: { courses: CourseCardData[]; userId: string }) {
+function RecentWork({ courses, userId, steps }: { courses: CourseCardData[]; userId: string; steps: Record<string, HomeStep> }) {
   const [work, setWork] = useState<ReturnType<typeof courseShortcuts> | null>(null);
   const [weekOpen, setWeekOpen] = useState(false);
   const [dayVersion, setDayVersion] = useState(0);
@@ -48,7 +49,7 @@ function RecentWork({ courses, userId }: { courses: CourseCardData[]; userId: st
     // Use the student's local calendar day. One optional read covers the
     // whole library, with at most one thread and two exams per course.
     async function load() {
-      const db = createBrowserSupabaseClient();
+      const db = await openDatabase();
       const { data, error } = await db.from("polya_courses")
         .select("id,user_id,polya_conversations(id,course_id,user_id,exam_id,title,last_message_at),polya_exams(id,course_id,user_id,title,exam_date)")
         .eq("user_id", userId)
@@ -78,6 +79,7 @@ function RecentWork({ courses, userId }: { courses: CourseCardData[]; userId: st
 
   if (!work || (!work.recent && !work.exams.length)) return null;
   const { recent, exams } = work;
+  const step = steps[localToday()];
   const courseName = (id: string) => courses.find((course) => course.id === id)?.name;
   return (
     <section aria-label="Recent work and upcoming exams"
@@ -108,16 +110,18 @@ function RecentWork({ courses, userId }: { courses: CourseCardData[]; userId: st
               <CalendarDays size={14} aria-hidden /> {weekOpen ? "Hide week" : "Study week"}
             </button>
           </div>
-          {exams.map((exam) => (
-            <Link key={exam.href} href={exam.href} prefetch={false}
+          {exams.map((exam) => {
+            const next = step && exam.href.endsWith(step.examId) ? step : null;
+            return <Link key={exam.href} href={next?.href ?? exam.href} prefetch={false}
               className="flex min-h-10 items-center justify-between gap-2 border-b border-line-soft py-1 text-ink last:border-b-0 hover:text-accent-ink">
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-[13.5px] font-semibold">{exam.title}</span>
                 <span className="truncate text-[11.5px] text-ink2">{courseName(exam.courseId)}</span>
+                {next ? <span className="text-[13px] font-semibold text-accent-ink wrap-anywhere">{next.title} →</span> : null}
               </span>
-              <time dateTime={exam.date} className="shrink-0 text-[12px] font-medium text-accent-ink">{exam.when}</time>
-            </Link>
-          ))}
+              <time dateTime={exam.date} className={`shrink-0 text-[12px] font-medium ${next ? "self-start pt-0.5 text-ink2" : "text-accent-ink"}`}>{exam.when}</time>
+            </Link>;
+          })}
         </div>
       )}
       {!!exams.length && (
@@ -129,8 +133,10 @@ function RecentWork({ courses, userId }: { courses: CourseCardData[]; userId: st
   );
 }
 
-export default function CourseGrid({ courses, userId, handoff }: {
+export default function CourseGrid({ courses, userId, steps, handoff }: {
   courses: CourseCardData[];
+  /** The soonest exam's next step, by the date it is where the student is. */
+  steps: Record<string, HomeStep>;
   userId: string | null;
   handoff: boolean;
 }) {
@@ -154,7 +160,7 @@ export default function CourseGrid({ courses, userId, handoff }: {
 
   return (
     <>
-      {userId && !handoff && <RecentWork key={courses.map((course) => course.id).join(",")} userId={userId} courses={courses} />}
+      {userId && !handoff && <RecentWork key={courses.map((course) => course.id).join(",")} userId={userId} courses={courses} steps={steps} />}
       <div role="status" className={notice?.failed ? "text-[13px] text-danger" : "sr-only"}>{notice?.message}</div>
       <div className="grid gap-3.5 sm:grid-cols-2">
         {ordered.map((course) => (

@@ -24,7 +24,7 @@ test("a failed or partial query cannot masquerade as an empty library", () => {
 });
 
 test("reject conflicting counts without changing other courses", () => {
-  for (const bad of [{ total: 7 }, { ready: -1 }, { in_progress: 1.1 }, { total: Infinity }, { ready: NaN }]) {
+  for (const bad of [{ total: 4 }, { ready: -1 }, { in_progress: 1.1 }, { total: Infinity }, { ready: NaN }]) {
     assert.equal(courseReadiness({ data: [{ ...row, ...bad }], error: null })("biology"), null);
   }
   const read = courseReadiness({ data: [row, row, { ...row, course_id: "other" }], error: null });
@@ -49,4 +49,10 @@ test("outdated and unrecognized links fall back to the current library", () => {
   }
   assert.equal(availableMaterialStatus("ready", []), "all");
   assert.equal(availableMaterialStatus("saved", []), "saved");
+});
+
+test("a new copy of a file being read shows as work under way, not as another file or a broken count", () => {
+  const read = (counts: object) => courseReadiness({ error: null, data: [{ ...row, ...counts }] })("biology");
+  assert.deepEqual(read({ total: 3, ready: 3, in_progress: 1 }), { ready: 3, working: 1, attention: 0 });
+  assert.deepEqual(read({ total: 1, ready: 1, in_progress: 2 }), { ready: 1, working: 2, attention: 0 });
 });

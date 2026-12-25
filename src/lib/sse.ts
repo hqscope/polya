@@ -1,5 +1,5 @@
 import { getSupabaseFunctionsUrl, getSupabaseConfig } from "@/lib/supabase/config";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { AI_BUSY_CODE, AI_BUSY_POLYA_TUTOR } from "@/lib/ai-busy";
 import { createSSEDecoder, type SSEEvent } from "@/lib/sse-parse";
 import { POLYA_ERROR_SIGNED_OUT } from "@/lib/user-message";
@@ -93,7 +93,7 @@ export async function openFunctionStream(
   signal?: AbortSignal,
   copy: FunctionStreamCopy = TUTOR_COPY,
 ): Promise<FunctionStreamOpen> {
-  const supabase = createBrowserSupabaseClient();
+  const supabase = await openDatabase();
   const {
     data: { session },
   } = await supabase.auth.getSession();

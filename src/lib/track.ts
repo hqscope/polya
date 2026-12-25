@@ -1,5 +1,5 @@
 import { getSupabaseConfig } from "@/lib/supabase/config";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 
 // Fire-and-forget product event. Never awaited in UI paths, never throws —
 // analytics must not be able to break the product.
@@ -8,23 +8,18 @@ export function track(
   courseId?: string,
   properties?: Record<string, unknown>,
 ): void {
-  try {
-    const supabase = createBrowserSupabaseClient();
-    void supabase.auth
-      .getUser()
-      .then(({ data: { user } }) => {
-        if (!user) return;
-        return supabase.from("polya_events").insert({
-          user_id: user.id,
-          event,
-          course_id: courseId ?? null,
-          properties: properties ?? {},
-        });
-      })
-      .then(undefined, () => {});
-  } catch {
-    // ignore — see above
-  }
+  void openDatabase()
+    .then(async (supabase) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      await supabase.from("polya_events").insert({
+        user_id: user.id,
+        event,
+        course_id: courseId ?? null,
+        properties: properties ?? {},
+      });
+    })
+    .catch(() => {});
 }
 
 // --- Active-user pings -----------------------------------------------------
@@ -72,10 +67,9 @@ export function trackActivity(): void {
     lastActivityPingAt = now;
 
     const { url, anonKey } = getSupabaseConfig();
-    const supabase = createBrowserSupabaseClient();
 
-    void supabase.auth
-      .getSession()
+    void openDatabase()
+      .then((supabase) => supabase.auth.getSession())
       .then(({ data }) => data.session?.access_token ?? null)
       .catch(() => null)
       .then((accessToken) =>

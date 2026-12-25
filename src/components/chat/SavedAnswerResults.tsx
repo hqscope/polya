@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { conversationTitle, relativeTime } from "@/lib/conversations";
 import { courseMatches, courseWords } from "@/lib/course-search";
 import { matchSavedAnswer, type SavedAnswer } from "@/lib/saved-answers";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import SavedAnswerRecall from "./SavedAnswerRecall";
 import type { SavedAnswers } from "./useSavedAnswers";
 
@@ -23,7 +23,7 @@ interface Props {
 }
 
 async function readAnswers(userId: string, courseId: string, ids: string[], signal: AbortSignal) {
-  const db = createBrowserSupabaseClient();
+  const db = await openDatabase();
   const rows = new Map<string, SavedAnswer>();
   // Keep the request URL short. Ask only for saved assistant text and
   // thread labels. Omit attachments, photo paths, sources and exam data.

@@ -23,6 +23,8 @@ interface Props {
   review: MockReview;
   topics: { id: string; title: string }[];
   initialFlags?: readonly string[];
+  /** Another device handed in first, with different answers from the ones just sent. */
+  otherAnswers?: boolean;
 }
 
 function gradedFor(question: ReviewQuestion): GradedAttempt | null {
@@ -52,7 +54,7 @@ function outcome(question: ReviewQuestion): { label: string; good: boolean } {
 // A handed-in mock: the score, how each topic went and what to do next, and
 // every question with its worked solution. "Review with Polya" hands the
 // report to the exam coach.
-export default function MockReport({ courseId, examId, mockId, title, minutes, review, topics, initialFlags = [] }: Props) {
+export default function MockReport({ courseId, examId, mockId, title, minutes, review, topics, initialFlags = [], otherAnswers = false }: Props) {
   const { report } = review;
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const [topic, setTopic] = useState<string | null>(null);
@@ -140,6 +142,11 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
               Used {report.minutes_used} of {minutes} minutes
               {overtimeMinutes > 0 ? ` · handed in ${overtimeMinutes} minute${overtimeMinutes === 1 ? "" : "s"} late` : ""}
             </p>
+            {otherAnswers ? (
+              <p role="status" className="m-0 rounded-lg bg-rail px-3.5 py-3 text-[12.5px] text-ink2">
+                This mock was already handed in with different answers. The first ones handed in count, so this report is about those.
+              </p>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2 pt-2">
               <Link href={`${examHref}?review=${mockId}`} className="button-primary h-9 grow px-3 text-[13px] sm:grow-0">
                 Review with Polya

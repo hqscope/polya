@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { courseMatches, courseWords } from "@/lib/course-search";
 import { savedPassages, type SavedPassage } from "@/lib/material-data";
 import { readHistory, type ReadingMark } from "@/lib/reading-history";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 
 interface Props {
   userId: string;
@@ -38,9 +38,9 @@ function PassageList({ userId, courseId, bookmarks, open }: Props) {
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
-    savedPassages(createBrowserSupabaseClient(), {
+    openDatabase().then((db) => savedPassages(db, {
       userId, courseId, bookmarks: readHistory(snapshot).bookmarks, signal,
-    }).then((rows) => { if (!signal.aborted) setResult({ snapshot, rows }); })
+    })).then((rows) => { if (!signal.aborted) setResult({ snapshot, rows }); })
       .catch(() => { if (!signal.aborted) setResult({ snapshot, rows: null }); });
     return () => controller.abort();
   }, [userId, courseId, snapshot, attempt]);

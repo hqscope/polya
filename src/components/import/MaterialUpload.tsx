@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import StorageFullNotice from "@/components/import/StorageFullNotice";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { StorageFull } from "@/lib/storage-full";
 import { detectStorageFull } from "@/lib/storage-full-client";
@@ -114,7 +114,7 @@ function CourseUpload({ courseId, files: library, askable = [] }: Props) {
     const pending = new Map<number, MaterialChoice>(accepted.map((row) => [row.id, row]));
     const added: Added[] = [];
     try {
-      const supabase = createBrowserSupabaseClient();
+      const supabase = await openDatabase();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new FunctionError(POLYA_ERROR_SIGNED_OUT, "signed_out", 401);
       if (owner && owner !== user.id) {

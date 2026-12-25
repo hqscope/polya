@@ -23,6 +23,8 @@ interface Props {
   topicId: string | null;
   /** The course's files the student can open in its study mode. */
   readings: readonly { id: string; title: string }[];
+  /** A missed question comes round again before the exam. */
+  returns: boolean;
   onBack: () => void;
   onQuestionsAdded: (questions: QuestionRow[]) => void;
   onAttempt: (attempt: AttemptRow) => void;
@@ -45,6 +47,7 @@ export default function PracticeSession({
   attempts,
   topicId,
   readings,
+  returns,
   onBack,
   onQuestionsAdded,
   onAttempt,
@@ -201,7 +204,7 @@ export default function PracticeSession({
             <h2 ref={heading} tabIndex={-1} className="text-[12.5px] tracking-normal outline-none">{topicTitle ?? "Weak spots"}</h2>
             {answered > 0 ? (
               <span className="ml-auto text-[11.5px] text-ink3">
-                {answered} answered this session
+                {answered} answered
               </span>
             ) : null}
           </div>
@@ -216,12 +219,15 @@ export default function PracticeSession({
               onSubmittingChange={setChecking}
               onCite={openCitation}
               onReported={() => onReported(question.id)}
-              next={(settled) => (
+              next={(settled) => <>
+                {settled && returns && question.status === "active" && graded?.all_correct === false ? (
+                  <p className="m-0 text-[13px] text-ink2">You can try this one again in a day.</p>
+                ) : null}
                 <button type="button" onClick={next}
                   className={`${settled ? "button-primary" : "button-secondary"} h-9 cursor-pointer`}>
                   Next question
                 </button>
-              )}
+              </>}
             />
           ) : null}
 

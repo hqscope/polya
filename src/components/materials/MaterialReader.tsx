@@ -4,7 +4,7 @@ import { Bookmark, ChevronLeft, ChevronRight, ExternalLink, Maximize2, MessageCi
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { openMaterial, type Reading } from "@/lib/material-data";
 import { materialGroup, passageSearch, type Material, type Passage } from "@/lib/materials";
 import { BOOKMARK_LIMIT, readingLocation } from "@/lib/reading-history";
@@ -321,7 +321,8 @@ export default function MaterialReader({ userId, courseId, canvasCourseId, sourc
   useEffect(() => {
     const controller = new AbortController();
     const signal = controller.signal;
-    openMaterial(createBrowserSupabaseClient(), { courseId, userId, sourceId, canvasCourseId, signal })
+    openDatabase()
+      .then((db) => openMaterial(db, { courseId, userId, sourceId, canvasCourseId, signal }))
       .then((result) => { if (!signal.aborted) setReading(result); })
       .catch(() => { if (!signal.aborted) setReading("error"); });
     return () => controller.abort();

@@ -12,7 +12,7 @@ import { reviewMaterials, selectedMaterial, type SelectedMaterial } from "@/lib/
 import { isImageFile } from "@/lib/photos";
 import type { StorageFull } from "@/lib/storage-full";
 import { detectStorageFull } from "@/lib/storage-full-client";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { POLYA_ERROR_OFFLINE, POLYA_ERROR_SIGNED_OUT, userMessage } from "@/lib/user-message";
 
 export const quiet = "min-h-11 cursor-pointer px-1 text-[13px] font-semibold text-ink2 hover:underline disabled:cursor-default disabled:opacity-60";
@@ -67,7 +67,7 @@ export function useFileReplacement({ courseId, sourceId, onReplaced }: {
     clear();
     try {
       if (!path) {
-        const db = createBrowserSupabaseClient();
+        const db = await openDatabase();
         const { data: { user } } = await db.auth.getUser();
         if (!user) throw new FunctionError(POLYA_ERROR_SIGNED_OUT, "signed_out", 401);
         const prepared = await prepareMaterial(row, user.is_anonymous ?? false);

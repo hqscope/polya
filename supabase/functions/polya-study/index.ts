@@ -957,7 +957,7 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
   const responses = parseResponses(rawResponses);
   if (!responses) throw new HttpError("Those answers couldn't be read.", 400);
 
-  const [{ data: question }, { data: key }] = await Promise.all([
+  const [{ data: question }, { data: key }, reserved] = await Promise.all([
     service
       .from("polya_practice_questions")
       .select("id, exam_id, topic_id, topic_ids, course_id, stem, parts, sources")
@@ -970,10 +970,11 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
       .eq("question_id", questionId)
       .eq("user_id", userId)
       .maybeSingle(),
+    reservedQuestionIds(userId),
   ]);
   if (!question || !key) throw new HttpError("That question isn't available.", 404);
   // A question waiting in a mock exam can't be answered (and its key read) early.
-  if ((await reservedQuestionIds(userId)).has(questionId)) {
+  if (reserved.has(questionId)) {
     throw new HttpError("This question is part of a mock exam you haven't handed in yet.", 409);
   }
 
@@ -1019,16 +1020,14 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
     .single();
   if (error) throw error;
 
-  await trackServer(userId, "study_attempt", question.course_id as string, {
-    score: graded.grade.score,
-    written_parts: written.get(0)?.size ?? 0,
-  });
-  const [shownSources] = await closeKeySources(
-    service,
-    await courseMode(userId, question.course_id as string),
-    [question.sources],
-    userId,
-  );
+  const courseId = question.course_id as string;
+  const [[shownSources]] = await Promise.all([
+    courseMode(userId, courseId).then((mode) => closeKeySources(service, mode, [question.sources], userId)),
+    trackServer(userId, "study_attempt", courseId, {
+      score: graded.grade.score,
+      written_parts: written.get(0)?.size ?? 0,
+    }),
+  ]);
   return json({
     attempt_id: (attempt as { id: string } | null)?.id ?? null,
     created_at: (attempt as { created_at: string } | null)?.created_at ?? new Date().toISOString(),
@@ -1082,10 +1081,12 @@ interface MockRow {
   due_at: string | null;
   submitted_at: string | null;
   score: number | null;
+  /** `{ claim }` while a hand-in is being graded, then the report. */
   report: unknown;
+  updated_at: string;
 }
 
-const MOCK_COLUMNS = "id, exam_id, course_id, title, minutes, spec, question_ids, status, started_at, due_at, submitted_at, score, report";
+const MOCK_COLUMNS = "id, exam_id, course_id, title, minutes, spec, question_ids, status, started_at, due_at, submitted_at, score, report, updated_at";
 
 async function loadMock(userId: string, mockId: string): Promise<MockRow> {
   const { data } = await service
@@ -1245,8 +1246,65 @@ function readMockAnswers(raw: unknown): Map<string, unknown> {
   return answers;
 }
 
+// The request grading a hand-in says it's still there this often, so one that
+// died is taken over in seconds, not after the longest a grader may take.
+const GRADING_BEAT_MS = 3_000;
+const GRADING_GONE_MS = 15_000;
+/** Leaves time to grade within REQUEST_BUDGET_MS once the wait is over. */
+const HAND_IN_WAIT_MS = 70_000;
+
+/**
+ * One hand-in is graded at a time. Two devices often hand in together, when the
+ * clock runs out on both: the second waits here for the first one's report.
+ * Returns the claim to grade under, or null when the mock is already handed in.
+ */
+async function claimHandIn(userId: string, opened: MockRow): Promise<{ mock: MockRow; claim: string | null }> {
+  const claim = crypto.randomUUID();
+  const giveUp = Date.now() + HAND_IN_WAIT_MS;
+  let mock = opened;
+  while (mock.status === "in_progress") {
+    if (mock.report === null || Date.now() - Date.parse(mock.updated_at) >= GRADING_GONE_MS) {
+      const { data, error } = await service
+        .from("polya_mock_exams")
+        // The hand-in time is fixed by the first submit; a retry keeps it.
+        .update({ submitted_at: mock.submitted_at ?? new Date().toISOString(), report: { claim } })
+        .eq("id", mock.id)
+        .eq("status", "in_progress")
+        // Unchanged since it was read, so only one request can take it.
+        .eq("updated_at", mock.updated_at)
+        .select(MOCK_COLUMNS)
+        .maybeSingle();
+      if (error) throw error;
+      if (data) return { mock: data as MockRow, claim };
+    }
+    if (Date.now() >= giveUp) throw new HttpError("Polya is still checking the answers you handed in. Try again in a moment.", 409);
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    mock = await loadMock(userId, mock.id);
+  }
+  return { mock, claim: null };
+}
+
+/** Writes to a mock only while `claim` still holds it. False once another request took over. */
+async function writeClaimed(mockId: string, claim: string, patch: Record<string, unknown>): Promise<boolean> {
+  const { data, error } = await service
+    .from("polya_mock_exams")
+    .update(patch)
+    .eq("id", mockId)
+    .eq("status", "in_progress")
+    .eq("report->>claim", claim)
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}
+
+async function releaseHandIn(mockId: string, claim: string): Promise<void> {
+  await writeClaimed(mockId, claim, { report: null })
+    .catch((error) => console.error("[polya-study] hand-in wasn't released:", error.message));
+}
+
 async function submitMock(userId: string, mockId: string, rawAnswers: unknown): Promise<Response> {
-  const mock = await loadMock(userId, mockId);
+  let mock = await loadMock(userId, mockId);
   const questions = await mockQuestions(userId, mock.question_ids);
   const review = async (report: unknown) => {
     const shown = await closeKeySources(service, await courseMode(userId, mock.course_id), questions.map((q) => q.sources), userId);
@@ -1272,18 +1330,54 @@ async function submitMock(userId: string, mockId: string, rawAnswers: unknown): 
     throw new HttpError("This mock exam hasn't been started.", 409);
   }
 
-  // The hand-in time is fixed by the first submit; a retry keeps it.
-  const submittedAt = mock.submitted_at ?? new Date().toISOString();
-  if (!mock.submitted_at) {
-    await service.from("polya_mock_exams").update({ submitted_at: submittedAt }).eq("id", mock.id).is("submitted_at", null);
+  for (;;) {
+    const held = await claimHandIn(userId, mock);
+    const { claim } = held;
+    mock = held.mock;
+    if (claim === null) return await review(mock.report);
+    const beat = setInterval(() => {
+      writeClaimed(mock.id, claim, { report: { claim } })
+        .catch((error) => console.warn("[polya-study] hand-in beat failed:", error.message));
+    }, GRADING_BEAT_MS);
+    try {
+      const report = await gradeMock(userId, mock, claim, questions, rawAnswers);
+      if (report instanceof Response) {
+        await releaseHandIn(mock.id, claim);
+        return report;
+      }
+      if (report) return await review(report);
+    } catch (error) {
+      await releaseHandIn(mock.id, claim);
+      throw error;
+    } finally {
+      clearInterval(beat);
+    }
+    // Another request took over: its report is the one that counts.
+    mock = await loadMock(userId, mock.id);
   }
+}
 
-  const { data: existing } = await service
+type MockResult = { question_id: string; topic_id: string; topic_ids: string[] | null; score: number; all_correct: boolean };
+
+async function savedResults(userId: string, mockId: string): Promise<MockResult[]> {
+  const { data, error } = await service
     .from("polya_practice_attempts")
     .select("question_id, topic_id, topic_ids, score, all_correct")
-    .eq("mock_id", mock.id)
+    .eq("mock_id", mockId)
     .eq("user_id", userId);
-  let rows = (existing ?? []) as { question_id: string; topic_id: string; topic_ids: string[] | null; score: number; all_correct: boolean }[];
+  if (error) throw error;
+  return data as MockResult[];
+}
+
+/** Saves the answers and the report. A Response when written work couldn't be graded, null when another request took over. */
+async function gradeMock(
+  userId: string,
+  mock: MockRow,
+  claim: string,
+  questions: Awaited<ReturnType<typeof mockQuestions>>,
+  rawAnswers: unknown,
+) {
+  let rows = await savedResults(userId, mock.id);
 
   if (rows.length === 0) {
     const answers = readMockAnswers(rawAnswers);
@@ -1328,33 +1422,24 @@ async function submitMock(userId: string, mockId: string, rawAnswers: unknown): 
         all_correct: result.ok && result.grade.allCorrect,
       });
     }
+    if (!(await writeClaimed(mock.id, claim, { report: { claim } }))) return null;
     const { error } = await service.from("polya_practice_attempts").insert(inserts);
-    if (error) throw error;
-    rows = inserts.map((r) => ({
-      question_id: r.question_id,
-      topic_id: r.topic_id,
-      topic_ids: r.topic_ids,
-      score: r.score,
-      all_correct: r.all_correct,
-    }));
+    // Another hand-in saved its answers first: those are the ones that count.
+    if (error && error.code !== "23505") throw error;
+    rows = error ? await savedResults(userId, mock.id) : inserts;
   }
 
   const { data: topicRows } = await service.from("polya_study_topics").select("id, title").eq("exam_id", mock.exam_id).eq("user_id", userId);
   const report = buildMockReport({
     results: rows,
     topics: (topicRows ?? []) as { id: string; title: string }[],
-    startedAt: mock.started_at,
-    dueAt: mock.due_at,
-    submittedAt,
+    startedAt: mock.started_at!,
+    dueAt: mock.due_at!,
+    submittedAt: mock.submitted_at!,
   });
-  const { error } = await service
-    .from("polya_mock_exams")
-    .update({ status: "submitted", score: report.score, report })
-    .eq("id", mock.id)
-    .eq("user_id", userId);
-  if (error) throw error;
+  if (!(await writeClaimed(mock.id, claim, { status: "submitted", score: report.score, report }))) return null;
   await trackServer(userId, "study_mock_submitted", mock.course_id, { score: report.score, questions: report.possible });
-  return await review(report);
+  return report;
 }
 
 // ---------------------------------------------------------------------------

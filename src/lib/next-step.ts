@@ -1,4 +1,4 @@
-import { unfinishedTasks, type PlanItem, type StudyPlan } from "../../supabase/functions/_shared/study-plan.ts";
+import { asPlan, unfinishedTasks, type PlanItem, type StudyPlan } from "../../supabase/functions/_shared/study-plan.ts";
 import { progressByTopic, weakestFirst, type ProgressAttempt } from "../../supabase/functions/_shared/study-progress.ts";
 import type { MockRow, TopicRow } from "./study.ts";
 
@@ -143,6 +143,44 @@ export function nextStepLink(courseId: string, examId: string, step: NextStep): 
     default:
       return { href: exam, label: "Open exam" };
   }
+}
+
+type InExam<T> = T & { exam_id: string };
+
+export interface HomeStep {
+  examId: string;
+  title: string;
+  href: string;
+}
+
+/**
+ * The next step for the soonest dated exam, for each date it could be where the
+ * student is. Missed questions and plan tasks are left out: Today lists them.
+ */
+export function homeStep({ exams, topics, attempts, mocks, rows }: {
+  exams: readonly { id: string; course_id: string; exam_date: string | null; plan: unknown }[];
+  topics: readonly InExam<Pick<TopicRow, "id" | "position" | "title">>[];
+  attempts: readonly InExam<ProgressAttempt>[];
+  mocks: readonly InExam<Pick<MockRow, "id" | "title" | "status">>[];
+  rows: readonly { examId: string; due: number; first: number }[];
+}, dates: { earliest: string; latest: string }): Record<string, HomeStep> {
+  const byDate: Record<string, HomeStep> = {};
+  for (const { today, exam } of soonestByDate(exams.filter(({ exam_date }) => exam_date), dates)) {
+    const inExam = <T,>(all: readonly InExam<T>[]) => all.filter((row) => row.exam_id === exam.id);
+    const review = rows.find((row) => row.examId === exam.id);
+    const step = nextStep({
+      exam: { exam_date: exam.exam_date, plan: asPlan(exam.plan) },
+      today,
+      topics: inExam(topics),
+      attempts: inExam(attempts),
+      due: { count: review?.due ?? 0, first: review?.first ?? 0 },
+      mocks: inExam(mocks),
+      files: [],
+    });
+    if (!step || step.kind === "materials" || step.kind === "retry" || step.kind === "plan") continue;
+    byDate[today] = { examId: exam.id, title: step.title, href: nextStepLink(exam.course_id, exam.id, step).href };
+  }
+  return byDate;
 }
 
 /** Tasks left from earlier days, while there's still a day to move them to. */

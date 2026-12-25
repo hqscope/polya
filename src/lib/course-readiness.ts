@@ -14,8 +14,9 @@ export function courseReadiness(
   for (const row of result.error ? [] : result.data ?? []) {
     const { course_id, ready, in_progress: working, total } = row;
     const valid = !rows.has(course_id) && [ready, working, total].every((n) => Number.isSafeInteger(n) && n >= 0)
-      && ready + working <= total;
-    rows.set(course_id, valid ? { ready, working, attention: total - ready - working } : null);
+      && ready <= total;
+    // A ready file whose new copy is being read is in both.
+    rows.set(course_id, valid ? { ready, working, attention: Math.max(0, total - ready - working) } : null);
   }
   return (courseId: string): Readiness | null => {
     if (rows.has(courseId)) return rows.get(courseId) ?? null;

@@ -8,7 +8,7 @@ import { gradedFromRows, type AttemptForCard } from "@/lib/coach";
 import type { PracticeItem } from "@/lib/practice-set";
 import type { TutorSource } from "@/lib/sse";
 import type { GradedAttempt, PartResponse } from "@/lib/study";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 
 type Card = { graded: GradedAttempt; responses: PartResponse[] };
 
@@ -24,7 +24,7 @@ export default function PastAttempt({ courseId, item, onOpenSource }: {
   useEffect(() => {
     const abort = new AbortController();
     async function load(): Promise<Card> {
-      const db = createBrowserSupabaseClient();
+      const db = await openDatabase();
       const [attempts, keys, sources] = await Promise.all([
         db.from("polya_practice_attempts").select("question_id, responses, results, score, all_correct, created_at")
           .eq("question_id", item.id).order("created_at", { ascending: false }).limit(1).abortSignal(abort.signal),

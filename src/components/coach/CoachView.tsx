@@ -71,7 +71,7 @@ import {
   type StudyErrorRow,
   type TopicRow,
 } from "@/lib/study";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
 import { useToday } from "@/lib/use-today";
 import { tickTask } from "@/lib/tick-task";
@@ -131,7 +131,7 @@ function failureFor(code: string | undefined, message: string, turn: Turn): Fail
 // saved, and then a message from the student gets the coach going.
 async function openingConflict(conversationId: string | null, turn: Turn): Promise<Failure> {
   if (conversationId) {
-    const { data, error } = await createBrowserSupabaseClient()
+    const { data, error } = await (await openDatabase())
       .from("polya_messages")
       .select("id")
       .eq("conversation_id", conversationId)
@@ -230,7 +230,7 @@ export default function CoachView(props: Props) {
 
   // --- the rail follows the database after a turn changes anything -----------
   const resync = useCallback(async () => {
-    const supabase = createBrowserSupabaseClient();
+    const supabase = await openDatabase();
     const [topics, examRow, errors, mocks] = await Promise.all([
       supabase.from("polya_study_topics").select(TOPIC_SELECT).eq("exam_id", exam.id).order("position", { ascending: true }),
       supabase.from("polya_exams").select("plan").eq("id", exam.id).maybeSingle(),
@@ -564,7 +564,9 @@ export default function CoachView(props: Props) {
     async (id: string) => {
       const before = rail.errors;
       setRail((current) => ({ ...current, errors: current.errors.filter((e) => e.id !== id) }));
-      const { error } = await createBrowserSupabaseClient().from("polya_study_errors").delete().eq("id", id);
+      const { error } = await openDatabase()
+        .then((db) => db.from("polya_study_errors").delete().eq("id", id))
+        .catch((error: unknown) => ({ error }));
       if (error) {
         setRail((current) => ({ ...current, errors: before }));
         setNotice(userMessage(error));
@@ -870,7 +872,7 @@ export default function CoachView(props: Props) {
         topicTitle={topicTitle}
         from="coach"
         onBack={() => {
-          if (!practice.previousScores) {
+          if (!practice.previousScores || due.length === 0) {
             leavePractice();
             return;
           }
@@ -897,6 +899,7 @@ export default function CoachView(props: Props) {
           topicId={drill.topicId}
           reservedIds={reserved}
           readings={props.files.filter((file) => props.askable.includes(file.id))}
+          returns={daysLeft === null || daysLeft > 1}
           onBack={leavePractice}
           onQuestionsAdded={(added) => setQuestions((current) =>
             [...added.filter(({ id }) => !current.some((question) => question.id === id)), ...current])}

@@ -8,7 +8,7 @@ import { conversationTitle, relativeTime } from "@/lib/conversations";
 import { passageExcerpt } from "@/lib/materials";
 import { MESSAGE_RESULTS, messageHref, searchExams, searchMessages, type ExamHit, type MessageHit } from "@/lib/message-search";
 import type { SavedAnswer } from "@/lib/saved-answers";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 
 /** Exams and messages in every course that contain what was searched for. */
 export default function MessageResults({ userId, query, now, keepDraft, canJump, onJump, onDismiss }: {
@@ -29,9 +29,8 @@ export default function MessageResults({ userId, query, now, keepDraft, canJump,
   useEffect(() => {
     const abort = new AbortController();
     const timer = setTimeout(() => {
-      const db = createBrowserSupabaseClient();
       const search = { userId, query, signal: abort.signal };
-      Promise.all([searchExams(db, search), searchMessages(db, search)]).then(
+      openDatabase().then((db) => Promise.all([searchExams(db, search), searchMessages(db, search)])).then(
         ([exams, messages]) => { if (!abort.signal.aborted) setFound({ query, version, hits: { exams, messages } }); },
         () => { if (!abort.signal.aborted) setFound({ query, version, hits: null }); },
       );

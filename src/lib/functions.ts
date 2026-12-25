@@ -1,5 +1,5 @@
 import { getSupabaseFunctionsUrl } from "@/lib/supabase/config";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { POLYA_ERROR_GENERIC, POLYA_ERROR_SIGNED_OUT } from "@/lib/user-message";
 
 export class FunctionError extends Error {
@@ -15,7 +15,7 @@ export class FunctionError extends Error {
 }
 
 async function authHeader(): Promise<string> {
-  const supabase = createBrowserSupabaseClient();
+  const supabase = await openDatabase();
   const {
     data: { session },
   } = await supabase.auth.getSession();

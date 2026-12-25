@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { MathSpan } from "@/components/MathText";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { POLYA_ERROR_GENERIC } from "@/lib/user-message";
 import { TOPIC_SELECT, type TopicRow } from "@/lib/study";
 import { addTopic, movedPositions, placeTopics, removeTopic, renameTopic, type TopicEdit } from "@/lib/topic-edits";
@@ -27,7 +27,6 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
   const [editing, setEditing] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const supabase = createBrowserSupabaseClient();
 
   // Edits save one at a time, each starting from the list the one before it
   // left, so quick clicks can't give two topics the same place.
@@ -55,14 +54,14 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
     run(async () => {
       const clean = title.trim().slice(0, 160);
       if (!clean || clean === topic.title) return;
-      const { error: e } = await supabase.from("polya_study_topics").update({ title: clean }).eq("id", topic.id);
+      const { error: e } = await (await openDatabase()).from("polya_study_topics").update({ title: clean }).eq("id", topic.id);
       if (e) throw e;
       apply(renameTopic(topic.id, clean));
     });
 
   const remove = (topic: TopicRow) =>
     run(async () => {
-      const { error: e } = await supabase.from("polya_study_topics").delete().eq("id", topic.id);
+      const { error: e } = await (await openDatabase()).from("polya_study_topics").delete().eq("id", topic.id);
       if (e) throw e;
       apply(removeTopic(topic.id));
     });
@@ -71,6 +70,7 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
     run(async () => {
       const positions = movedPositions(latest.current, topic.id, delta);
       if (!positions) return;
+      const supabase = await openDatabase();
       const saved = await Promise.all(
         Object.entries(positions).map(([id, position]) =>
           supabase.from("polya_study_topics").update({ position }).eq("id", id)),
@@ -84,6 +84,7 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
     run(async () => {
       const title = newTitle.trim().slice(0, 160);
       if (!title) return;
+      const supabase = await openDatabase();
       const {
         data: { user },
       } = await supabase.auth.getUser();

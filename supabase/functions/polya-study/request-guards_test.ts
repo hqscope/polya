@@ -92,7 +92,7 @@ function backend(options: Options = {}): Call[] {
       case "GET polya_practice_attempts":
         return jsonResponse(options.attempts ?? []);
       case "PATCH polya_mock_exams":
-        return jsonResponse(null, 200);
+        return jsonResponse({ ...(options.mocks?.[0] as object), ...(body as object) });
       case "PATCH polya_exams":
         return jsonResponse([{ id: EXAM_ID }]);
       case "GET polya_study_topics":
@@ -502,6 +502,181 @@ Deno.test("a handed-in mock: blanks count as wrong, no grader for blank writing,
   assertEquals(attempts[0]!.score, 0);
   const update = calls.filter((c) => c.what === "PATCH polya_mock_exams").map((c) => c.body as Record<string, unknown>);
   assert(update.some((u) => u.status === "submitted" && (u.report as { possible: number }).possible === 1));
+});
+
+const agoIso = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+/** One saved mock exam, with the database's rules on who gets to write what. */
+function mockRow({ indexed = true } = {}) {
+  const state = {
+    mock: {
+      id: MOCK_ID, exam_id: EXAM_ID, course_id: COURSE_ID, title: "Mock midterm", minutes: 50,
+      spec: { question_count: 3 }, question_ids: [QUESTION_ID], status: "in_progress",
+      started_at: "2026-12-01T10:00:00Z", due_at: "2026-12-01T10:50:00Z",
+      submitted_at: null, score: null, report: null, updated_at: "2026-12-01T10:00:00Z",
+    } as Record<string, unknown>,
+    attempts: [] as Record<string, unknown>[],
+    graded: 0,
+    reports: 0,
+    beforeGrade: () => new Promise<void>((resolve) => setTimeout(resolve, 50)),
+    onGrade: () => {},
+    onSave: () => {},
+    grade: (): Response => claudeReply({ grades: [{ item: 1, met: [1, 2], awarded: 3, feedback: "Good.", misconception: "" }] }),
+  };
+  setBackend(async (url, request) => {
+    const auth = authRoute(url, request);
+    if (auth) return auth;
+    if (url.hostname === "api.anthropic.com") {
+      state.graded++;
+      await state.beforeGrade();
+      state.onGrade();
+      return state.grade();
+    }
+    const rpc = rpcName(url);
+    if (rpc) return jsonResponse(rpc === "claim_ai_budget" ? "allow" : rpc === "increment_usage_daily" ? 1 : true);
+    const table = url.pathname.replace("/rest/v1/", "");
+    const body = request.method === "GET" ? undefined : await request.json();
+    switch (`${request.method} ${table}`) {
+      case "GET polya_mock_exams":
+        return jsonResponse([structuredClone(state.mock)]);
+      case "PATCH polya_mock_exams": {
+        const matches = [...url.searchParams].every(([column, filter]) =>
+          column === "select" || column === "user_id" ||
+          filter === `eq.${column === "report->>claim" ? (state.mock.report as { claim?: string } | null)?.claim : state.mock[column]}`);
+        if (!matches) return jsonResponse({ code: "PGRST116", details: "The result contains 0 rows", message: "" }, 406);
+        if (body.status === "submitted") state.reports++;
+        Object.assign(state.mock, body, { updated_at: new Date().toISOString() });
+        return jsonResponse(structuredClone(state.mock));
+      }
+      case "GET polya_practice_attempts":
+        return jsonResponse(structuredClone(state.attempts));
+      case "POST polya_practice_attempts":
+        if (indexed && state.attempts.length > 0) return jsonResponse({ code: "23505", message: "duplicate key value" }, 409);
+        state.attempts.push(...(body as Record<string, unknown>[]));
+        state.onSave();
+        return jsonResponse(null, 201);
+      case "GET polya_practice_questions":
+        return jsonResponse(WRITTEN_QUESTION);
+      case "GET polya_practice_keys":
+        return jsonResponse([{ question_id: QUESTION_ID, ...WRITTEN_KEY[0] }]);
+      case "GET polya_study_topics":
+        return jsonResponse([TOPIC]);
+      case "POST polya_events":
+        return jsonResponse(null, 201);
+      default:
+        return jsonResponse([]);
+    }
+  });
+  return state;
+}
+const handIn = (text: string) => handler(post({
+  action: "submit_mock",
+  mock_id: MOCK_ID,
+  answers: [{ question_id: QUESTION_ID, responses: [{ kind: "numeric", answer: "91/216" }, { kind: "free_response", text }] }],
+}));
+
+for (const indexed of [false, true]) {
+  Deno.test(`two devices handing in together save one set of answers and one report (${indexed ? "with" : "before"} the index)`, async () => {
+    const state = mockRow({ indexed });
+    const responses = await Promise.all([handIn("from the phone"), handIn("from the laptop")]);
+    assertEquals(responses.map((r) => r.status), [200, 200]);
+    const [first, second] = await Promise.all(responses.map((r) => r.json()));
+    assertEquals(first, second);
+    assertEquals(first.report.possible, 1);
+    assertEquals([state.graded, state.attempts.length, state.reports], [1, 1, 1]);
+  });
+}
+
+Deno.test("answers another device saved while these were graded win, and come back as the report", async () => {
+  const state = mockRow();
+  state.onGrade = () => {
+    state.attempts = [{ question_id: QUESTION_ID, topic_id: TOPIC_ID, topic_ids: [TOPIC_ID], score: 0, all_correct: false, mock_id: MOCK_ID }];
+  };
+  const response = await handIn("mine");
+  assertEquals(response.status, 200);
+  assertEquals((await response.json()).report.score, 0);
+  assertEquals(state.attempts.length, 1);
+});
+
+Deno.test("when the first hand-in can't be graded, the one waiting takes over", async () => {
+  const state = mockRow();
+  const good = state.grade;
+  state.grade = () => state.graded === 1 ? jsonResponse({ error: "down" }, 400) : good();
+  const responses = await Promise.all([handIn("one"), handIn("two")]);
+  assertEquals(responses.map((r) => r.status).sort(), [200, 503]);
+  for (const r of responses) await r.body?.cancel();
+  assertEquals([state.mock.status, state.attempts.length], ["submitted", 1]);
+});
+
+Deno.test("a hand-in that died is taken over by one retry, not by every device waiting for it", async () => {
+  const state = mockRow();
+  Object.assign(state.mock, { report: { claim: "gone" }, submitted_at: "2026-12-01T10:40:00Z", updated_at: agoIso(20_000) });
+  const responses = await Promise.all([handIn("one"), handIn("two")]);
+  assertEquals(responses.map((r) => r.status), [200, 200]);
+  const [first, second] = await Promise.all(responses.map((r) => r.json()));
+  assertEquals(first, second);
+  assertEquals([state.graded, state.attempts.length, state.reports], [1, 1, 1]);
+  assertEquals(state.mock.submitted_at, "2026-12-01T10:40:00Z", "the hand-in time is the first one");
+});
+
+Deno.test("a hand-in that died after saving its answers is finished from those answers", async () => {
+  const state = mockRow();
+  Object.assign(state.mock, { report: { claim: "gone" }, submitted_at: "2026-12-01T10:40:00Z", updated_at: agoIso(20_000) });
+  state.attempts = [{ question_id: QUESTION_ID, topic_id: TOPIC_ID, topic_ids: [TOPIC_ID], score: 0.5, all_correct: false, mock_id: MOCK_ID }];
+  const response = await handIn("something else");
+  assertEquals((await response.json()).report.score, 0.5);
+  assertEquals([state.graded, state.attempts.length], [0, 1]);
+});
+
+for (const indexed of [false, true]) {
+  Deno.test(`a grader that lost its place saves nothing and returns the other report (${indexed ? "with" : "before"} the index)`, async () => {
+    const state = mockRow({ indexed });
+    state.onGrade = () => {
+      Object.assign(state.mock, { report: { claim: "other" }, updated_at: agoIso(0) });
+      setTimeout(() => {
+        state.attempts = [{ question_id: QUESTION_ID, score: 0, mock_id: MOCK_ID }];
+        Object.assign(state.mock, { status: "submitted", report: { score: 0 } });
+      }, 500);
+    };
+    const response = await handIn("mine");
+    assertEquals((await response.json()).report, { score: 0 });
+    assertEquals([state.attempts.length, state.reports], [1, 0]);
+  });
+}
+
+Deno.test("an old request finishing late doesn't write over the newer report", async () => {
+  const state = mockRow();
+  state.onSave = () => {
+    Object.assign(state.mock, { status: "submitted", report: { score: 0.25 }, updated_at: agoIso(0) });
+  };
+  const response = await handIn("mine");
+  assertEquals((await response.json()).report, { score: 0.25 });
+  assertEquals([state.mock.report, state.reports], [{ score: 0.25 }, 0]);
+});
+
+Deno.test("a grader that fails after losing its place leaves the other one's place alone", async () => {
+  const state = mockRow();
+  state.onGrade = () => {
+    Object.assign(state.mock, { report: { claim: "other" }, updated_at: agoIso(0) });
+  };
+  state.grade = () => jsonResponse({ error: "down" }, 400);
+  const response = await handIn("mine");
+  await response.body?.cancel();
+  assertEquals(response.status, 503);
+  assertEquals(state.mock.report, { claim: "other" });
+});
+
+Deno.test("grading keeps saying it's alive, so a slow one isn't taken over", async () => {
+  const state = mockRow();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  state.beforeGrade = () => promise;
+  const response = handIn("mine");
+  await new Promise((done) => setTimeout(done, 5_000));
+  const quietFor = Date.now() - Date.parse(state.mock.updated_at as string);
+  resolve();
+  assertEquals((await response).status, 200);
+  await (await response).body?.cancel();
+  assertEquals(quietFor < 4_000, true, `quiet for ${quietFor} ms`);
 });
 
 Deno.test("ticking a plan item updates only that item", async () => {

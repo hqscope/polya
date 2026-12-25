@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { extensionArrivals, type LibraryCourse } from "@/lib/course-setup";
 import type { CourseHint } from "@/lib/course-handoff";
 import { track } from "@/lib/track";
@@ -35,7 +35,6 @@ export default function ExtensionWait({ userId, baseline, hint, onToken, onBack 
   }, []);
 
   useEffect(() => {
-    const db = createBrowserSupabaseClient();
     const controller = new AbortController();
     const { signal } = controller;
     let timer: ReturnType<typeof setTimeout>;
@@ -49,6 +48,7 @@ export default function ExtensionWait({ userId, baseline, hint, onToken, onBack 
       if (pending || done || signal.aborted || document.hidden) return;
       pending = true;
       try {
+        const db = await openDatabase();
         const { data, error } = await db.from("polya_courses")
           .select("id, canvas_course_id, connection_id, import_status")
           .eq("user_id", userId)

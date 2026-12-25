@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { changeSavedAnswer, savedAnswerIds, savedAnswersKey, SAVED_ANSWER_LIMIT, syncSavedAnswers } from "@/lib/saved-answers";
 import { storageSubscriber } from "@/lib/storage-events";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 
 const updated = "polya-saved-answers";
 const unavailable = "Couldn’t update saved answers. Check this browser’s storage and try again.";
@@ -28,8 +28,9 @@ export function useSavedAnswers(userId: string, courseId: string) {
   const refresh = useCallback(async () => {
     if (!key) return;
     try {
+      const db = await openDatabase();
       // One tab at a time, so an older list can't replace a newer one.
-      await navigator.locks.request(key, () => syncSavedAnswers(createBrowserSupabaseClient(), window.localStorage, { userId, courseId }));
+      await navigator.locks.request(key, () => syncSavedAnswers(db, window.localStorage, { userId, courseId }));
       setAccount("ready");
     } catch {
       setAccount("failed");

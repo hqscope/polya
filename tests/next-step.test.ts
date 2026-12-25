@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { nextStep, nextStepLink, refitRequest, soonestByDate, tasksToMove } from "../src/lib/next-step.ts";
+import { homeStep, nextStep, nextStepLink, refitRequest, soonestByDate, tasksToMove } from "../src/lib/next-step.ts";
 
 const today = "2026-12-24";
 const topics = ["Bayes rule", "Expected value"].map((title, position) => ({ id: `t${position}`, position, title }));
@@ -112,4 +112,25 @@ test("wherever the student is, the Study page picks their soonest exam that isn'
   assert.deepEqual(pick(exams.slice(1, 2)), ["24 undated", "25 undated", "26 undated"]);
   assert.deepEqual(pick(exams.slice(2)), ["24 b"]);
   assert.deepEqual(pick([]), []);
+});
+
+test("home opens the soonest exam's next question, unless Today already lists that exam", () => {
+  const exams = [
+    { id: "later", course_id: "c", exam_date: "2027-01-20", plan: null },
+    { id: "soon", course_id: "c", exam_date: "2026-12-28", plan: null },
+    { id: "open", course_id: "c", exam_date: null, plan: null },
+  ];
+  const inExam = <T,>(id: string, rows: T[]) => rows.map((row) => ({ ...row, exam_id: id }));
+  const input = { exams, topics: [...inExam("later", topics), ...inExam("soon", topics)], attempts: [], mocks: [], rows: [] };
+  const dates = { earliest: today, latest: "2026-12-29" };
+  const steps = homeStep(input, dates);
+  assert.deepEqual(steps[today], { examId: "soon", title: "Practice Bayes rule", href: "/app/courses/c/study/soon?practice=t0" });
+  assert.equal(steps["2026-12-29"]!.examId, "later", "the day after the exam, the next one is up");
+  const only = (more: object) => homeStep({ ...input, ...more }, { earliest: today, latest: today });
+  assert.deepEqual(only({ rows: [{ examId: "soon", due: 2, first: 2 }] }), {});
+  const plan = { note: "", days: [day(today, task("a"))] };
+  assert.deepEqual(only({ exams: [{ ...exams[1]!, plan }] }), {});
+  assert.deepEqual(only({ topics: [] }), {}, "an exam with no topics opens as it is");
+  assert.deepEqual(only({ exams: [exams[2]!], topics: inExam("open", topics) }), {}, "home lists dated exams only");
+  assert.equal(only({ mocks: inExam("soon", [mock("in_progress")]) })[today]!.href, "/app/courses/c/study/soon/mock/m");
 });

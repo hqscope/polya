@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { getAuthenticatedAppUser } from "@/lib/auth/session";
+import { getAppSupabase, getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import CourseHeader from "@/components/course/CourseHeader";
 import CoachView from "@/components/coach/CoachView";
@@ -88,14 +88,14 @@ export default async function ExamPage({
   params: Promise<{ id: string; examId: string }>;
   searchParams: Promise<{ review?: string | string[]; answer?: string | string[]; practice?: string | string[] }>;
 }) {
-  const { user, supabase, outage } = await getAuthenticatedAppUser();
-  if (outage) throw new Error("auth-outage");
-  if (!user) return redirectToLogin();
   const { id, examId } = await params;
   const { review, answer, practice } = await searchParams;
   const answerId = isRecordId(answer) ? answer : undefined;
 
-  const [course, exam, topics, questions, attempts, marks, files, thread, errors, mocks, policy] = await Promise.all([
+  // Reads start alongside the session check. Row access rules keep every one of
+  // them to the signed-in student's own rows.
+  const supabase = await getAppSupabase();
+  const reading = Promise.all([
     supabase.from("polya_courses").select("name").eq("id", id).maybeSingle(),
     supabase
       .from("polya_exams")
@@ -143,6 +143,11 @@ export default async function ExamPage({
       .limit(20),
     supabase.from("polya_course_policies").select("mode").eq("course_id", id).maybeSingle(),
   ]);
+
+  const { user, outage } = await getAuthenticatedAppUser();
+  if (outage) throw new Error("auth-outage");
+  if (!user) return redirectToLogin();
+  const [course, exam, topics, questions, attempts, marks, files, thread, errors, mocks, policy] = await reading;
 
   // A failed load shows the retry notice, not an empty exam.
   if (course.error || exam.error || topics.error || questions.error || attempts.error || !thread) {

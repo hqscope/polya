@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import CitationPassage from "@/components/viewer/CitationPassage";
 import { citedSource } from "@/lib/cited-source";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { KEY_OPENS_IN, sourceLocation } from "@/lib/citations";
 import { sourceOpenLabel } from "@/lib/sources";
 import type { TutorSource } from "@/lib/sse";
@@ -57,7 +57,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
     const controller = new AbortController();
     const { signal } = controller;
     (async () => {
-      const supabase = createBrowserSupabaseClient();
+      const supabase = await openDatabase();
 
       const cited = await citedSource(supabase, { sourceId, unitId, signal });
       if (signal.aborted) return;
@@ -114,7 +114,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
     let live = true;
     let renewedAt = Date.now();
     const renew = async () => {
-      const { data } = await createBrowserSupabaseClient().storage
+      const { data } = await (await openDatabase()).storage
         .from("polya_documents")
         .createSignedUrl(storedPath, LINK_SECONDS);
       if (!live || !data?.signedUrl) return;

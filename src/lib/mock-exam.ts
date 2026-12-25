@@ -3,7 +3,7 @@
 // the student works, and plain-language advice for the report.
 // Pure and dependency-free so `tests/` can import it under Node's test runner.
 
-import { emptyDraft, partsReady, type Draft, type PartResponse, type PublicPart } from "./study.ts";
+import { emptyDraft, partsReady, responsesFromDrafts, type Draft, type PartResponse, type PublicPart } from "./study.ts";
 import type { TutorSource } from "./sse.ts";
 import type { PartKey, PartResult } from "../../supabase/functions/_shared/study-grade.ts";
 import type { MockReport } from "../../supabase/functions/_shared/study-mock.ts";
@@ -94,6 +94,28 @@ export function isAnswered(question: MockQuestion, draft: MockDraft): boolean {
 
 export function answeredCount(questions: readonly MockQuestion[], draft: MockDraft): number {
   return questions.filter((q) => isAnswered(q, draft)).length;
+}
+
+/** Whether a report was built from answers other than this page's: another device handed in first. */
+export function otherAnswersCounted(
+  questions: readonly MockQuestion[],
+  draft: MockDraft,
+  graded: readonly { id: string; attempt: { responses: PartResponse[] } | null }[],
+): boolean {
+  if (questions.every((question) => isBlank(question, draft))) return false;
+  const text = (response: PartResponse | undefined) => {
+    switch (response?.kind) {
+      case "numeric": return response.answer;
+      case "mc": return String(response.choice);
+      case "select_all": return response.choices.join();
+      case "free_response": return response.text;
+    }
+  };
+  return questions.some((question) => {
+    const counted = graded.find(({ id }) => id === question.id)?.attempt?.responses;
+    return counted && responsesFromDrafts(question.parts, draftsFor(draft, question))
+      .some((response, i) => text(response) !== text(counted[i]));
+  });
 }
 
 /** "You've left 2 questions blank." (and how many are half done), or null when everything is answered. */

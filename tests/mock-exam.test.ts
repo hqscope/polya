@@ -7,6 +7,7 @@ import {
   formatPoints,
   formatRemaining,
   mockDraftKey,
+  otherAnswersCounted,
   parseMockDraft,
   remainingMs,
   topicAdvice,
@@ -109,4 +110,21 @@ test("keys, advice and points", () => {
   assert.match(topicAdvice(0), /^Start here/);
   assert.equal(formatPoints(7.754), "7.75");
   assert.equal(formatPoints(8), "8");
+});
+
+test("a report built from another device's answers says so, unless this page had none", () => {
+  const draft = emptyMockDraft(questions);
+  draft.answers.q1![0]!.numeric = "0.5";
+  draft.answers.q2![0]!.select = [1, 0];
+  const saved = (numeric: string, choices = [0, 1]) => [
+    { id: "q1", attempt: { responses: [{ answer: numeric, kind: "numeric" as const }, { choice: -1, kind: "mc" as const }] } },
+    { id: "q2", attempt: { responses: [{ choices, kind: "select_all" as const }] } },
+    { id: "q3", attempt: { responses: [{ text: "", kind: "free_response" as const }] } },
+  ];
+  assert.equal(otherAnswersCounted(questions, draft, saved("0.5")), false, "a retry of the same answers");
+  assert.equal(otherAnswersCounted(questions, draft, saved("0.7")), true);
+  assert.equal(otherAnswersCounted(questions, draft, saved("0.5", [0])), true);
+  assert.equal(otherAnswersCounted(questions, draft, saved("", [])), true, "a blank copy got in first");
+  assert.equal(otherAnswersCounted(questions, emptyMockDraft(questions), saved("0.7")), false);
+  assert.equal(otherAnswersCounted(questions, draft, [{ id: "q1", attempt: null }]), false, "unread answers aren't different ones");
 });

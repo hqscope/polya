@@ -15,7 +15,7 @@ import {
   draftsFromResponses,
   partsReady,
   responsesFromDrafts,
-  scoreLabel,
+  outcomeText,
   type Draft,
   type GradedAttempt,
   type PartResponse,
@@ -184,6 +184,10 @@ export default function QuestionCard({
     return fixed.includes(i) || Boolean(result?.ok && result.correct);
   };
 
+  const [lead, advice] = graded
+    ? outcomeText(question.parts, graded.results, { open: open.length, fixed: fixed.length, missedAgain })
+    : [];
+
   const explanation = graded ? (
     <MessageBubble
       message={{ role: "assistant", content: graded.explanation, sources: graded.sources }}
@@ -232,19 +236,12 @@ export default function QuestionCard({
             >
               {submitting ? (hasWritten ? "Reading your work…" : "Checking…") : "Check my answer"}
             </button>
-            {!ready ? <span className="text-[12px] text-ink3">Answer every part first.</span> : null}
+            {!ready && question.parts.length > 1 ? <span className="text-[12px] text-ink3">Answer every part first.</span> : null}
           </div>
         ) : (
           <section className="flex flex-col gap-3 border-t border-line pt-5">
             <p ref={outcome} tabIndex={-1} role="status" className="m-0 scroll-mb-28 text-[13px] leading-relaxed text-ink2 outline-none">
-              <strong className="font-semibold text-ink">{scoreLabel(question.parts, graded.results)}{fixed.length > 0 ? " on your first try" : ""}.</strong>
-              {open.length > 0
-                ? missedAgain
-                  ? " Still not quite. Check how you set it up, or see the solution."
-                  : ` Change ${open.length === 1 ? "the answer" : "the answers"} marked “Not quite” and check again. Your first try is the one that counts.`
-                : fixed.length > 0 && question.parts.every((_, i) => solved(i))
-                ? " You worked out the rest yourself."
-                : ""}
+              <strong className="font-semibold text-ink">{lead}</strong> {advice}
             </p>
             {!settled ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -274,8 +271,8 @@ export default function QuestionCard({
                 {explanation}
               </>
             )}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
-              {talkThrough && settled ? (
+            {settled ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+              {talkThrough ? (
                 <Link
                   href={`/app/courses/${courseId}?practice=${question.id}`}
                   prefetch={false}
@@ -295,7 +292,7 @@ export default function QuestionCard({
                   Report a problem with this question
                 </button>
               )}
-            </div>
+            </div> : null}
             {reporting ? (
               <div className="flex flex-col gap-2">
                 <textarea
