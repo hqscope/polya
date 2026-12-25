@@ -179,7 +179,10 @@ export async function streamTutor(
         handlers.onMastery?.(payload as Parameters<NonNullable<TutorStreamHandlers["onMastery"]>>[0]);
         break;
       case "error":
-        handlers.onError(typeof payload.error === "string" ? payload.error : TUTOR_COPY.unavailable);
+        handlers.onError(
+          typeof payload.error === "string" ? payload.error : TUTOR_COPY.unavailable,
+          typeof payload.code === "string" ? payload.code : undefined,
+        );
         break;
     }
   });

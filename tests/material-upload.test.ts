@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { MAX_OFFICE_BYTES, reviewMaterials, selectedMaterial, uploadNotice, uploadSize } from "../src/lib/material-upload.ts";
+import { copyInCourse, MAX_OFFICE_BYTES, reviewMaterials, selectedMaterial, uploadNotice, uploadSize } from "../src/lib/material-upload.ts";
+import { sourceKindLabel } from "../src/lib/sources.ts";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_TITLE_CHARS, uploadSpecFor } from "../supabase/functions/_shared/upload-checks.ts";
 
 const file = (name: string, size = 42, lastModified = 77) => ({ name, size, lastModified });
@@ -82,4 +83,34 @@ test("the note after an upload follows the file from reading to ready, or says i
   assert.match(uploadNotice([notes, slides]), /Added 2 files\. Polya is reading them now/);
   assert.equal(uploadNotice([slides, slides]), "Your 2 files are ready.");
   assert.match(uploadNotice([slides, { title: "Scan", status: "skipped" }]), /couldn’t read “Scan”/);
+});
+
+test("a file already in the course is found by its contents, not its name", async () => {
+  const saved = [
+    { course_id: "stat", title: "Lecture 7", status: "ready", content_sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" },
+    { course_id: "stat", title: "Broken scan", status: "failed", content_sha256: "486ea46224d1bb4fb680f34f7c9ad96a8f24ec88be73ea8e5a6c65260e9cb8a7" },
+  ];
+  // Only the query calls this lookup makes.
+  const db = {
+    from() {
+      let rows = saved;
+      const query = {
+        select: () => query,
+        eq: (key: keyof (typeof saved)[number], value: string) => ((rows = rows.filter((row) => row[key] === value)), query),
+        neq: (key: keyof (typeof saved)[number], value: string) => ((rows = rows.filter((row) => row[key] !== value)), query),
+        limit: () => query,
+        maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
+      };
+      return query;
+    },
+  } as unknown as Parameters<typeof copyInCourse>[0];
+  assert.equal(await copyInCourse(db, "stat", new Blob(["hello"])), "Lecture 7");
+  assert.equal(await copyInCourse(db, "bio", new Blob(["hello"])), null);
+  assert.equal(await copyInCourse(db, "stat", new Blob(["world"])), null, "a file that couldn't be read can be sent again");
+  assert.equal(await copyInCourse(db, "stat", new Blob(["hello!"])), null);
+});
+
+test("files are labelled in a student's words", () => {
+  assert.deepEqual(["pdf", "html", "image", "transcript_srt"].map((kind) => sourceKindLabel(kind)), ["PDF", "Web page", "Photo", "Transcript"]);
+  assert.equal(sourceKindLabel("transcript_vtt", "canvas_media"), "Video");
 });

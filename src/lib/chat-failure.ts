@@ -15,13 +15,13 @@ export const POLYA_CHAT_RETRY = "Try again";
 export const POLYA_CHAT_STOP = "Stop";
 
 // The tutor writes these messages for the student and they say what to do next
-// (shorten the question, take a break, sign in again), so they're shown as-is.
+// (shorten or reword the question, take a break, sign in again), so they're shown as-is.
 // Anything else gets the fixed line above.
-const PASSTHROUGH_CODES = new Set(["too_long", "rate_limited", "unauthorized"]);
+const PASSTHROUGH_CODES = new Set(["too_long", "declined", "rate_limited", "unauthorized"]);
 
 export interface ChatFailure {
   message: string;
-  /** False when resending the same turn can't work (it's too long). */
+  /** False when resending the same turn can't work (it's too long, or was declined). */
   canRetry: boolean;
 }
 
@@ -45,7 +45,7 @@ export function describeChatFailure(input: {
   }
   const serverMessage = input.message?.trim();
   if (input.code && PASSTHROUGH_CODES.has(input.code) && serverMessage) {
-    return { message: serverMessage, canRetry: input.code !== "too_long" };
+    return { message: serverMessage, canRetry: input.code !== "too_long" && input.code !== "declined" };
   }
   return { message: POLYA_CHAT_FAILED, canRetry: true };
 }

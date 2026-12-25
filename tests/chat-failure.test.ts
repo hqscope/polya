@@ -65,3 +65,8 @@ test("the tutor's own guidance is shown as written", () => {
   // A listed code with no message still gets the fixed line.
   assert.equal(describeChatFailure({ code: "rate_limited", message: "  ", questionInBox: true }).message, POLYA_CHAT_FAILED);
 });
+
+test("a declined question says to reword it, and isn't sent again unchanged", () => {
+  const message = "The tutor couldn't answer that one. Try asking it a different way.";
+  assert.deepEqual(describeChatFailure({ code: "declined", message, questionInBox: true }), { message, canRetry: false });
+});

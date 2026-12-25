@@ -116,13 +116,13 @@ type Failure = {
   reload?: boolean;
 };
 
-const PASSTHROUGH = new Set(["too_long", "rate_limited", "unauthorized", "busy"]);
+const PASSTHROUGH = new Set(["too_long", "declined", "rate_limited", "unauthorized", "busy"]);
 
 function failureFor(code: string | undefined, message: string, turn: Turn): Failure {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return { message: POLYA_ERROR_OFFLINE, canRetry: true, turn };
   }
-  if (code && PASSTHROUGH.has(code)) return { message, canRetry: code !== "too_long", turn };
+  if (code && PASSTHROUGH.has(code)) return { message, canRetry: code !== "too_long" && code !== "declined", turn };
   return { message: "Polya couldn't answer just now.", canRetry: true, turn };
 }
 

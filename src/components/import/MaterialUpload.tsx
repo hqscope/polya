@@ -14,7 +14,7 @@ import { POLYA_ERROR_SIGNED_OUT, userMessage } from "@/lib/user-message";
 import { announceImportStarted } from "@/lib/import-events";
 import { isImageFile } from "@/lib/photos";
 import { isFileProblem, prepareMaterial, storeMaterial } from "@/lib/material-store";
-import { reviewMaterials, selectedMaterial, uploadNotice, uploadSize, type MaterialChoice } from "@/lib/material-upload";
+import { copyInCourse, reviewMaterials, selectedMaterial, uploadNotice, uploadSize, type MaterialChoice } from "@/lib/material-upload";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_PAGES } from "../../../supabase/functions/_shared/upload-checks.ts";
 
 interface Props {
@@ -145,6 +145,11 @@ function CourseUpload({ courseId, files: library, askable = [] }: Props) {
           } else {
             const prepared = await prepareMaterial(row, user.is_anonymous ?? false);
             left = prepared.note;
+            const copy = await copyInCourse(supabase, courseId, prepared.body);
+            if (copy) {
+              pending.set(row.id, { ...row, material: null, included: false, message: `Already in this course as “${copy}”.` });
+              continue;
+            }
             uploading = true;
             path = await storeMaterial(supabase, owner, ext, prepared);
             uploading = false;

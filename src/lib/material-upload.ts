@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import {
   cleanUploadTitle,
   MAX_UPLOAD_BYTES,
@@ -93,4 +95,14 @@ export function uploadSize(bytes: number): string {
   if (mb >= 1) return `${Number(mb.toFixed(1))} MB`;
   if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
   return bytes === 1 ? "1 byte" : `${bytes} bytes`;
+}
+
+/** The title of a file in this course with exactly these contents. One Polya couldn't read doesn't count. */
+export async function copyInCourse(db: SupabaseClient, courseId: string, body: Blob): Promise<string | null> {
+  const digest = await crypto.subtle.digest("SHA-256", await body.arrayBuffer());
+  const sha = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const { data, error } = await db.from("polya_sources").select("title")
+    .eq("course_id", courseId).eq("content_sha256", sha).neq("status", "failed").limit(1).maybeSingle();
+  if (error) throw error;
+  return data?.title ?? null;
 }

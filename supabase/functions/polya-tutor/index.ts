@@ -327,13 +327,14 @@ Deno.serve(async (request: Request): Promise<Response> => {
   // A photo with no text that couldn't be read still needs something to search on.
   const retrievalQuery = mastery?.phase === "answer" ? mastery.question : searchText(message, transcript) || courseName;
   // A new conversation is created only once there is something to answer from.
+  const title = photoTitle(message, transcript);
   let units: RetrievedUnit[];
   let conversationId: string;
   try {
     const hits = focused ? [] : await searchCourse(userClient, body.course_id, retrievalQuery, excludeRoles);
     [units, conversationId] = await Promise.all([
       focused ?? expand(userClient, body.course_id, hits, excludeRoles),
-      ensureConversation(user.id, body, photoTitle(message, transcript)),
+      ensureConversation(user.id, body, title),
     ]);
   } catch (error) {
     console.error("[polya-tutor] turn setup failed:", error);
@@ -370,6 +371,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
     userId: user.id,
     courseId: body.course_id,
     conversationId,
+    // A first question that failed may have been reworded since it named the thread.
+    title: recentRows.length === 0 ? title : null,
     model,
     systemBlocks,
     messages,
@@ -452,6 +455,8 @@ interface StreamArgs {
   userId: string;
   courseId: string;
   conversationId: string;
+  /** Names the thread when this is the first turn saved in it. */
+  title: string | null;
   model: string;
   systemBlocks: ReturnType<typeof buildSystemBlocks>;
   // The newest user turn is content blocks when it carries photos.
@@ -475,31 +480,41 @@ const VERDICT_BUFFER_MAX = 48;
 
 function streamTutor(args: StreamArgs): Response {
   const encoder = new TextEncoder();
-  const sse = (event: string, data: unknown) =>
-    encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  // A student who stops or leaves mid-answer still finds the turn saved.
+  let open = true;
 
   const judging = args.mastery?.phase === "answer";
 
   const stream = new ReadableStream({
     async start(controller) {
-      controller.enqueue(
-        sse("sources", {
-          sources: studentSources(args.sources, args.mode),
-          conversation_id: args.conversationId,
-          policy_mode: args.mode,
-          // Shape only. The window itself is a recording of a room and is never
-          // echoed back, logged, or persisted.
-          live_context: args.lecture
-            ? {
-                live: args.lecture.live,
-                captured_at: args.lecture.capturedAt,
-                transcript_chars: args.lecture.transcript?.length ?? 0,
-                frames: args.lecture.frames.length,
-                truncated: args.lecture.truncated,
-              }
-            : null,
-        }),
-      );
+      const send = (event: string, data: unknown) => {
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          open = false;
+        }
+      };
+      const close = () => {
+        if (open) controller.close();
+      };
+
+      send("sources", {
+        sources: studentSources(args.sources, args.mode),
+        conversation_id: args.conversationId,
+        policy_mode: args.mode,
+        // Shape only. The window itself is a recording of a room and is never
+        // echoed back, logged, or persisted.
+        live_context: args.lecture
+          ? {
+              live: args.lecture.live,
+              captured_at: args.lecture.capturedAt,
+              transcript_chars: args.lecture.transcript?.length ?? 0,
+              frames: args.lecture.frames.length,
+              truncated: args.lecture.truncated,
+            }
+          : null,
+      });
 
       // turn.text is what the student sees (verdict header and visual blocks
       // stripped); headerBuffer accumulates the opening line of a judge turn.
@@ -516,16 +531,16 @@ function streamTutor(args: StreamArgs): Response {
       let usage: StreamUsage | null = null;
       let answeredBy = args.model;
 
-      const send = (outs: VisualOut[]) => {
+      const show = (outs: VisualOut[]) => {
         for (const out of outs) {
-          if (out.type === "text") controller.enqueue(sse("delta", { text: out.text }));
-          else if (out.type === "visual_pending") controller.enqueue(sse("visual_pending", { index: out.index, offset: out.offset }));
-          else if (out.type === "visual") controller.enqueue(sse("visual", { index: out.index, offset: out.offset, spec: out.spec }));
-          else controller.enqueue(sse("visual_error", { index: out.index }));
+          if (out.type === "text") send("delta", { text: out.text });
+          else if (out.type === "visual_pending") send("visual_pending", { index: out.index, offset: out.offset });
+          else if (out.type === "visual") send("visual", { index: out.index, offset: out.offset, spec: out.spec });
+          else send("visual_error", { index: out.index });
         }
       };
       const emitText = (text: string) => {
-        if (text) send(turn.push(text));
+        if (text) show(turn.push(text));
       };
 
       const consumeHeader = (chunk: string) => {
@@ -542,7 +557,7 @@ function streamTutor(args: StreamArgs): Response {
         verdict = parseVerdictLine(headerBuffer.slice(0, newline));
         headerDone = true;
         if (verdict) {
-          controller.enqueue(sse("mastery", { check_id: args.mastery!.checkId, verdict }));
+          send("mastery", { check_id: args.mastery!.checkId, verdict });
           emitText(headerBuffer.slice(newline + 1).replace(/^\s*\n/, ""));
         } else {
           emitText(headerBuffer);
@@ -553,7 +568,8 @@ function streamTutor(args: StreamArgs): Response {
         // Try the chosen model, then the fallback (Claude Sonnet 5), but only
         // while the student has seen nothing: a failed call, a broken stream,
         // a Claude refusal or a Gemini safety block before any text starts the
-        // turn over; once text has streamed, the turn ends where it is.
+        // turn over; once text has streamed, a reply that breaks off is a
+        // failed turn, never saved as if it were the whole answer.
         const chain = modelChain(args.model);
         let outcome: CallOutcome | null = null;
         for (let i = 0; i < chain.length; i++) {
@@ -592,46 +608,44 @@ function streamTutor(args: StreamArgs): Response {
           break;
         }
         if (!outcome) {
-          controller.enqueue(sse("error", { error: "The tutor is unavailable right now. Please try again." }));
-          controller.close();
+          send("error", { error: "The tutor is unavailable right now. Please try again." });
+          close();
           return;
         }
         if (!outcome.ok) {
           console.error(`[polya-tutor] ${answeredBy} error:`, outcome.status, outcome.detail);
-          controller.enqueue(sse("error", { error: "The tutor is unavailable right now. Please try again." }));
-          controller.close();
+          send("error", { error: "The tutor is unavailable right now. Please try again." });
+          close();
           return;
         }
         usage = outcome.usage;
         if (answeredBy !== args.model) console.info(`[polya-tutor] answered by ${answeredBy} after ${args.model}`);
-        if (outcome.blocked && !turn.shown && !headerBuffer) {
-          controller.enqueue(
-            sse("error", { error: "The tutor couldn't answer that one. Try asking it a different way." }),
-          );
-          controller.close();
+        if (outcome.blocked) {
+          send("error", { error: "The tutor couldn't answer that one. Try asking it a different way.", code: "declined" });
+          close();
           return;
         }
-        if (outcome.error) console.warn(`[polya-tutor] ${answeredBy} stream ended with: ${outcome.error}`);
+        if (outcome.error) throw new Error(`${answeredBy} stream ended with: ${outcome.error}`);
         // Stream ended while still buffering (single-line reply).
         if (!headerDone) {
           verdict = parseVerdictLine(headerBuffer);
           headerDone = true;
           if (verdict) {
-            controller.enqueue(sse("mastery", { check_id: args.mastery!.checkId, verdict }));
+            send("mastery", { check_id: args.mastery!.checkId, verdict });
           } else {
             emitText(headerBuffer);
           }
         }
-        send(turn.end());
+        show(turn.end());
         if (!turn.text.trim() && turn.visuals.length === 0) {
-          controller.enqueue(sse("error", { error: "The tutor is unavailable right now. Please try again." }));
-          controller.close();
+          send("error", { error: "The tutor is unavailable right now. Please try again." });
+          close();
           return;
         }
       } catch (error) {
         console.error("[polya-tutor] stream error:", error);
-        controller.enqueue(sse("error", { error: "The tutor connection dropped. Please try again." }));
-        controller.close();
+        send("error", { error: "The tutor connection dropped. Please try again." });
+        close();
         return;
       }
       for (const failure of turn.failures) {
@@ -664,8 +678,11 @@ function streamTutor(args: StreamArgs): Response {
           await trackServer(args.userId, "mastery_check_passed", args.courseId);
         }
       }
-      controller.enqueue(sse("done", { message_id: messageId, usage, mastery_check_id: masteryCheckId }));
-      controller.close();
+      send("done", { message_id: messageId, usage, mastery_check_id: masteryCheckId });
+      close();
+    },
+    cancel() {
+      open = false;
     },
   });
 
@@ -755,7 +772,7 @@ async function persist(
     if (error) throw new Error(error.message);
     await service
       .from("polya_conversations")
-      .update({ last_message_at: new Date().toISOString() })
+      .update({ last_message_at: new Date().toISOString(), ...(args.title ? { title: args.title } : {}) })
       .eq("id", args.conversationId);
     return (data?.id as string) ?? null;
   } catch (error) {
