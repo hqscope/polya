@@ -10,6 +10,8 @@ export interface ImportProgress {
   failed: number;
   skipped: number;
   needs_ocr: number;
+  /** Unfinished files Polya is holding off on for a while. */
+  waiting?: number;
 }
 
 export interface CanvasConnection {
@@ -51,4 +53,10 @@ export interface StatusAllResponse {
 // Count of sources still moving through the pump (queued/fetching/parsing/embedding).
 export function importPending(progress: ImportProgress): number {
   return progress.queued + progress.fetching + progress.parsing + progress.embedding;
+}
+
+/** Nothing is being read right now: every unfinished file is waiting, or no worker is on them. */
+export function importPaused(status: StatusAllResponse): boolean {
+  return !status.worker_alive ||
+    status.courses.every(({ progress }) => progress.waiting && progress.waiting >= importPending(progress));
 }

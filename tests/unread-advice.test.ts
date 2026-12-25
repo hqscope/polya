@@ -3,10 +3,12 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 
 import { KNOWN_REASONS, OLD_STORAGE_FULL, unreadAdvice } from "../src/lib/unread-advice.ts";
+import { DRIVE_COPY } from "../supabase/functions/_shared/drive-grant.ts";
 import { STORAGE_FULL_MESSAGE } from "../supabase/functions/_shared/storage-quota.ts";
 import {
   IMAGE_TOO_LARGE_MESSAGE, MAX_UPLOAD_PAGES, UPLOAD_NOT_PDF_MESSAGE, UPLOAD_TOO_LARGE_MESSAGE, UPLOAD_TOO_MANY_PAGES_MESSAGE,
 } from "../supabase/functions/_shared/upload-checks.ts";
+import { WEB_COPY } from "../supabase/functions/_shared/web-sources.ts";
 
 const file = (status: string, error: string | null = null, origin = "upload_file") => ({ status, error, origin });
 
@@ -30,6 +32,18 @@ test("a passing problem can be tried again", () => {
   assert.equal(unreadAdvice(file("needs_ocr"))!.retry, true);
 });
 
+test("a file from Google Drive or the course website says what's wrong with it", () => {
+  const vague = unreadAdvice(file("failed"))!.text;
+  for (const reason of [...Object.values(DRIVE_COPY), ...Object.values(WEB_COPY)]) {
+    assert.notEqual(unreadAdvice(file("failed", reason, "drive_file"))!.text, vague, reason);
+  }
+  const school = unreadAdvice(file("failed", DRIVE_COPY.needsSchoolAccount, "drive_file"))!;
+  assert.match(school.text, /Download it from Google Drive/);
+  // There's no page to connect Google Drive from yet.
+  assert.doesNotMatch(school.text, /connect/i);
+  assert.match(unreadAdvice(file("failed", WEB_COPY.fileGone, "site_file"))!.text, /no longer on the course website/);
+});
+
 test("an internal error never reaches the student", () => {
   const advice = unreadAdvice(file("failed", "TypeError: Cannot read properties of undefined (reading 'x')"))!;
   assert.doesNotMatch(advice.text, /TypeError|undefined/);
@@ -46,7 +60,7 @@ test("only the student's own uploads can be removed: anything else comes back wi
 
 test("every known reason is still one the importer stores", async () => {
   const shared = new URL("../supabase/functions/_shared/", import.meta.url);
-  const importer = (await Promise.all(["process.ts", "upload-checks.ts", "storage-quota.ts"].map((name) => readFile(new URL(name, shared), "utf8")))).join("\n")
+  const importer = (await Promise.all(["process.ts", "upload-checks.ts", "storage-quota.ts", "drive-grant.ts", "web-sources.ts"].map((name) => readFile(new URL(name, shared), "utf8")))).join("\n")
     .replace("${MAX_UPLOAD_PAGES}", String(MAX_UPLOAD_PAGES));
   for (const reason of Object.keys(KNOWN_REASONS)) if (reason !== OLD_STORAGE_FULL) assert.ok(importer.includes(reason), reason);
 });

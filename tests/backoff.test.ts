@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  isWaiting,
   TRANSIENT_BACKOFF_MS,
   transientBackoffMs,
 } from "../supabase/functions/_shared/backoff.ts";
@@ -64,4 +65,15 @@ test("GeminiTransientError carries duck-typed transient hints", () => {
   const bare = new GeminiTransientError("boom");
   assert.equal(bare.retryAfterMs, null);
   assert.equal(bare.daily, false);
+});
+
+test("a file is waiting only while Polya is holding off on it for a while", () => {
+  const now = Date.parse("2026-12-25T19:00:00Z");
+  const at = (minutes: number) => new Date(now + minutes * 60_000).toISOString();
+  assert.equal(isWaiting({ status: "queued", next_attempt_at: at(300) }, now), true);
+  assert.equal(isWaiting({ status: "parsing", next_attempt_at: at(10) }, now), true);
+  assert.equal(isWaiting({ status: "queued", next_attempt_at: at(2) }, now), false);
+  assert.equal(isWaiting({ status: "queued", next_attempt_at: at(-60) }, now), false);
+  assert.equal(isWaiting({ status: "queued", next_attempt_at: null }, now), false);
+  assert.equal(isWaiting({ status: "ready", next_attempt_at: at(300) }, now), false);
 });

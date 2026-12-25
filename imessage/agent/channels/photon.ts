@@ -12,7 +12,9 @@
 // `to(photon, { adapterName: "imessage", threadId })`, using the thread id saved here.
 import { defaultPhotonAuth, photonIMessageChannel } from "eve/channels/photon";
 
+import { releaseCheckIns } from "../lib/check-ins-db.ts";
 import { serviceDb } from "../lib/db.ts";
+import { endConversation, withConversations } from "../lib/conversation.ts";
 import { hoursUntilUtcMidnight, localTimeContext, safeTimeZone } from "../lib/dates.ts";
 import {
   capDecision,
@@ -30,7 +32,6 @@ import {
   linkPendingMessage,
   linkReply,
   mayTextFirst,
-  newlyLinkedContext,
   stopFailedMessage,
   stoppedMessage,
   stoppedUnlinkedMessage,
@@ -52,7 +53,8 @@ import {
 } from "../lib/link.ts";
 import { textBubbles } from "../lib/phone-text.ts";
 import { isWritingQuestion, PRACTICE_QUESTION_TOOL } from "../lib/practice.ts";
-import { isLoopTurn, requireStudentId, STUDENT_ATTRIBUTE } from "../lib/student.ts";
+import { sendWithRetry } from "../lib/send.ts";
+import { claimsFrom, isLoopTurn, requireStudentId, STUDENT_ATTRIBUTE } from "../lib/student.ts";
 import { extractPage, isSendOutput, MAX_ATTACHMENT_BYTES, SEND_DOCUMENT_TOOL } from "../lib/documents.ts";
 
 // The parts of the Chat SDK thread and message this file uses. eve types them with the optional
@@ -73,7 +75,7 @@ const LOG = "[polya-imessage]";
 
 async function reply(thread: ReplyThread, text: string): Promise<void> {
   try {
-    await thread.post(text);
+    await sendWithRetry(() => thread.post(text));
   } catch (error) {
     console.error(`${LOG} direct reply failed:`, error instanceof Error ? error.message : error);
   }
@@ -81,6 +83,15 @@ async function reply(thread: ReplyThread, text: string): Promise<void> {
 
 function hasContent(message: InboundMessage): boolean {
   return (message.text ?? "").trim().length > 0 || (message.attachments?.length ?? 0) > 0;
+}
+
+/** Frees the reminders behind a loop turn whose text never went out, so the next run sends them. */
+async function retryReminders(auth: Parameters<typeof claimsFrom>[0]): Promise<void> {
+  const claims = claimsFrom(auth);
+  if (claims.length === 0) return;
+  await releaseCheckIns(requireStudentId(auth), claims).catch((error: unknown) => {
+    console.error(`${LOG} freeing a reminder failed:`, error instanceof Error ? error.message : error);
+  });
 }
 
 /** Today's count for this student after this message, or null when the meter failed. */
@@ -119,7 +130,7 @@ async function sendLink(thread: ReplyThread, handle: string): Promise<void> {
 type FailureState = { failureHandled?: boolean };
 type AnnounceState = { announcedCall?: string };
 
-export default photonIMessageChannel({
+export default withConversations(photonIMessageChannel({
   // Read at first use, not at import, so builds and tests don't need the secrets.
   credentials() {
     const projectId = process.env.IMESSAGE_PROJECT_ID;
@@ -141,7 +152,17 @@ export default photonIMessageChannel({
         console.info(`${LOG} dropped a text: the student stopped them or unlinked`);
         return;
       }
-      for (const bubble of textBubbles(event.message)) await channel.thread.post(bubble);
+      const { thread } = channel;
+      let sent = 0;
+      try {
+        for (const bubble of textBubbles(event.message)) {
+          await sendWithRetry(() => thread.post(bubble));
+          sent += 1;
+        }
+      } catch (error) {
+        if (sent === 0) await retryReminders(auth);
+        throw error;
+      }
     },
 
     async "action.partial"(event, channel) {
@@ -153,12 +174,16 @@ export default photonIMessageChannel({
       await reply(channel.thread, writingQuestionMessage());
     },
 
-    // A check-in that failed says nothing: the student didn't ask for it. Handled here even when the
+    // A check-in that failed says nothing now: the next run tries it again. Handled here even when the
     // conversation ends with it, because session.failed can't tell whose turn it was.
     async "turn.failed"(event, channel, ctx) {
       console.error(`${LOG} turn failed:`, event.code, event.terminal ? "(ended the conversation)" : "");
       if (event.terminal) (channel.state as FailureState).failureHandled = true;
-      if (!channel.thread || isLoopTurn(ctx.session.auth)) return;
+      if (isLoopTurn(ctx.session.auth)) {
+        await retryReminders(ctx.session.auth);
+        return;
+      }
+      if (!channel.thread) return;
       await reply(channel.thread, event.terminal ? conversationLostMessage() : turnFailedMessage());
     },
     async "session.failed"(event, channel) {
@@ -237,6 +262,8 @@ export default photonIMessageChannel({
       }
 
       if (decision.saveThreadId) {
+        // First, and not best effort: the thread may hold another student's conversation.
+        await endConversation(thread.id);
         // Best effort: check-ins need the thread, but the student's message shouldn't wait on it.
         await saveThreadId(serviceDb(), decision.userId, thread.id).catch((error: unknown) => {
           console.error(`${LOG} saving thread failed:`, error instanceof Error ? error.message : error);
@@ -260,7 +287,7 @@ export default photonIMessageChannel({
       const auth = defaultPhotonAuth(rawMessage);
       return {
         auth: { ...auth, attributes: { ...auth.attributes, [STUDENT_ATTRIBUTE]: decision.userId } },
-        context: [localTimeContext(now, safeTimeZone(decision.timezone)), ...(decision.saveThreadId ? [newlyLinkedContext()] : [])],
+        context: [localTimeContext(now, safeTimeZone(decision.timezone))],
       };
     } catch (error) {
       console.error(`${LOG} inbound handling failed:`, error instanceof Error ? error.message : error);
@@ -268,4 +295,4 @@ export default photonIMessageChannel({
       return null;
     }
   },
-});
+}));

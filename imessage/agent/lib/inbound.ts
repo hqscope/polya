@@ -135,11 +135,6 @@ export function helpLinkedMessage(appHost: string): string {
   return `I'm Polya, an AI tutor for your courses. Text me a question, a photo of a problem, or "what's due this week". Text STOP and I won't text you first anymore. There's more at ${appHost}.`;
 }
 
-/** Told to the model on the first text after a number is connected, in case it was someone else's. */
-export function newlyLinkedContext(): string {
-  return "This number was just connected to this Polya account. Anything earlier in this conversation may be from a different person: don't use it, mention it, or repeat it, and look up courses and assignments again.";
-}
-
 export function stoppedUnlinkedMessage(): string {
   return "Okay. This number isn't connected to Polya, so you won't get texts from me unless you text first.";
 }

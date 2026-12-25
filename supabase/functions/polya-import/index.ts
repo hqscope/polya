@@ -60,6 +60,7 @@ import {
   IMPORT_MAX_BODY_BYTES_WITH_SEED_FIXTURE,
   importRateWindow,
 } from "../_shared/polya-rate-limits.ts";
+import { isWaiting, LONG_WAIT_MS } from "../_shared/backoff.ts";
 import { readJsonCapped } from "../_shared/read-json-capped.ts";
 import {
   crawlCourseSite,
@@ -82,7 +83,7 @@ import {
 } from "../_shared/site-policy.ts";
 import { WEB_ORIGINS } from "../_shared/web-sources.ts";
 import { bearerToken, secretMatches } from "../_shared/service-role.ts";
-import { nextPumpMove } from "../_shared/pump-plan.ts";
+import { idleMove, nextPumpMove } from "../_shared/pump-plan.ts";
 import { isRecordId } from "../_shared/material-focus.ts";
 import { releaseCourseOcrFiles } from "../_shared/ocr-uploads.ts";
 
@@ -115,7 +116,7 @@ const PUMP_BUDGET_MS = 60_000; // per-invocation wall budget, then hand off to a
 // When every pending source is waiting out a retry backoff longer than this,
 // the worker parks (drops its lease and exits) instead of chaining idle
 // self-invocations; the pg_cron sweeper re-kicks once work comes due.
-const PARK_MS = 5 * 60_000;
+const PARK_MS = LONG_WAIT_MS;
 const LEASE_TTL_SECONDS = 150; // worker lease; a crashed worker frees it after this
 const ENUMERATE_CONCURRENCY = 3; // courses enumerated at once in a multi-course start
 const MAX_COURSES_PER_START = 20;
@@ -1429,12 +1430,12 @@ async function runPump(userId: string, token: string): Promise<void> {
         await releaseLease(userId);
         return;
       }
-      const remaining = deadline - Date.now();
-      if (wait >= remaining) {
+      const idle = idleMove(wait, deadline - Date.now());
+      await sleep(idle.sleepMs);
+      if (idle.then === "handoff") {
         await handOffPump(userId, token);
         return;
       }
-      await sleep(wait);
     }
   } catch (err) {
     console.error("[polya-import] pump error:", err instanceof Error ? err.message : err);
@@ -2021,15 +2022,18 @@ interface Progress {
   failed: number;
   skipped: number;
   needs_ocr: number;
+  /** Unfinished files held back for a while; also counted under their own status. */
+  waiting: number;
 }
 
 async function countProgress(userId: string, courseId: string): Promise<Progress> {
   const { data } = await service
     .from("polya_sources")
-    .select("status")
+    .select("status, next_attempt_at")
     .eq("user_id", userId)
     .eq("course_id", courseId);
 
+  const now = Date.now();
   const progress: Progress = {
     total: 0,
     queued: 0,
@@ -2040,9 +2044,11 @@ async function countProgress(userId: string, courseId: string): Promise<Progress
     failed: 0,
     skipped: 0,
     needs_ocr: 0,
+    waiting: 0,
   };
   for (const row of data ?? []) {
     progress.total += 1;
+    if (isWaiting(row, now)) progress.waiting += 1;
     const status = row.status as keyof Progress;
     if (status in progress) progress[status] += 1;
   }

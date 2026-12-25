@@ -64,6 +64,7 @@ function useBookmarks(key: string) {
 }
 
 function sourceDetail(source: Material): string {
+  if (source.wait) return `Polya is busy right now and will read this ${source.wait}.`;
   if (source.status === "skipped" && source.origin === "canvas_media") return "No transcript yet.";
   if (source.status === "skipped") return "Polya skipped this file.";
   return "";
@@ -367,7 +368,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="line-clamp-2 text-[14px] leading-snug font-semibold [overflow-wrap:anywhere] group-enabled:group-hover:text-accent-ink">{item.title}</span>
                     <span className="flex min-w-0 items-center gap-2 text-[12px] text-ink2">
-                      {ready ? null : <span className={`shrink-0 font-medium ${statusColor}`}>{sourceStatusLabel(item.status)}</span>}
+                      {ready ? null : <span className={`shrink-0 font-medium ${statusColor}`}>{item.wait ? "Waiting" : sourceStatusLabel(item.status)}</span>}
                       <span className="truncate">{[sourceKindLabel(item.source_kind, item.origin), materialGroup(item)].filter(Boolean).join(" · ")}</span>
                       {manageable && saved.has(item.id) ? <Bookmark size={12} fill="currentColor" className="shrink-0 text-accent-ink" aria-label="Saved" /> : null}
                     </span>

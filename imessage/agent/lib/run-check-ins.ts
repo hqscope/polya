@@ -9,7 +9,7 @@ import type { SessionAuthContext } from "eve/context";
 import type { ScheduleToFn } from "eve/schedules";
 
 import photon from "../channels/photon.ts";
-import { claimCheckIn, loadCheckInLinks, releaseCheckIns } from "./check-ins-db.ts";
+import { claimCheckIn, loadCheckInLinks, releaseCheckIns, reminderClaim, type CheckInClaimId } from "./check-ins-db.ts";
 import { processCheckIns, type CheckInRunCounts } from "./check-ins-runner.ts";
 import {
   claimExamReminder,
@@ -43,7 +43,7 @@ import {
   loadReconnectNotices,
 } from "./reconnect-db.ts";
 import { loadStudentReminderData } from "./reminders-db.ts";
-import { STUDENT_ATTRIBUTE } from "./student.ts";
+import { CLAIMS_ATTRIBUTE, STUDENT_ATTRIBUTE } from "./student.ts";
 
 export interface LoopRunCounts extends CheckInRunCounts {
   /** The exam pass, or null when it failed as a whole (the check-ins still ran). */
@@ -63,18 +63,19 @@ export type LoopPrincipal = "polya-check-ins" | "polya-exams" | "polya-plans" | 
  * The principal a loop-started turn runs as: the loop itself, carrying the student's Polya user id
  * (looked up server-side from the link row) so the agent's tools work in that session.
  */
-export function checkInAuth(userId: string, principal: LoopPrincipal = "polya-check-ins"): SessionAuthContext {
+function loopAuth(userId: string, principal: LoopPrincipal, claims: readonly CheckInClaimId[]): SessionAuthContext {
   return {
     authenticator: principal,
     principalType: "service",
     principalId: principal,
-    attributes: { [STUDENT_ATTRIBUTE]: userId },
+    attributes: { [STUDENT_ATTRIBUTE]: userId, [CLAIMS_ATTRIBUTE]: claims.map(String) },
   };
 }
 
 /**
  * Hands a message to the student's iMessage thread, where the agent writes the text. `to` is the
- * schedule's `to` or a route's `ctx.to`; both are eve's cross-channel hand-off.
+ * schedule's `to` or a route's `ctx.to`; both are eve's cross-channel hand-off. The channel frees
+ * `claims` when no text comes of it, so the next run tries again.
  */
 export async function handToStudent(
   to: ScheduleToFn,
@@ -82,11 +83,12 @@ export async function handToStudent(
   userId: string,
   message: string,
   principal: LoopPrincipal,
+  claims: readonly CheckInClaimId[] = [],
 ): Promise<void> {
   // "queue": if the student is mid-conversation, the message waits for that reply to finish
   // instead of interrupting it.
   await to(photon, { adapterName: "imessage", threadId }).send(message, {
-    auth: checkInAuth(userId, principal),
+    auth: loopAuth(userId, principal, claims),
     turnPolicy: "queue",
   });
 }
@@ -99,7 +101,7 @@ export async function runCheckIns(to: ScheduleToFn, now: Date): Promise<LoopRunC
       loadStudent: loadStudentReminderData,
       claim: claimCheckIn,
       release: releaseCheckIns,
-      send: (threadId, userId, message) => handToStudent(to, threadId, userId, message, "polya-check-ins"),
+      send: (threadId, userId, message, claims) => handToStudent(to, threadId, userId, message, "polya-check-ins", claims),
       logError(message, details) {
         console.error(`[polya check-ins] ${message}`, details);
       },
@@ -116,7 +118,7 @@ export async function runCheckIns(to: ScheduleToFn, now: Date): Promise<LoopRunC
       loadFacts: loadExamFacts,
       claim: claimExamReminder,
       release: releaseExamReminder,
-      send: (threadId, userId, message) => handToStudent(to, threadId, userId, message, "polya-exams"),
+      send: (threadId, userId, message, id) => handToStudent(to, threadId, userId, message, "polya-exams", [reminderClaim(id)]),
       logError(message, details) {
         console.error(`[polya exams] ${message}`, details);
       },
@@ -135,7 +137,7 @@ export async function runCheckIns(to: ScheduleToFn, now: Date): Promise<LoopRunC
       loadSends: loadPlanSends,
       claim: claimPlanReminder,
       release: releasePlanReminder,
-      send: (threadId, userId, message) => handToStudent(to, threadId, userId, message, "polya-plans"),
+      send: (threadId, userId, message, id) => handToStudent(to, threadId, userId, message, "polya-plans", [reminderClaim(id)]),
       logError(message, details) {
         console.error(`[polya plans] ${message}`, details);
       },

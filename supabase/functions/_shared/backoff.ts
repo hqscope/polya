@@ -29,3 +29,12 @@ export function transientBackoffMs(attempts: number, hint?: TransientHint): numb
   if (hint?.daily) ms = Math.max(ms, 4 * 3_600_000);
   return ms;
 }
+
+/** Sooner than this, a file counts as being worked on: the worker stays up for it. */
+export const LONG_WAIT_MS = 5 * 60_000;
+
+/** True while an unfinished file is held back for a while (a daily limit, or a long retry wait). */
+export function isWaiting(row: { status: string; next_attempt_at: string | null }, now: number): boolean {
+  return ["queued", "fetching", "parsing", "embedding"].includes(row.status) &&
+    row.next_attempt_at !== null && Date.parse(row.next_attempt_at) - now >= LONG_WAIT_MS;
+}

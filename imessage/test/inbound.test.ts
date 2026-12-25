@@ -17,7 +17,6 @@ import {
   helpLinkedMessage,
   helpUnlinkedMessage,
   mayTextFirst,
-  newlyLinkedContext,
   stopFailedMessage,
   stoppedMessage,
   stoppedUnlinkedMessage,
@@ -187,5 +186,4 @@ describe("mayTextFirst", () => {
     assert.equal(mayTextFirst(null, "any;-;a", "polya-fixes"), false);
   });
 
-  it("tells the model not to use what came before a number was connected", () => assert.match(newlyLinkedContext(), /different person/));
 });

@@ -25,7 +25,7 @@ export interface ExamReminderDeps {
   /** The claimed row's id when this run won, null when already claimed. */
   claim(userId: string, itemKey: string, kind: ExamReminderKind): Promise<ClaimId | null>;
   release(userId: string, id: ClaimId): Promise<void>;
-  send(threadId: string, userId: string, message: string): Promise<void>;
+  send(threadId: string, userId: string, message: string, claim: ClaimId): Promise<void>;
   logError?(message: string, details: Record<string, unknown>): void;
 }
 
@@ -86,7 +86,7 @@ async function remindStudent(
   if (id === null) return "already-claimed";
 
   try {
-    await deps.send(link.threadId!, link.userId, formatExamHandOff(plan.kind, facts, now, timezone));
+    await deps.send(link.threadId!, link.userId, formatExamHandOff(plan.kind, facts, now, timezone), id);
     return "sent";
   } catch (error) {
     // Treat a failed send as not delivered and free the claim so the next run retries.

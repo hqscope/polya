@@ -79,6 +79,10 @@ test("the note after an upload follows the file from reading to ready, or says i
     assert.match(uploadNotice([{ ...notes, status }]), /couldn’t read “Homework 3”/, status);
   }
 
+  const held = { ...notes, status: "queued", wait: "in about 5 hours" };
+  assert.equal(uploadNotice([held]), "Added “Homework 3”. Polya is busy right now and will read it in about 5 hours.");
+  assert.match(uploadNotice([held, { title: "Slides", status: "ready" }]), /will read the rest in about 5 hours/);
+
   const slides = { title: "Slides", status: "ready" };
   assert.match(uploadNotice([notes, slides]), /Added 2 files\. Polya is reading them now/);
   assert.equal(uploadNotice([slides, slides]), "Your 2 files are ready.");

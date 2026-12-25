@@ -6,7 +6,7 @@ import { redirectToLogin } from "@/lib/auth/login-redirect";
 import { courseMaterials } from "@/lib/material-data";
 import { initialMaterialStatus } from "@/lib/course-readiness";
 import { isCanvasCourse } from "@/lib/course-setup";
-import { canReadMaterial } from "@/lib/materials";
+import { canReadMaterial, waitTime } from "@/lib/materials";
 import { unreadAdvice } from "@/lib/unread-advice";
 import { isRecordId } from "../../../../../../supabase/functions/_shared/material-focus.ts";
 import { replacedId } from "../../../../../../supabase/functions/_shared/file-replacement.ts";
@@ -65,8 +65,8 @@ export default async function MaterialsPage({ params, searchParams }: {
   if (courseError || policyError) throw new Error("materials-unavailable");
   if (!course) redirect("/app");
 
-  const sources = rows.map(({ error, canvas_id, ...source }) => ({
-    ...source, replaces: replacedId({ origin: source.origin, canvas_id }), unread: unreadAdvice({ ...source, error }),
+  const sources = rows.map(({ error, canvas_id, next_attempt_at, ...source }) => ({
+    ...source, wait: waitTime({ status: source.status, next_attempt_at }), replaces: replacedId({ origin: source.origin, canvas_id }), unread: unreadAdvice({ ...source, error }),
   }));
   const canvasCourseId = String(course.canvas_course_id ?? "");
   const fromCanvas = isCanvasCourse(canvasCourseId);

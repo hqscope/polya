@@ -216,8 +216,8 @@ describe("formatPlanHandOff and planView", () => {
 });
 
 describe("processPlanReminders", () => {
-  function deps(overrides: Partial<PlanReminderDeps> = {}): PlanReminderDeps & { sentMessages: string[]; released: number } {
-    const state = { sentMessages: [] as string[], released: 0 };
+  function deps(overrides: Partial<PlanReminderDeps> = {}): PlanReminderDeps & { sentMessages: string[]; claims: unknown[]; released: number } {
+    const state = { sentMessages: [] as string[], claims: [] as unknown[], released: 0 };
     return Object.assign(state, {
       loadLinks: async () => [link],
       loadPlans: async () => [plan()],
@@ -226,8 +226,9 @@ describe("processPlanReminders", () => {
       release: async () => {
         state.released += 1;
       },
-      send: async (_thread: string, _user: string, message: string) => {
+      send: async (_thread: string, _user: string, message: string, claim: number | string) => {
         state.sentMessages.push(message);
+        state.claims.push(claim);
       },
       ...overrides,
     });
@@ -239,6 +240,7 @@ describe("processPlanReminders", () => {
     assert.equal(counts.sent, 1);
     assert.equal(d.sentMessages.length, 1);
     assert.ok(d.sentMessages[0]?.startsWith(PLAN_PREFIX));
+    assert.deepEqual(d.claims, [1]);
   });
 
   it("doesn't send when another run already claimed it", async () => {

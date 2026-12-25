@@ -37,7 +37,7 @@ export class WebSourceError extends Error {
   }
 }
 
-const COPY = {
+export const WEB_COPY = {
   pageGone: "This page is no longer on the course website.",
   pageUnreadable: "We couldn't open this page.",
   fileGone: "This file is no longer on the course website.",
@@ -50,8 +50,8 @@ async function get(fetchFn: FetchLike, url: string, maxBytes: number, accept: st
   try {
     return await fetchPublic(fetchFn, url, { maxBytes, accept, timeoutMs });
   } catch (error) {
-    if (error instanceof ResponseTooLargeError) throw new WebSourceError(COPY.tooLarge);
-    if (error instanceof UnsafeUrlError) throw new WebSourceError(COPY.badLink);
+    if (error instanceof ResponseTooLargeError) throw new WebSourceError(WEB_COPY.tooLarge);
+    if (error instanceof UnsafeUrlError) throw new WebSourceError(WEB_COPY.badLink);
     throw error; // TransientFetchError → retried by the pump
   }
 }
@@ -65,8 +65,8 @@ export async function fetchSitePageText(url: string, fetchFn: FetchLike = fetch)
   const response = notebook
     ? await get(fetchFn, url, MAX_NOTEBOOK_BYTES, "application/x-ipynb+json,application/json,text/plain")
     : await get(fetchFn, url, MAX_HTML_BYTES, "text/html,application/xhtml+xml");
-  if (response.status === 404 || response.status === 410) throw new WebSourceError(COPY.pageGone);
-  if (response.status !== 200) throw new WebSourceError(COPY.pageUnreadable);
+  if (response.status === 404 || response.status === 410) throw new WebSourceError(WEB_COPY.pageGone);
+  if (response.status !== 200) throw new WebSourceError(WEB_COPY.pageUnreadable);
   const body = new TextDecoder().decode(response.bytes);
   if (notebook) {
     const html = notebookToHtml(body, "");
@@ -84,17 +84,17 @@ export async function fetchWebPdf(
 ): Promise<Uint8Array> {
   if (source.origin === "drive_file") {
     const ref = parseGoogleSourceKey(source.canvas_id);
-    if (!ref) throw new WebSourceError(COPY.badLink);
+    if (!ref) throw new WebSourceError(WEB_COPY.badLink);
     const open = await fetchPublicGooglePdf(fetchFn, ref);
     if (open) return open;
     // Shared only inside the school's Google domain: read it as the student.
     return await driveReader().readPdf(source.user_id, ref);
   }
 
-  if (!source.canvas_url) throw new WebSourceError(COPY.badLink);
+  if (!source.canvas_url) throw new WebSourceError(WEB_COPY.badLink);
   const response = await get(fetchFn, source.canvas_url, MAX_SITE_FILE_BYTES, "application/pdf", FILE_TIMEOUT_MS);
-  if (response.status === 404 || response.status === 410) throw new WebSourceError(COPY.fileGone);
-  if (response.status !== 200) throw new WebSourceError(COPY.badLink);
-  if (!looksLikePdf(response.bytes)) throw new WebSourceError(COPY.notPdf);
+  if (response.status === 404 || response.status === 410) throw new WebSourceError(WEB_COPY.fileGone);
+  if (response.status !== 200) throw new WebSourceError(WEB_COPY.badLink);
+  if (!looksLikePdf(response.bytes)) throw new WebSourceError(WEB_COPY.notPdf);
   return response.bytes;
 }

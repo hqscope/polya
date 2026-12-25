@@ -24,7 +24,7 @@ export interface CheckInDeps {
   claim(userId: string, sourceId: string, kind: CheckInKind): Promise<ClaimId | null>;
   /** Removes claims whose message failed to send. */
   release(userId: string, ids: readonly ClaimId[]): Promise<void>;
-  send(threadId: string, userId: string, message: string): Promise<void>;
+  send(threadId: string, userId: string, message: string, claims: readonly ClaimId[]): Promise<void>;
   logError?(message: string, details: Record<string, unknown>): void;
 }
 
@@ -91,7 +91,12 @@ async function checkInStudent(
       plan.timezone,
       now,
     );
-    await deps.send(plan.threadId, link.userId, message);
+    await deps.send(
+      plan.threadId,
+      link.userId,
+      message,
+      won.map((claim) => claim.id),
+    );
     return won.length;
   } catch (error) {
     // Treat a failed send as not delivered and free the claims so the next run retries. If the

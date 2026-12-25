@@ -20,7 +20,7 @@ import { MAX_UPLOAD_BYTES, MAX_UPLOAD_PAGES } from "../../../supabase/functions/
 interface Props {
   courseId: string;
   /** The course's files, so a new upload can show when it's ready. */
-  files: readonly { id: string; status: string }[];
+  files: readonly { id: string; status: string; wait?: string | null }[];
   /** Files Polya has read and can talk about in this course's study mode. */
   askable?: string[];
 }
@@ -206,8 +206,8 @@ function CourseUpload({ courseId, files: library, askable = [] }: Props) {
   const selected = batch?.rows.filter(selectedMaterial) ?? [];
   const count = selected.length;
   const skipped = (batch?.rows.length ?? 0) - count;
-  const status = new Map(library.map((file) => [file.id, file.status]));
-  const note = latest.length ? uploadNotice(latest.map(({ id, title }) => ({ title, status: status.get(id) }))) : null;
+  const saved = new Map(library.map((file) => [file.id, file]));
+  const note = latest.length ? uploadNotice(latest.map(({ id, title }) => ({ title, status: saved.get(id)?.status, wait: saved.get(id)?.wait }))) : null;
   const bytes = selected.reduce((sum, row) => sum + row.file.size, 0);
   function edit(rows: MaterialChoice[]) {
     if (batch && !active.current) {

@@ -1,5 +1,6 @@
 import { isOwnUpload } from "../../supabase/functions/_shared/file-replacement.ts";
 import { CHUNK_OVERLAP_CHARS } from "../../supabase/functions/_shared/chunker.ts";
+import { isWaiting } from "../../supabase/functions/_shared/backoff.ts";
 import { classifySource, INVENTORY_KIND_LABEL, type InventoryKind } from "../../supabase/functions/_shared/study-inventory.ts";
 import { sectionOf } from "../../supabase/functions/_shared/source-labels.ts";
 import { canReadMaterial } from "../../supabase/functions/_shared/material-access.ts";
@@ -21,6 +22,8 @@ export interface Material {
   content_role: string;
   created_at: string;
   unread?: UnreadAdvice | null;
+  /** When Polya will get to a file it's holding off on ("in about 5 hours"). */
+  wait?: string | null;
   /** The file this new copy takes the place of, once Polya has read it. */
   replaces?: string | null;
 }
@@ -61,6 +64,15 @@ export type MaterialStatus = "all" | "ready" | "working" | "attention" | "saved"
 export function statusGroup(status: string): MaterialStatus {
   if (status === "ready") return "ready";
   return ["failed", "skipped", "needs_ocr"].includes(status) ? "attention" : "working";
+}
+
+/** "in about 5 hours", for a file Polya is holding off on; null for any other. Reads the same in every time zone. */
+export function waitTime(source: { status: string; next_attempt_at: string | null }, now: number = Date.now()): string | null {
+  if (!isWaiting(source, now)) return null;
+  const minutes = (Date.parse(source.next_attempt_at!) - now) / 60_000;
+  if (minutes < 55) return `in about ${Math.max(5, Math.round(minutes / 10) * 10)} minutes`;
+  const hours = Math.round(minutes / 60);
+  return hours === 1 ? "in about an hour" : `in about ${hours} hours`;
 }
 
 export interface LibraryFilters {

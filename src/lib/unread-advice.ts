@@ -1,9 +1,11 @@
+import { DRIVE_COPY } from "../../supabase/functions/_shared/drive-grant.ts";
 import { isOwnUpload } from "../../supabase/functions/_shared/file-replacement.ts";
 import { STORAGE_FULL_MESSAGE } from "../../supabase/functions/_shared/storage-quota.ts";
 import {
   IMAGE_TOO_LARGE_MESSAGE, UPLOAD_NOT_IMAGE_MESSAGE, UPLOAD_NOT_PDF_MESSAGE,
   UPLOAD_TOO_LARGE_MESSAGE, UPLOAD_TOO_MANY_PAGES_MESSAGE,
 } from "../../supabase/functions/_shared/upload-checks.ts";
+import { WEB_COPY } from "../../supabase/functions/_shared/web-sources.ts";
 
 export interface UnreadAdvice {
   text: string;
@@ -37,6 +39,21 @@ export const KNOWN_REASONS: Record<string, Omit<UnreadAdvice, "removable">> = {
   },
   "We couldn't reach this lecture video.": { text: "Polya couldn’t open this lecture video. Try again later.", retry: true },
   "We couldn't open this course's lecture videos.": { text: "Polya couldn’t open this lecture video. Try again later.", retry: true },
+  // Polya has no page to connect Google Drive from yet, so a school-only file has to be downloaded.
+  [DRIVE_COPY.needsSchoolAccount]: {
+    text: "This file is only open to your school’s Google accounts. Download it from Google Drive, then add it here.", retry: false,
+  },
+  [DRIVE_COPY.noAccess]: { text: "Your Google account can’t open this file. It may have been removed, or it isn’t shared with you.", retry: true },
+  [DRIVE_COPY.blockedBySchool]: { text: `${DRIVE_COPY.blockedBySchool} Download it, then add it here.`, retry: false },
+  [DRIVE_COPY.noDownload]: { text: DRIVE_COPY.noDownload, retry: false },
+  [DRIVE_COPY.tooLarge]: { text: DRIVE_COPY.tooLarge, retry: false },
+  [DRIVE_COPY.unsupported]: { text: DRIVE_COPY.unsupported, retry: false },
+  [DRIVE_COPY.unavailable]: { text: DRIVE_COPY.unavailable, retry: true },
+  [WEB_COPY.pageGone]: { text: WEB_COPY.pageGone, retry: true },
+  [WEB_COPY.fileGone]: { text: WEB_COPY.fileGone, retry: true },
+  [WEB_COPY.pageUnreadable]: { text: "Polya couldn’t open this page on the course website. Try again later.", retry: true },
+  [WEB_COPY.badLink]: { text: "Polya couldn’t open this file’s link. Try again later.", retry: true },
+  [WEB_COPY.notPdf]: { text: "This link didn’t lead to a PDF. If you can open the file, download it and add it here.", retry: false },
 };
 
 export function unreadAdvice(source: { status: string; error: string | null; origin: string }): UnreadAdvice | null {

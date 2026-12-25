@@ -443,6 +443,7 @@ describe("check-in run", () => {
   }) {
     const events: string[] = [];
     const sentMessages: { threadId: string; userId: string; message: string }[] = [];
+    const handedOver: string[] = [];
     const released: string[] = [];
     const taken = new Set(options.claimed ?? []);
     const deps: CheckInDeps = {
@@ -463,14 +464,15 @@ describe("check-in run", () => {
       async release(_userId, ids) {
         released.push(...ids.map(String));
       },
-      async send(threadId, userId, message) {
+      async send(threadId, userId, message, claims) {
         events.push(`send ${threadId}`);
         if (userId === options.failSendFor) throw new Error("send failed");
         sentMessages.push({ threadId, userId, message });
+        handedOver.push(...claims.map(String));
       },
       logError() {},
     };
-    return { deps, events, sentMessages, released };
+    return { deps, events, sentMessages, handedOver, released };
   }
 
   it("claims every check-in before sending one combined message", async () => {
@@ -496,6 +498,12 @@ describe("check-in run", () => {
     const message = fake.sentMessages[0]?.message ?? "";
     assert.doesNotMatch(message, /Assignment a/);
     assert.match(message, /assignment: Assignment b\ncourse: BIO 1A\ndue: tomorrow at 11:59 PM PDT/);
+  });
+
+  it("hands over only the claims this run won, so a reply that fails later can free them", async () => {
+    const fake = fakeDeps({ links: [laLink], assignments: [tonightLA, fridayLA], claimed: ["a:due_today"] });
+    await processCheckIns(fake.deps, THU_9AM_LA);
+    assert.deepEqual(fake.handedOver, ["id-b:due_soon"]);
   });
 
   it("releases claims when a send fails and keeps going for other students", async () => {

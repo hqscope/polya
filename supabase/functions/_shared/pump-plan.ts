@@ -26,3 +26,14 @@ export function nextPumpMove(
   if (now >= deadline) return "handoff";
   return advanced.some(isCpuHeavySource) ? "handoff" : "continue";
 }
+
+/**
+ * With nothing to claim for `wait` ms: how long to sleep, and what to do then.
+ * The run is slept out before handing off; a hand-off without the sleep starts
+ * fresh invocations back to back until the retry comes due.
+ */
+export function idleMove(wait: number, remaining: number): { sleepMs: number; then: PumpMove } {
+  return wait < remaining
+    ? { sleepMs: wait, then: "continue" }
+    : { sleepMs: Math.max(remaining, 0), then: "handoff" };
+}

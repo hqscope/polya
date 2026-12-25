@@ -225,7 +225,7 @@ export default function CoachRail(props: Props) {
             ) : null}
             {!props.review && props.errors.length === 0 ? (
               <p className="m-0 text-[12.5px] leading-[1.6] text-ink2">
-                Questions you miss and Polya’s notes on them show up here.
+                Practice questions you miss show up here, along with mistakes Polya notes while you study.
               </p>
             ) : null}
             {open.map((error) => (

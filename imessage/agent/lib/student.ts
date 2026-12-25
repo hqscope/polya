@@ -3,6 +3,8 @@
 // `polyaUserId` attribute after looking it up server-side. Tools read it from there.
 
 export const STUDENT_ATTRIBUTE = "polyaUserId";
+/** The reminder claims a loop turn is about, so they can be freed when its text never goes out. */
+export const CLAIMS_ATTRIBUTE = "polyaClaims";
 
 interface AuthLike {
   readonly current?: { readonly attributes?: Readonly<Record<string, unknown>>; readonly authenticator?: string } | null;
@@ -11,6 +13,12 @@ interface AuthLike {
 /** True when Polya's own loop started this turn (lib/run-check-ins.ts), so the student isn't waiting on it. */
 export function isLoopTurn(auth: AuthLike | null | undefined): boolean {
   return auth?.current?.authenticator?.startsWith("polya-") ?? false;
+}
+
+/** The claims behind a turn Polya's loop started (check-ins-db.ts ids); empty for a student's own message. */
+export function claimsFrom(auth: AuthLike | null | undefined): string[] {
+  const claims = isLoopTurn(auth) ? auth?.current?.attributes?.[CLAIMS_ATTRIBUTE] : undefined;
+  return Array.isArray(claims) ? claims.filter((id) => typeof id === "string") : [];
 }
 
 /** The linked student's Polya user id, or undefined when the sender isn't linked. */

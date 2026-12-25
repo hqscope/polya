@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { courseMaterials, openMaterial, savedPassages } from "../src/lib/material-data.ts";
 import {
-  canReadMaterial, canTeachBack, defaultFilters, filterMaterials, materialLink, materialPassages, passageSearch, readingFiles,
+  canReadMaterial, canTeachBack, defaultFilters, filterMaterials, materialLink, materialPassages, passageSearch, readingFiles, waitTime,
   type Material, type MaterialUnit,
 } from "../src/lib/materials.ts";
 import { splitTextIntoChunks } from "../supabase/functions/_shared/chunker.ts";
@@ -377,4 +377,14 @@ test("the full bookmark limit uses bounded URL sizes without one request per sav
   const rows = await savedPassages(db, { ...params, bookmarks: Array.from({ length: 200 }, (_, i) => mark(i)) });
   assert.equal(rows.length, 200);
   assert.equal(reads, 11);
+});
+
+test("a file Polya is holding off on says when it will be read", () => {
+  const now = Date.parse("2026-12-25T19:00:00Z");
+  const wait = (minutes: number, status = "queued") => waitTime({ status, next_attempt_at: new Date(now + minutes * 60_000).toISOString() }, now);
+  assert.equal(wait(300), "in about 5 hours");
+  assert.equal(wait(61), "in about an hour");
+  assert.equal(wait(42), "in about 40 minutes");
+  assert.equal(wait(2), null);
+  assert.equal(wait(300, "ready"), null);
 });

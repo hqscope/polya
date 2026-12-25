@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { invokeFunction } from "@/lib/functions";
 import { IMPORT_STARTED_EVENT } from "@/lib/import-events";
-import { importPending, type StatusAllResponse } from "@/lib/types";
+import { importPaused, importPending, type StatusAllResponse } from "@/lib/types";
 import {
   AI_BUSY_POLYA_IMPORT_DETAIL,
   AI_BUSY_POLYA_IMPORT_QUEUE,
@@ -29,6 +29,7 @@ export default function ImportsIndicator() {
   // import finished, so server-rendered pages (Materials, the course list)
   // are refreshed to show the new material.
   const importingRef = useRef(new Map<string, boolean>());
+  const waitingRef = useRef(0);
 
   useEffect(() => {
     const check = () => setWake((n) => n + 1);
@@ -57,9 +58,14 @@ export default function ImportsIndicator() {
         const refresh = [...importingRef.current].some(([id, hadReady]) =>
           !now.has(id) || (!hadReady && now.get(id) && (pathname === "/app" || pathname === `/app/courses/${id}`)));
         importingRef.current = now;
-        if (refresh) router.refresh();
-        // Revive a stalled import: work remains but no worker is alive.
-        if (res.courses.length > 0 && !res.worker_alive) {
+        // Materials says which files are waiting, and until when.
+        const waiting = res.courses.reduce((sum, { progress }) => sum + (progress.waiting ?? 0), 0);
+        const held = waiting !== waitingRef.current;
+        waitingRef.current = waiting;
+        if (refresh || held) router.refresh();
+        // Revive a stalled import: work remains that isn't waiting, but no worker is alive.
+        const pending = res.courses.reduce((sum, { progress }) => sum + importPending(progress), 0);
+        if (res.courses.length > 0 && !res.worker_alive && (pending === 0 || waiting < pending)) {
           try {
             await invokeFunction("polya-import", { action: "kick" });
           } catch {
@@ -83,13 +89,7 @@ export default function ImportsIndicator() {
   const courses = data?.courses ?? [];
   if (courses.length === 0) return null;
 
-  // No worker holding the lease while courses are still importing: today the
-  // only way the pump lets go of it here is a deep backoff park (the R-5 AI
-  // budget, or a per-user daily import cap — both "e.g. a daily quota" in
-  // `runPump`'s own comment) or a crashed invocation whose lease is expiring.
-  // Either way "paused, resumes on its own" is the honest thing to show; the
-  // existing revive-on-stall kick (below) still covers the crash case.
-  const isPaused = data?.worker_alive === false;
+  const isPaused = data !== null && importPaused(data);
 
   let ready = 0;
   let total = 0;

@@ -469,6 +469,16 @@ describe("GradescopeClient", () => {
     await assert.rejects(client.listCourses(), (e: unknown) => e instanceof GradescopeError && e.code === "session_expired");
   });
 
+  it("doesn't call a blocked request an expired sign-in", async () => {
+    const client = GradescopeClient.fromSessionCookies("signed_token=still-good", {
+      fetch: async () => new Response("<title>Just a moment...</title>", { status: 403 }),
+      minIntervalMs: 0,
+    });
+    const blocked = (e: unknown) => e instanceof GradescopeError && e.code === "http";
+    await assert.rejects(client.verify(), blocked);
+    await assert.rejects(client.listCourses(), blocked);
+  });
+
   it("does not follow redirects off Gradescope", async () => {
     const { fetch, seen } = fakeGradescope({
       "GET /account": () => html("", [], 302, "https://sso.example.edu/login"),

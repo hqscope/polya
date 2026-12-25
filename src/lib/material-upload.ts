@@ -76,7 +76,7 @@ export function reviewMaterials<T extends FileInfo>(files: readonly T[], isPhoto
   });
 }
 
-export function uploadNotice(files: readonly { title: string; status?: string }[]): string {
+export function uploadNotice(files: readonly { title: string; status?: string; wait?: string | null }[]): string {
   const unread = files.filter(({ status }) => statusGroup(status ?? "") === "attention");
   if (unread.length) {
     const names = unread.map(({ title }) => `“${title}”`).join(", ");
@@ -85,6 +85,11 @@ export function uploadNotice(files: readonly { title: string; status?: string }[
   const one = files.length === 1;
   const what = one ? `“${files[0]!.title}”` : `${files.length} files`;
   if (files.every(({ status }) => status === "ready")) return one ? `${what} is ready.` : `Your ${what} are ready.`;
+  const held = files.filter(({ wait }) => wait);
+  if (held.length) {
+    const which = one ? "it" : held.length === files.length ? "them" : "the rest";
+    return `Added ${what}. Polya is busy right now and will read ${which} ${held[0]!.wait}.`;
+  }
   return `Added ${what}. Polya is reading ${one ? "it" : "them"} now. When that’s done, you can ask about ${one ? "it" : "them"} here.`;
 }
 

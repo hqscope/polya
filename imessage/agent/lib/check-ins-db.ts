@@ -205,10 +205,15 @@ export async function claimCheckIn(userId: string, sourceId: string, kind: Check
   }
   const row = z.object({ id: claimId }).safeParse(data);
   if (!row.success) throw new Error("Couldn't record check-in: the insert returned no id");
-  return reminder ? `${REMINDER_CLAIM_PREFIX}${row.data.id}` : row.data.id;
+  return reminder ? reminderClaim(row.data.id) : row.data.id;
 }
 
-/** Deletes claims whose message failed to send, so a later run can try again. */
+/** The claim id of a polya_imessage_reminders row, as releaseCheckIns takes it. */
+export function reminderClaim(id: number | string): string {
+  return `${REMINDER_CLAIM_PREFIX}${id}`;
+}
+
+/** Deletes claims whose text never went out, so a later run can try again. */
 export async function releaseCheckIns(userId: string, ids: readonly CheckInClaimId[]): Promise<void> {
   const reminderIds = ids.filter(isReminderClaim).map((id) => String(id).slice(REMINDER_CLAIM_PREFIX.length));
   const legacyIds = ids.filter((id) => !isReminderClaim(id)).map(String);

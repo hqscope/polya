@@ -174,7 +174,7 @@ describe("the exam pass", () => {
         return 7;
       },
       release: async (_user, id) => void log.push(`release ${id}`),
-      send: async (threadId, _user, message) => void log.push(`send ${threadId} ${message.split("\n")[0]}`),
+      send: async (threadId, _user, message, claim) => void log.push(`send ${threadId} ${message.split("\n")[0]} claim ${claim}`),
       ...overrides,
     };
     return { deps: base, log };
@@ -183,7 +183,7 @@ describe("the exam pass", () => {
   it("claims before it sends, then hands the facts to the thread", async () => {
     const { deps: d, log } = deps();
     const counts = await processExamReminders(d, pacific(18));
-    assert.deepEqual(log, [`claim ${examItemKey(EXAM_A, "2026-10-22")} exam_eve`, `send thread-1 ${EXAM_PREFIX}`]);
+    assert.deepEqual(log, [`claim ${examItemKey(EXAM_A, "2026-10-22")} exam_eve`, `send thread-1 ${EXAM_PREFIX} claim 7`]);
     assert.deepEqual(counts, { students: 1, sent: 1, alreadyClaimed: 0, failed: 0 });
   });
 

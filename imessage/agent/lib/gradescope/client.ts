@@ -308,10 +308,10 @@ export class GradescopeClient {
     if (csrf) this.csrfToken = csrf;
   }
 
+  /** A 403 isn't counted: that's Gradescope refusing the request, and a fresh sign-in wouldn't help. */
   private isSignedOut(page: PageResponse): boolean {
     return (
       page.status === 401 ||
-      page.status === 403 ||
       page.url.pathname.startsWith("/login") ||
       page.url.hostname !== this.baseUrl.hostname ||
       isLoginPage(page.html)
@@ -400,9 +400,8 @@ export class GradescopeClient {
   async listAssignments(courseId: string, course: Pick<GsCourse, "name" | "short_name">): Promise<GsAssignment[]> {
     if (!/^\d+$/.test(courseId)) throw new GradescopeError("http", "Invalid Gradescope course id");
     const page = await this.send("GET", `/courses/${courseId}`);
-    // 401 and 403 mean this course is off limits, not that the session ended (isSignedOut counts them).
-    const denied = page.status === 401 || page.status === 403;
-    if (!denied && this.isSignedOut(page)) throw new GradescopeError("session_expired", "Gradescope session expired");
+    // Here a 401 means this course is off limits, not that the session ended (isSignedOut counts it).
+    if (page.status !== 401 && this.isSignedOut(page)) throw new GradescopeError("session_expired", "Gradescope session expired");
     if (page.status !== 200) throw new GradescopeError("http", `Gradescope course ${courseId} returned ${page.status}`);
     this.remember(page);
     return parseCourseAssignments(page.html, { courseId, courseName: course.short_name || course.name });
