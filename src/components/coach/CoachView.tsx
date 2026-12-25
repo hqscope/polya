@@ -6,7 +6,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import CoachRail, { type RailOverride, type RailTab } from "@/components/coach/CoachRail";
 import CoachThread, { type CardState, type Shared } from "@/components/coach/CoachThread";
-import ExamReturnCard from "@/components/coach/ExamReturnCard";
 import { QuickReplies, StageBadge, type TrackerTopic } from "@/components/coach/blocks";
 import {
   AddPhotoButton,
@@ -23,6 +22,7 @@ import { photosLeft } from "@/lib/photos";
 import SendButton from "@/components/chat/SendButton";
 import ExamFiles from "@/components/study/ExamFiles";
 import ExamForm from "@/components/study/ExamForm";
+import NextStepCard from "@/components/study/NextStepCard";
 import PracticeSession from "@/components/study/PracticeSession";
 import PracticeSet from "@/components/study/PracticeSet";
 import QuickPractice from "@/components/study/QuickPractice";
@@ -48,13 +48,13 @@ import {
   type RailState,
 } from "@/lib/coach";
 import { streamCoach, type CoachEvent, type CoachStatus } from "@/lib/coach-stream";
-import { examReturn } from "@/lib/exam-return";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { BuildState } from "@/lib/mock-client";
+import { daysUntil, nextStep, type NextStep } from "@/lib/next-step";
 import type { PracticeMinutes } from "@/lib/practice-clock";
-import { PRACTICE_MINUTES } from "@/lib/practice-clock";
-import { quickPractice, type PracticeItem } from "@/lib/practice-set";
+import type { PracticeItem } from "@/lib/practice-set";
 import { reservedQuestions, reviewQueue, shortReview, type ReviewEntry } from "@/lib/review-queue";
+import { fileSource } from "@/lib/sources";
 import type { TutorSource } from "@/lib/sse";
 import {
   examDateLabel,
@@ -101,6 +101,8 @@ interface Props {
   reviewMockId: string | null;
   /** From the home page: open straight on the first missed question. */
   startReview: boolean;
+  /** From the Study page: open straight into practice on this topic. */
+  startTopicId: string | null;
 }
 
 type Turn = { message: string; photos?: ChatPhoto[] } | { event: CoachEvent; label: string | null };
@@ -156,21 +158,6 @@ const reviewPractice = (rows: ReviewEntry[]): Practice => ({
   previousScores: new Map(rows.map((row) => [row.item.id, row.latestScore])),
 });
 
-function fileSource(sourceId: string, title: string): TutorSource {
-  return {
-    n: 0,
-    unit_id: "",
-    source_id: sourceId,
-    title,
-    unit_type: "document",
-    page_start: 1,
-    page_end: null,
-    t_start_ms: null,
-    t_end_ms: null,
-    snippet: "",
-  };
-}
-
 // The exam coach: one conversation per exam that teaches, puts practice
 // questions in front of the student, keeps the plan, tracks each topic's stage
 // and the mistakes worth fixing, and sets up timed mock exams.
@@ -206,7 +193,8 @@ export default function CoachView(props: Props) {
   const [override, setOverride] = useState<RailOverride>(null);
   const [sheet, setSheet] = useState<"rail" | "details" | null>(null);
   const [sheetSource, setSheetSource] = useState<TutorSource | null>(null);
-  const [drill, setDrill] = useState<{ topicId: string | null } | null>(null);
+  const [drill, setDrill] = useState<{ topicId: string | null } | null>(() =>
+    props.topics.some((topic) => topic.id === props.startTopicId) ? { topicId: props.startTopicId } : null);
   const [practice, setPractice] = useState<Practice | null>(() => {
     const reserved = reservedQuestions(props.mocks);
     if (!props.startReview || !props.mocksAvailable || !reserved.known) return null;
@@ -441,7 +429,7 @@ export default function CoachView(props: Props) {
           label: `You handed in ${review.title}${review.score !== null ? ` · ${Math.round(review.score * 100)}%` : ""}`,
         });
       }
-      if (props.reviewMockId || props.startReview) window.history.replaceState(window.history.state, "", window.location.pathname);
+      if (props.reviewMockId || props.startReview || props.startTopicId) window.history.replaceState(window.history.state, "", window.location.pathname);
       void (async () => {
         if (turns[0] && "event" in turns[0] && turns[0].event.kind === "open" && props.topics.length === 0) {
           setSuggesting(true);
@@ -633,7 +621,6 @@ export default function CoachView(props: Props) {
   const ready = tracker.filter((t) => t.stage === "exam_ready").length;
   const { ids: reserved, known } = useMemo(() => reservedQuestions(rail.mocks), [rail.mocks]);
   const openMock = rail.mocks.find((m) => m.status !== "submitted");
-  const canStartMock = openMock && openMock.status !== "building";
   const reservationsKnown = mocksAvailable && known;
   const review = useMemo(
     () => reservationsKnown ? reviewQueue({ topics: rail.topics, questions, attempts, reservedIds: reserved, now }) : null,
@@ -665,11 +652,18 @@ export default function CoachView(props: Props) {
   const replies = busy ? [] : latestReplies(messages);
   const planKey = latestPlanKey(messages);
   const when = today ? examDateLabel(exam.exam_date, new Date(`${today}T00:00:00`)) : null;
-  const daysLeft = today && exam.exam_date ? Math.round((Date.parse(`${exam.exam_date}T00:00:00`) - Date.parse(`${today}T00:00:00`)) / 86_400_000) : null;
-
-  const back = !today || begun || props.reviewMockId || props.initialMessages.length === 0
-    ? null
-    : examReturn({ title: exam.title, examDate: exam.exam_date, plan: rail.plan, today });
+  const daysLeft = today ? daysUntil(exam.exam_date, today) : null;
+  const step = today
+    ? nextStep({
+      exam: { exam_date: exam.exam_date, plan: rail.plan },
+      today,
+      topics: rail.topics,
+      attempts,
+      due: { count: due.length, first: shortReview(due).length },
+      mocks: rail.mocks,
+      files: props.files,
+    })
+    : null;
 
   const sourcesMessage = (() => {
     const chosen = sourcesFor ? messages.find((m) => m.localId === sourcesFor) : null;
@@ -759,6 +753,24 @@ export default function CoachView(props: Props) {
     </div>
   );
 
+  const askForMock = () => {
+    setChoosing(false);
+    setSheet(null);
+    send("I'd like a timed mock exam.");
+  };
+  const mockHref = (id: string) => `/app/courses/${courseId}/study/${exam.id}/mock/${id}`;
+  const mockAction = !openMock ? (
+    <button type="button" onClick={askForMock} disabled={busy} className="button-secondary min-h-9 cursor-pointer text-[12.5px] disabled:opacity-50">
+      Set up a timed mock exam
+    </button>
+  ) : openMock.status === "building" ? (
+    <p className="m-0 text-[12.5px] text-ink2">Your mock exam is being written.</p>
+  ) : (
+    <Link href={mockHref(openMock.id)} className="button-secondary min-h-9 text-[12.5px]">
+      {openMock.status === "in_progress" ? "Resume" : "Start"} {openMock.title}
+    </Link>
+  );
+
   const railProps = {
     tab,
     onDetails: openDetails,
@@ -799,6 +811,7 @@ export default function CoachView(props: Props) {
       setDrill({ topicId });
     },
     mocks: rail.mocks,
+    mockAction,
     errors,
     topicTitle,
     onClearError: (id: string) => void onClearError(id),
@@ -808,14 +821,26 @@ export default function CoachView(props: Props) {
   };
 
   function openPractice() {
-    const at = Date.now();
-    setNow(at);
-    const set = reservationsKnown
-      ? quickPractice({ topics: rail.topics, questions, attempts, reservedIds: reserved, now: at, minutes: PRACTICE_MINUTES[0] })
-      : null;
-    // With no saved questions to make a set from, practice writes them one at a time.
-    if (set?.newBudget || set?.reviewBudget) setChoosing(true);
-    else setDrill({ topicId: null });
+    setNow(Date.now());
+    setChoosing(true);
+  }
+
+  function startStep(chosen: NextStep) {
+    switch (chosen.kind) {
+      case "topics":
+        return void suggestTopics();
+      case "retry":
+        setTab("mistakes");
+        return setPractice(reviewPractice(shortReview(due)));
+      case "plan":
+        return send(`Let’s do this from today’s plan: ${chosen.task.text}`);
+      case "new_mock":
+        return askForMock();
+      case "topic":
+        return setDrill({ topicId: chosen.topicId });
+      case "mixed":
+        return openPractice();
+    }
   }
 
   function leavePractice() {
@@ -871,8 +896,10 @@ export default function CoachView(props: Props) {
           attempts={attempts}
           topicId={drill.topicId}
           reservedIds={reserved}
+          readings={props.files.filter((file) => props.askable.includes(file.id))}
           onBack={leavePractice}
-          onQuestionsAdded={(added) => setQuestions((current) => [...added, ...current])}
+          onQuestionsAdded={(added) => setQuestions((current) =>
+            [...added.filter(({ id }) => !current.some((question) => question.id === id)), ...current])}
           onAttempt={recordPractice}
           onReported={flagPractice}
         />
@@ -885,11 +912,12 @@ export default function CoachView(props: Props) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         <QuickPractice
           topics={rail.topics}
-          questions={questions}
+          questions={reservationsKnown ? questions : []}
           attempts={attempts}
           reservedIds={reserved}
           now={now}
           busy={busy}
+          mockAction={mockAction}
           onStart={(items, timerMinutes) => {
             setChoosing(false);
             setPractice({ items, timerMinutes });
@@ -933,20 +961,6 @@ export default function CoachView(props: Props) {
           >
             Practice
           </button>
-          {canStartMock ? (
-            <Link href={`/app/courses/${courseId}/study/${exam.id}/mock/${openMock.id}`} className="button-secondary h-7 rounded-md px-2.5 text-[12px]">
-              {openMock.status === "in_progress" ? "Resume mock" : "Start mock"}
-            </Link>
-          ) : (
-            <button
-              type="button"
-              onClick={() => send("I'd like a timed mock exam.")}
-              disabled={busy || Boolean(openMock)}
-              className="button-secondary h-7 cursor-pointer rounded-md px-2.5 text-[12px] disabled:opacity-50"
-            >
-              Mock exam
-            </button>
-          )}
           <button
             type="button"
             onClick={() => {
@@ -959,6 +973,25 @@ export default function CoachView(props: Props) {
           </button>
         </div>
       </div>
+
+      {!today ? <div className="h-[67px] shrink-0 border-b border-line-soft" aria-hidden /> : step ? (
+        <NextStepCard title={step.title} reason={step.reason} className="shrink-0 border-b border-line-soft bg-rail px-4 py-3 sm:px-7">
+          {step.kind === "plan" ? (
+            <button type="button" onClick={() => onTogglePlan(step.task.id, true)} className="min-h-9 cursor-pointer px-2.5 text-[12.5px] font-semibold text-ink2 hover:text-ink">
+              Mark done
+            </button>
+          ) : null}
+          {step.kind === "mock" || step.kind === "materials" ? (
+            <Link href={step.kind === "mock" ? mockHref(step.mockId) : `/app/courses/${courseId}/materials`} className="button-primary">{step.action}</Link>
+          ) : (
+            <button type="button" onClick={() => startStep(step)}
+              disabled={step.kind === "topics" ? suggesting : busy && (step.kind === "plan" || step.kind === "new_mock")}
+              className="button-primary cursor-pointer disabled:opacity-50">
+              {step.kind === "topics" && suggesting ? "Reading your course…" : step.action}
+            </button>
+          )}
+        </NextStepCard>
+      ) : null}
 
       <div className="flex min-h-0 flex-1">
         <PhotoDropZone onFiles={(files) => void photos.add(files)} className="flex min-w-0 flex-1 flex-col">
@@ -986,13 +1019,6 @@ export default function CoachView(props: Props) {
                 <p role="status" className="m-0 rounded-lg bg-rail p-3 text-[13px] text-ink2">
                   That message is too far back to open here.
                 </p>
-              ) : null}
-              {back ? (
-                <ExamReturnCard key={today} back={back} planBeside={wide} due={due.length} first={shortReview(due).length} onToggle={onTogglePlan} onAsk={send}
-                  onReview={() => {
-                    setTab("mistakes");
-                    setPractice(reviewPractice(shortReview(due)));
-                  }} />
               ) : null}
               {failure && !busy ? (
                 <FailedReply

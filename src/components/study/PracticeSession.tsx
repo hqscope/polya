@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import QuestionCard from "@/components/study/QuestionCard";
 import CitationViewer from "@/components/viewer/CitationViewer";
-import { FunctionError, invokeFunction } from "@/lib/functions";
-import { AI_BUSY_POLYA_STUDY } from "@/lib/ai-busy";
+import WritingWait from "@/components/study/WritingWait";
+import { FunctionError } from "@/lib/functions";
 import { userMessage } from "@/lib/user-message";
-import { withWriteRetry } from "@/lib/write-retry";
+import { writeAhead, type WriteStage } from "@/lib/shared-write";
+import { writeQuestions } from "@/lib/write-questions";
 import type { TutorSource } from "@/lib/sse";
 import type { AttemptRow, GradedAttempt, QuestionRow, TopicRow } from "@/lib/study";
 import { pickNext } from "../../../supabase/functions/_shared/study-progress.ts";
@@ -20,6 +21,8 @@ interface Props {
   attempts: AttemptRow[];
   /** Practice one topic; null practices weak spots across the exam. */
   topicId: string | null;
+  /** The course's files the student can open in its study mode. */
+  readings: readonly { id: string; title: string }[];
   onBack: () => void;
   onQuestionsAdded: (questions: QuestionRow[]) => void;
   onAttempt: (attempt: AttemptRow) => void;
@@ -32,7 +35,8 @@ type Notice = { tone: "info" | "warn"; text: string; retry?: boolean } | null;
 
 // One question at a time: answer, see the worked solution, move on. New
 // questions are written only when nothing unanswered (or due for another try)
-// is left in the weakest topics.
+// is left in the weakest topics, and from the second set on, while the student
+// works on the last one ready.
 export default function PracticeSession({
   courseId,
   examId,
@@ -40,6 +44,7 @@ export default function PracticeSession({
   questions,
   attempts,
   topicId,
+  readings,
   onBack,
   onQuestionsAdded,
   onAttempt,
@@ -49,50 +54,66 @@ export default function PracticeSession({
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [graded, setGraded] = useState<GradedAttempt | null>(null);
   const [checking, setChecking] = useState(false);
-  const [writing, setWriting] = useState(false);
+  const [stage, setStage] = useState<WriteStage>("reading");
+  /** The topic whose question the student is waiting for. */
+  const [waitingFor, setWaitingFor] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const [answered, setAnswered] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const skip = useRef(new Set<string>(reservedIds));
+  const waiting = useRef(false);
+  /** The topic being written for. */
+  const writing = useRef<string | null>(null);
+  const left = useRef(false);
+  /** How many were answered when the last set was written ahead. */
+  const aheadAt = useRef(0);
   const topicTitle = topicId ? topics.find((t) => t.id === topicId)?.title : null;
 
+  const show = useCallback((questionId: string | null, writeTopicId: string | null = null) => {
+    waiting.current = writeTopicId !== null;
+    setWaitingFor(writeTopicId);
+    setCurrentId(questionId);
+  }, []);
+
   const writeFor = useCallback(
-    async (writeTopicId: string) => {
-      setWriting(true);
-      setNotice(null);
-      try {
-        const result = await withWriteRetry(() =>
-          invokeFunction<{ questions: QuestionRow[]; kept: number }>("polya-study", {
-            action: "generate_questions",
-            exam_id: examId,
-            topic_id: writeTopicId,
-          }),
-        );
-        if (result.questions.length === 0) {
-          setNotice({
-            tone: "warn",
-            text: "Polya couldn't write a question it was sure of for this topic. Try again, or practice another topic.",
-            retry: true,
-          });
-          return;
+    async (writeTopicId: string, ahead = false) => {
+      writing.current = writeTopicId;
+      const known = new Set([...questions.map((q) => q.id), ...skip.current]);
+      let notice: Notice;
+      let got: number;
+      do {
+        got = 0;
+        notice = {
+          tone: "warn",
+          text: "Polya couldn't write a question it was sure of for this topic. Try again, or practice another topic.",
+          retry: true,
+        };
+        try {
+          await writeQuestions(examId, writeTopicId, {
+            onStage: setStage,
+            onQuestion: (question) => {
+              got++;
+              known.add(question.id);
+              onQuestionsAdded([question]);
+              if (waiting.current) show(question.id);
+            },
+            wanted: () => !left.current,
+          }, { known, ahead: ahead && !waiting.current });
+        } catch (err) {
+          got = 0;
+          const calm = err instanceof FunctionError && (err.code === "busy" || err.code === "rate_limited");
+          notice = calm ? { tone: "info", text: err.message } : { tone: "warn", text: userMessage(err), retry: true };
         }
-        onQuestionsAdded(result.questions);
-        setCurrentId(result.questions[0]!.id);
-      } catch (err) {
-        if (err instanceof FunctionError && err.code === "busy") {
-          setNotice({ tone: "info", text: AI_BUSY_POLYA_STUDY });
-        } else if (err instanceof FunctionError && err.code === "rate_limited") {
-          setNotice({ tone: "info", text: err.message });
-        } else {
-          setNotice({ tone: "warn", text: userMessage(err), retry: true });
-        }
-      } finally {
-        setWriting(false);
-      }
+        // A set that came up short after the student answered what there was: they're waiting for the next one.
+      } while (got > 0 && waiting.current && !left.current);
+      writing.current = null;
+      if (!waiting.current) return;
+      show(null);
+      setNotice(notice);
     },
-    [examId, onQuestionsAdded],
+    [examId, onQuestionsAdded, questions, show],
   );
 
   const next = useCallback(() => {
@@ -102,17 +123,35 @@ export default function PracticeSession({
     setNotice(null);
     const step = pickNext({ topics, questions, attempts, now: Date.now(), topicId, skip: skip.current });
     if (step.kind === "question") {
-      setCurrentId(step.questionId);
+      show(step.questionId);
     } else if (step.kind === "write") {
-      setCurrentId(null);
-      void writeFor(step.topicId);
+      show(null, writing.current ?? step.topicId);
+      if (!writing.current) void writeFor(step.topicId);
     } else {
-      setCurrentId(null);
+      show(null);
       setNotice({ tone: "info", text: "Add a topic to this exam to start practicing." });
     }
-  }, [attempts, currentId, questions, topicId, topics, writeFor]);
+  }, [attempts, currentId, questions, show, topicId, topics, writeFor]);
 
   useEffect(() => {
+    if (writing.current) return;
+    const ahead = writeAhead({
+      topics, questions, attempts, now: Date.now(), topicId, skip: skip.current,
+      currentId: graded ? null : currentId, answered: answered - aheadAt.current,
+    });
+    if (!ahead) return;
+    aheadAt.current = answered;
+    void writeFor(ahead, true);
+  }, [answered, attempts, currentId, graded, questions, topicId, topics, writeFor]);
+
+  useEffect(() => {
+    left.current = false;
+    return () => { left.current = true; };
+  }, []);
+
+  useEffect(() => {
+    // A reading opened during the wait stays open, and keeps the focus.
+    if (document.activeElement?.closest("[data-reading]")) return;
     scroller.current?.scrollTo({ top: 0 });
     heading.current?.focus({ preventScroll: true });
   }, [currentId]);
@@ -125,6 +164,7 @@ export default function PracticeSession({
     next();
   }, [next]);
 
+  const waitingTopic = waitingFor ? topics.find((t) => t.id === waitingFor) : undefined;
   const question = currentId ? questions.find((q) => q.id === currentId) ?? null : null;
 
   function handleGraded(result: GradedAttempt) {
@@ -185,18 +225,8 @@ export default function PracticeSession({
             />
           ) : null}
 
-          {writing ? (
-            <div role="status" className="flex items-center gap-3 rounded-[10px] border border-line-soft bg-rail px-4 py-5">
-              <span className="flex gap-1" aria-hidden>
-                <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent" />
-                <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent [animation-delay:150ms]" />
-                <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent [animation-delay:300ms]" />
-              </span>
-              <span className="text-[13px] text-ink2">
-                Writing new questions from your course materials and checking every answer. This takes about a
-                minute.
-              </span>
-            </div>
+          {waitingTopic ? (
+            <WritingWait topic={waitingTopic} stage={stage} readings={readings} onOpen={setViewing} />
           ) : null}
 
           {notice ? (
@@ -215,7 +245,7 @@ export default function PracticeSession({
             </div>
           ) : null}
 
-          {!graded && question && !writing ? (
+          {!graded && question ? (
             <button type="button" onClick={next} disabled={checking} className="cursor-pointer self-start text-[12.5px] text-ink3 underline hover:text-ink disabled:opacity-50">
               Skip for now
             </button>
@@ -223,7 +253,9 @@ export default function PracticeSession({
         </div>
       </div>
 
-      <CitationViewer source={viewing} onClose={closeViewer} />
+      <div data-reading className="contents">
+        <CitationViewer source={viewing} onClose={closeViewer} />
+      </div>
     </div>
   );
 }

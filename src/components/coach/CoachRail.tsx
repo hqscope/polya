@@ -8,6 +8,7 @@ import SourceRail from "@/components/chat/SourceRail";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import StudyCalendar from "@/components/study/StudyCalendar";
 import { MasteryTracker, MistakeCard, StudyPlanView, type TrackerTopic } from "@/components/coach/blocks";
+import { refitRequest, tasksToMove } from "@/lib/next-step";
 import type { CalendarExam } from "@/lib/study-calendar";
 import type { TutorSource } from "@/lib/sse";
 import type { MockRow, StudyErrorRow } from "@/lib/study";
@@ -41,6 +42,8 @@ interface Props {
   tracker: readonly TrackerTopic[];
   onDrill: (topicId: string) => void;
   mocks: readonly MockRow[];
+  /** Start, resume or ask for a mock exam. */
+  mockAction: ReactNode;
   errors: readonly (StudyErrorRow & { fixed: boolean })[];
   topicTitle: (id: string) => string | null;
   onClearError: (id: string) => void;
@@ -95,6 +98,7 @@ export default function CoachRail(props: Props) {
 
   const open = props.errors.filter((e) => !e.fixed);
   const fixed = props.errors.filter((e) => e.fixed);
+  const late = tasksToMove({ exam_date: props.exam.exam_date, plan: props.exam.plan ?? null }, props.today);
   const ready = props.tracker.filter((t) => t.stage === "exam_ready").length;
 
   return (
@@ -151,7 +155,15 @@ export default function CoachRail(props: Props) {
         ) : null}
         {tab === "plan" ? (
           props.exam.plan ? (
-            <StudyPlanView plan={props.exam.plan} today={props.today} live onToggle={props.onTogglePlan} />
+            <>
+              <StudyPlanView plan={props.exam.plan} today={props.today} live onToggle={props.onTogglePlan} />
+              {late.length > 0 ? (
+                <button type="button" disabled={props.busy} onClick={() => props.onAsk(refitRequest(late))}
+                  className="mt-3 min-h-9 cursor-pointer text-left text-[12.5px] font-semibold text-accent-ink hover:underline disabled:opacity-50">
+                  Move {late.length} unfinished task{late.length === 1 ? "" : "s"} to the days left
+                </button>
+              ) : null}
+            </>
           ) : (
             <div className="flex flex-col gap-2.5">
               <p className="m-0 text-[12.5px] leading-[1.6] text-ink2">Plan your study days.</p>
@@ -181,10 +193,10 @@ export default function CoachRail(props: Props) {
               </p>
             ) : null}
             <MasteryTracker topics={props.tracker} onDrill={props.onDrill} />
-            {props.mocks.length > 0 ? (
-              <section className="flex flex-col gap-1.5">
-                <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">Mock exams</span>
-                <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            <section className="flex flex-col items-start gap-1.5">
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">Mock exams</span>
+              {props.mocks.length > 0 ? (
+                <ul className="m-0 flex w-full list-none flex-col gap-1 p-0">
                   {props.mocks.map((mock) => (
                     <li key={mock.id}>
                       <Link
@@ -199,8 +211,9 @@ export default function CoachRail(props: Props) {
                     </li>
                   ))}
                 </ul>
-              </section>
-            ) : null}
+              ) : null}
+              {props.mocks.some((mock) => mock.status !== "submitted") ? null : props.mockAction}
+            </section>
           </div>
         ) : null}
 

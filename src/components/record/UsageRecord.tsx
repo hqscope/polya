@@ -1,17 +1,20 @@
 "use client";
 
-import { Printer } from "lucide-react";
+import { Copy, Printer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import RichText from "@/components/chat/RichText";
 import MathText from "@/components/MathText";
 import { useReadingHistory } from "@/components/materials/useReadingHistory";
 import { photoLinks } from "@/lib/photos";
-import { modesUsed, recordZone, type PracticeRecord, type RecordConversation, type RecordTurn } from "@/lib/usage-record";
+import {
+  inDates, modesLine, recordText, recordZone, REPLY_UNCITED, type PracticeRecord, type RecordConversation, type RecordTurn,
+} from "@/lib/usage-record";
 import styles from "./UsageRecord.module.css";
 
 const never = () => () => {};
 const READINGS = "readings";
+const DATE = "h-10 min-w-0 rounded-lg border border-line bg-surface px-2.5 text-[13px] focus:border-accent";
 
 interface Props {
   userId: string;
@@ -44,6 +47,9 @@ function useRecordPhotos(conversations: readonly RecordConversation[]) {
 
 export default function UsageRecord({ userId, courseId, courseName, files, conversations, practice }: Props) {
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [dates, setDates] = useState({ from: "", to: "" });
+  const [replies, setReplies] = useState(false);
+  const [copied, setCopied] = useState<{ text: string; ok: boolean } | null>(null);
   const [now] = useState(() => Date.now());
   const sheet = useRef<HTMLElement>(null);
   const links = useRecordPhotos(conversations);
@@ -52,21 +58,26 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
   const timeZone = useSyncExternalStore(never, () => Intl.DateTimeFormat().resolvedOptions().timeZone, () => null);
   const zone = useMemo(() => (timeZone ? recordZone(timeZone) : null), [timeZone]);
 
+  const work = useMemo(() => (zone ? inDates({ conversations, practice }, dates, zone.date) : { conversations, practice }),
+    [conversations, practice, dates, zone]);
+
   const titles = new Map(files.map((file) => [file.id, file.title]));
   const readings = history.positions.flatMap(({ sourceId, at }) => {
     const title = titles.get(sourceId);
-    return title ? [{ id: sourceId, title, at }] : [];
+    const day = zone?.date(at) ?? "";
+    return title && (!dates.from || day >= dates.from) && (!dates.to || day <= dates.to) ? [{ id: sourceId, title, at }] : [];
   });
   const items = [
-    ...conversations.map(({ id, title, at }) => ({ id, title, detail: zone?.day(at) })),
-    ...practice.map(({ examId, title, questions }) => ({
+    ...work.conversations.map(({ id, title, at }) => ({ id, title, detail: zone?.day(at) })),
+    ...work.practice.map(({ examId, title, questions }) => ({
       id: examId, title: `Practice: ${title}`, detail: `${questions.length} ${questions.length === 1 ? "question" : "questions"}`,
     })),
     ...(readings.length ? [{ id: READINGS, title: "Readings I opened", detail: `${readings.length}` }] : []),
   ];
-  const all = left.size === 0;
+  const included = items.filter(({ id }) => !left.has(id));
+  const all = included.length === items.length;
 
-  if (items.length === 0) {
+  if (items.length === 0 && !dates.from && !dates.to) {
     return (
       <p className="m-0 px-5 pt-9 text-center text-[13.5px] text-ink2">
         Nothing to print yet. Your chats and practice in this course will show up here.
@@ -80,8 +91,30 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
     window.print();
   }
 
-  const shown = conversations.filter(({ id }) => !left.has(id));
-  const practiced = practice.filter(({ examId }) => !left.has(examId));
+  const shown = work.conversations.filter(({ id }) => !left.has(id));
+  const practiced = work.practice.filter(({ examId }) => !left.has(examId));
+  const opened = left.has(READINGS) ? [] : readings;
+  const day = (date: string) => recordZone("UTC").day(date);
+  const span = dates.from && dates.to ? ` Covers ${day(dates.from)} to ${day(dates.to)}.`
+    : dates.from ? ` Covers ${day(dates.from)} onward.` : dates.to ? ` Covers everything up to ${day(dates.to)}.` : "";
+  const intro = "Polya is an AI study tool that works from my course materials. This page comes from my saved work in Polya. " +
+    `I chose what to include.${span}${zone ? ` Made ${zone.day(now)}. Times are in ${zone.name}.` : ""}`;
+  const omits = `What this page leaves out: ${replies ? "" : "Polya’s replies word for word, "}texts with Polya, ` +
+    "second tries at a question I had just missed, practice on topics I removed, anything I chose not to include, and anything I did outside Polya. Polya doesn’t save whether a reply was a hint, a check or a full explanation, " +
+    "so the study mode shows what it was allowed to give. This page is my own account, not proof of how I did my work.";
+  const text = zone ? recordText({
+    conversations: shown, practice: practiced, readings: opened, course: courseName, intro, omits, replies, zone,
+  }) : "";
+  const copyStatus = copied?.text === text ? (copied.ok ? "Copied" : "Your browser blocked copying. Print it instead.") : "";
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied({ text, ok: true });
+    } catch {
+      setCopied({ text, ok: false });
+    }
+  }
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-rail print:overflow-visible print:bg-transparent">
@@ -91,14 +124,36 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
             <div className="min-w-0 flex-1 basis-64">
               <h2 className="text-[21px]">How I used Polya</h2>
               <p className="mt-1.5 mb-0 text-[13px] leading-[1.65] text-ink2">
-                For a course that asks how you used AI. Print it, or choose “Save as PDF” when you print.
+                For a course that asks how you used AI. Only you can see this page until you share it.
               </p>
             </div>
-            <button type="button" disabled={!links || left.size === items.length} onClick={() => void print()}
-              className="button-primary cursor-pointer disabled:cursor-default disabled:opacity-50">
-              <Printer size={15} aria-hidden /> Print
-            </button>
+            <div className="flex gap-2">
+              <button type="button" disabled={!zone || included.length === 0} onClick={() => void copy()}
+                className="button-secondary cursor-pointer disabled:cursor-default disabled:opacity-50">
+                <Copy size={15} aria-hidden /> Copy text
+              </button>
+              <button type="button" disabled={!links || included.length === 0} onClick={() => void print()}
+                className="button-primary cursor-pointer disabled:cursor-default disabled:opacity-50">
+                <Printer size={15} aria-hidden /> Print
+              </button>
+            </div>
           </div>
+          <p role="status" className={copyStatus ? "m-0 text-[13px] text-ink2" : "sr-only"}>{copyStatus}</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+            <label className="flex items-center gap-2">From
+              <input type="date" className={DATE} value={dates.from} max={dates.to || undefined}
+                onChange={(event) => setDates({ ...dates, from: event.target.value })} />
+            </label>
+            <label className="flex items-center gap-2">To
+              <input type="date" className={DATE} value={dates.to} min={dates.from || undefined}
+                onChange={(event) => setDates({ ...dates, to: event.target.value })} />
+            </label>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2">
+              <input type="checkbox" className="size-4 accent-accent" checked={replies} onChange={(event) => setReplies(event.target.checked)} />
+              Include Polya’s full replies
+            </label>
+          </div>
+          {items.length === 0 ? <p role="status" className="m-0 text-[13px] text-ink2">Nothing saved between these dates.</p> : null}
           {items.length > 1 ? (
             <fieldset className="m-0 min-w-0 rounded-[10px] border border-line bg-surface px-3.5 py-2">
               <legend className="sr-only">What to include</legend>
@@ -135,51 +190,56 @@ export default function UsageRecord({ userId, courseId, courseName, files, conve
             <h1 className="m-0 text-[22px]">How I used Polya</h1>
             <p className="mt-1 mb-0 text-[14px] font-semibold">{courseName}</p>
             <p className="mt-2 mb-0 text-ink2">
-              Polya is an AI study tool that works from my course materials. This page comes from my saved work in Polya.
-              I chose what to include.{zone ? ` Printed ${zone.day(now)}. Times are in ${zone.name}.` : null}
+              {intro}
             </p>
           </header>
           {shown.map((conversation) => (
-            <Conversation key={conversation.id} conversation={conversation} zone={zone} links={links} />
+            <Conversation key={conversation.id} conversation={conversation} zone={zone} links={links} replies={replies} />
           ))}
           {practiced.map((exam) => <Practice key={exam.examId} exam={exam} zone={zone} />)}
-          {readings.length && !left.has(READINGS) ? (
+          {opened.length ? (
             <section className="mb-7">
               <h2 className="text-[16px]">Readings I opened</h2>
               <p className="mt-1 mb-2 text-ink2">Opened in Polya on the browser I printed this from, with the last time I read each one.</p>
               <ul className="m-0 list-disc pl-5">
-                {readings.map(({ id, title, at }) => <li key={id}>{title}{zone ? `, ${zone.time(at)}` : null}</li>)}
+                {opened.map(({ id, title, at }) => <li key={id}>{title}{zone ? `, ${zone.time(at)}` : null}</li>)}
               </ul>
             </section>
           ) : null}
+          <footer className={`${styles.keep} border-t border-line pt-4 text-ink2`}>{omits}</footer>
         </article>
       </div>
     </div>
   );
 }
 
-function Conversation({ conversation, zone, links }: {
+function Conversation({ conversation, zone, links, replies }: {
   conversation: RecordConversation;
   zone: Zone | null;
   links: Record<string, string> | null;
+  replies: boolean;
 }) {
-  const modes = modesUsed(conversation.turns);
+  const modes = modesLine(conversation.turns);
   return (
     <section className="mb-8">
       <h2 className="text-[16px]">{conversation.title}</h2>
-      {modes.length ? <p className={`${styles.ask} mt-0.5 mb-0 text-ink2`}>Study mode: {modes.join(", then ")}</p> : null}
-      {conversation.turns.map((turn) => <Turn key={turn.id} turn={turn} zone={zone} links={links} />)}
+      {modes ? <p className={`${styles.ask} mt-0.5 mb-0 text-ink2`}>Study mode: {modes}</p> : null}
+      {conversation.turns.map((turn) => <Turn key={turn.id} turn={turn} zone={zone} links={links} replies={replies} />)}
     </section>
   );
 }
 
-function Turn({ turn, zone, links }: { turn: RecordTurn; zone: Zone | null; links: Record<string, string> | null }) {
+function Turn({ turn, zone, links, replies }: { turn: RecordTurn; zone: Zone | null; links: Record<string, string> | null; replies: boolean }) {
   if (turn.by === "polya") {
+    const parts = turn.parts.filter((part) => replies || part.kind !== "text");
+    if (parts.length === 0 && turn.sources.length === 0) return <p className="mt-2 mb-0 text-ink2">{REPLY_UNCITED}</p>;
     return (
       <div className="mt-2 border-l-2 border-line pl-3.5">
         <h3 className="mb-1 text-[12px] font-semibold text-ink2">Polya</h3>
-        {turn.parts.map((part, i) => part.kind === "text"
+        {parts.map((part, i) => part.kind === "text"
           ? <RichText key={i} text={part.text} className="mb-2 flex min-w-0 flex-col gap-2 print:block print:space-y-2" />
+          : part.kind === "question"
+          ? <p key={i} className="mb-2 whitespace-pre-line wrap-anywhere"><MathText text={part.text} /></p>
           : <p key={i} className="mb-2 text-ink2 italic">{part.text}</p>)}
         {turn.sources.length ? (
           <p className="mb-0 text-[0.92em] text-ink2">
@@ -216,13 +276,13 @@ function Practice({ exam, zone }: { exam: PracticeRecord; zone: Zone | null }) {
   return (
     <section className="mb-8">
       <h2 className="text-[16px]">Practice: {exam.title}</h2>
-      <p className="mt-0.5 mb-0 text-ink2">Practice questions from Polya, with each answer I gave.</p>
+      <p className="mt-0.5 mb-0 text-ink2">Practice questions from Polya, with each answer it graded.</p>
       <ol className="m-0 list-none p-0">
         {exam.questions.map((question, i) => (
           <li key={question.id} className="mt-4">
             <div className="flex gap-2">
               <span className="font-semibold">{i + 1}.</span>
-              <RichText text={question.stem} className="min-w-0 flex-1 space-y-2" />
+              <p className="m-0 min-w-0 flex-1 whitespace-pre-line wrap-anywhere"><MathText text={question.stem} /></p>
             </div>
             {question.tries.map((attempt) => (
               <div key={attempt.id} className={`${styles.keep} mt-1.5 ml-5 border-l-2 border-line pl-3.5`}>

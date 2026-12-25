@@ -5,7 +5,9 @@
 //                      sheet, past exams, syllabus and file list (one Claude call)
 //   generate_questions write practice questions for one topic, then keep only
 //                      those whose key is checked by fixed rules AND matched by
-//                      an independent solve that never saw it (two Claude calls)
+//                      an independent solve that never saw it (two Claude
+//                      calls). With `stream: true` each question is checked on
+//                      its own and sent as soon as it passes (up to three calls)
 //   submit_attempt     grade an answer with fixed rules (written parts against
 //                      their rubric, one Claude call), record it, and return
 //                      the key and the worked explanation
@@ -58,6 +60,7 @@ import {
 } from "../_shared/polya-rate-limits.ts";
 import { aiBusyResponse, claimAiBudget, estimateEmbeddingUnits, estimateModelUnits } from "../_shared/ai-budget.ts";
 import { readJsonCapped } from "../_shared/read-json-capped.ts";
+import { JsonItems } from "../_shared/json-items.ts";
 import { bytesToBase64, callClaudeJson, type ClaudeJsonResult, type Effort } from "../_shared/claude-json.ts";
 import {
   checkAgreement,
@@ -70,6 +73,7 @@ import {
   type PreparedQuestion,
   questionForChecker,
   QUESTIONS_PER_CALL,
+  type WriterQuestion,
   TOPICS_SCHEMA,
   WRITER_SCHEMA,
   WRITER_SCHEMA_FR,
@@ -149,6 +153,7 @@ interface StudyBody {
   answers?: unknown;
   item_id?: unknown;
   done?: unknown;
+  stream?: unknown;
 }
 
 interface ExamRow {
@@ -267,6 +272,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
           user,
           requireId(body.exam_id, "exam"),
           requireId(body.topic_id, "topic"),
+          body.stream === true,
         );
       case "submit_attempt":
         return await submitAttempt(user.id, requireId(body.question_id, "question"), body.responses);
@@ -405,7 +411,7 @@ async function budgetedCall(
   userId: string,
   inputChars: number,
   call: { maxTokens: number; effort: Effort; timeoutMs: number },
-  args: { system: string; content: unknown[]; schema: Record<string, unknown> },
+  args: { system: string; content: unknown[]; schema: Record<string, unknown>; onText?: (text: string) => void },
 ): Promise<ClaudeJsonResult | "busy"> {
   const units = estimateModelUnits(STUDY_MODEL, inputChars, call.maxTokens);
   if ((await claimAiBudget(service, "anthropic", userId, units)) !== "ok") return "busy";
@@ -418,6 +424,7 @@ async function budgetedCall(
     maxTokens: call.maxTokens,
     effort: call.effort,
     timeoutMs: call.timeoutMs,
+    onText: args.onText,
   });
   if (result.ok) {
     const u = result.usage;
@@ -540,7 +547,13 @@ async function loadTopic(userId: string, examId: string, topicId: string): Promi
   return topicRow as TopicInput;
 }
 
-async function generateQuestions(request: Request, caller: Caller, examId: string, topicId: string): Promise<Response> {
+async function generateQuestions(
+  request: Request,
+  caller: Caller,
+  examId: string,
+  topicId: string,
+  stream: boolean,
+): Promise<Response> {
   const started = Date.now();
   const userId = caller.id;
   const exam = await loadExam(userId, examId);
@@ -553,13 +566,61 @@ async function generateQuestions(request: Request, caller: Caller, examId: strin
     });
   }
 
-  const batch = await writeVerifiedBatch(request, userId, exam, topic, {
-    allowWritten: false,
-    started,
-    serviceCaller: caller.service,
-  });
+  const write = (each?: EachQuestion) =>
+    writeVerifiedBatch(request, userId, exam, topic, {
+      allowWritten: false,
+      started,
+      serviceCaller: caller.service,
+      each,
+    });
+  if (stream) return streamQuestions(write);
+  const batch = await write();
   if (!batch.ok) return batch.response;
   return json({ questions: batch.saved, written: batch.written, kept: batch.saved.length });
+}
+
+type WriteStage = "reading" | "writing" | "checking";
+
+/** Checks and hands over each question as soon as it's written, instead of the batch at the end. */
+interface EachQuestion {
+  onStage: (stage: WriteStage) => void;
+  onSaved: (question: SavedQuestion) => void;
+}
+
+function streamQuestions(write: (each: EachQuestion) => Promise<BatchOutcome>): Response {
+  const encoder = new TextEncoder();
+  let open = true;
+  async function run(controller: ReadableStreamDefaultController<Uint8Array>): Promise<void> {
+    const send = (event: string, data: unknown) => {
+      if (open) controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+    };
+    try {
+      const batch = await write({
+        onStage: (stage) => send("stage", { stage }),
+        onSaved: (question) => send("question", { question }),
+      });
+      if (batch.ok) send("done", { kept: batch.saved.length });
+      else send("error", await batch.response.json());
+    } catch (error) {
+      console.error("[polya-study] error:", error);
+      send("error", { error: UNAVAILABLE_MESSAGE, code: "internal" });
+    }
+    if (open) controller.close();
+  }
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      // The student may leave mid-write; what's written is still checked and saved for next time.
+      const running = run(controller);
+      const { EdgeRuntime } = globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } };
+      EdgeRuntime?.waitUntil(running);
+    },
+    cancel() {
+      open = false;
+    },
+  });
+  return new Response(stream, {
+    headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" },
+  });
 }
 
 interface SavedQuestion {
@@ -584,8 +645,10 @@ async function writeVerifiedBatch(
   userId: string,
   exam: ExamRow,
   topic: TopicInput,
-  options: { allowWritten: boolean; started: number; serviceCaller?: boolean },
+  options: { allowWritten: boolean; started: number; serviceCaller?: boolean; each?: EachQuestion },
 ): Promise<BatchOutcome> {
+  const { each } = options;
+  each?.onStage("reading");
   const context = await examContext(userId, exam);
 
   // Course evidence for the topic (the same retrieval as the tutor). Its
@@ -612,45 +675,13 @@ async function writeVerifiedBatch(
     .order("created_at", { ascending: false })
     .limit(10);
 
-  // 1. Write.
-  const writerSystem = options.allowWritten ? WRITER_SYSTEM_FR : WRITER_SYSTEM;
-  const writerText = writerUserText({
-    exam: context,
-    topic,
-    evidence,
-    formulaSheets: sheetInputs.excerpts,
-    pastExams: pastExcerpts,
-    recentStems: ((recent ?? []) as { stem: string }[]).map((r) => r.stem),
-    count: QUESTIONS_PER_CALL,
-  });
-  const written = await budgetedCall(
-    userId,
-    writerSystem.length + writerText.length + sheetInputs.docChars,
-    WRITER_CALL,
-    {
-      system: writerSystem,
-      content: [...sheetInputs.documents, { type: "text", text: writerText }],
-      schema: options.allowWritten ? WRITER_SCHEMA_FR : WRITER_SCHEMA,
-    },
-  );
-  if (written === "busy") return { ok: false, response: aiBusyResponse({ headers: corsHeaders }) };
-  if (!written.ok) return { ok: false, response: writeFailure("writer", written) };
-  const drafts = parseWriterOutput(written.value) ?? [];
-
-  // 2. Fixed-rule checks on every key.
-  const prepared: PreparedQuestion[] = [];
+  const saved: SavedQuestion[] = [];
   const dropped: string[] = [];
-  for (const draft of drafts.slice(0, QUESTIONS_PER_CALL)) {
-    const result = prepareQuestion(draft, sources.length);
-    if (result.ok) prepared.push(result.question);
-    else dropped.push(result.reason);
-  }
 
-  // 3. An independent solve that never sees the keys.
-  const kept: PreparedQuestion[] = [];
-  if (prepared.length > 0) {
+  /** An independent solve that never sees the keys; what it agrees with is saved. */
+  async function checkAndSave(prepared: PreparedQuestion[]): Promise<Response | null> {
     const remaining = REQUEST_BUDGET_MS - (Date.now() - options.started);
-    if (remaining < 15_000) return { ok: false, response: json({ error: SLOW_MESSAGE, code: "slow" }, 503) };
+    if (remaining < 15_000) return json({ error: SLOW_MESSAGE, code: "slow" }, 503);
     const checkerText = checkerUserText({
       evidence,
       formulaSheets: sheetInputs.excerpts,
@@ -662,23 +693,18 @@ async function writeVerifiedBatch(
       { ...CHECKER_CALL, timeoutMs: Math.min(CHECKER_CALL.timeoutMs, remaining - 5_000) },
       { system: CHECKER_SYSTEM, content: [...sheetInputs.documents, { type: "text", text: checkerText }], schema: CHECKER_SCHEMA },
     );
-    if (checked === "busy") return { ok: false, response: aiBusyResponse({ headers: corsHeaders }) };
-    if (!checked.ok) return { ok: false, response: writeFailure("checker", checked) };
+    if (checked === "busy") return aiBusyResponse({ headers: corsHeaders });
+    if (!checked.ok) return writeFailure("checker", checked);
     const answers = parseCheckerOutput(checked.value) ?? [];
-    prepared.forEach((question, i) => {
+    for (const [i, question] of prepared.entries()) {
       const agreement = checkAgreement(question.keys, answers[i]);
-      if (agreement.agree) {
-        kept.push(question);
-      } else {
-        dropped.push(agreement.reason);
-      }
-    });
+      if (agreement.agree) await save(question);
+      else dropped.push(agreement.reason);
+    }
+    return null;
   }
-  if (dropped.length > 0) console.info(`[polya-study] dropped ${dropped.length}: ${dropped.join(" | ").slice(0, 600)}`);
 
-  // 4. Save what passed.
-  const saved: SavedQuestion[] = [];
-  for (const question of kept) {
+  async function save(question: PreparedQuestion): Promise<void> {
     const { data: row, error } = await service
       .from("polya_practice_questions")
       .insert({
@@ -707,14 +733,81 @@ async function writeVerifiedBatch(
       throw keyError;
     }
     saved.push(row as SavedQuestion);
+    each?.onSaved(row as SavedQuestion);
+  }
+
+  let drafted = 0;
+  let writing = true;
+  let checking = 0;
+  const checks: Promise<Response | null>[] = [];
+
+  /** Fixed-rule checks on every key, then the independent solve for what passes. */
+  function take(drafts: WriterQuestion[]): void {
+    const prepared: PreparedQuestion[] = [];
+    for (const draft of drafts.slice(0, QUESTIONS_PER_CALL - drafted)) {
+      const result = prepareQuestion(draft, sources.length);
+      if (result.ok) prepared.push(result.question);
+      else dropped.push(result.reason);
+    }
+    drafted += drafts.length;
+    if (prepared.length === 0) return;
+    checking++;
+    each?.onStage("checking");
+    checks.push(
+      checkAndSave(prepared)
+        .catch((error) => {
+          console.error("[polya-study] check failed:", error);
+          return json({ error: UNAVAILABLE_MESSAGE, code: "internal" }, 500);
+        })
+        .finally(() => {
+          checking--;
+          if (writing && checking === 0) each?.onStage("writing");
+        }),
+    );
+  }
+
+  const writerSystem = options.allowWritten ? WRITER_SYSTEM_FR : WRITER_SYSTEM;
+  const writerText = writerUserText({
+    exam: context,
+    topic,
+    evidence,
+    formulaSheets: sheetInputs.excerpts,
+    pastExams: pastExcerpts,
+    recentStems: ((recent ?? []) as { stem: string }[]).map((r) => r.stem),
+    count: QUESTIONS_PER_CALL,
+  });
+  const items = new JsonItems();
+  each?.onStage("writing");
+  const written = await budgetedCall(
+    userId,
+    writerSystem.length + writerText.length + sheetInputs.docChars,
+    WRITER_CALL,
+    {
+      system: writerSystem,
+      content: [...sheetInputs.documents, { type: "text", text: writerText }],
+      schema: options.allowWritten ? WRITER_SCHEMA_FR : WRITER_SCHEMA,
+      onText: each && ((text) => {
+        for (const item of items.push(text)) take(parseWriterOutput({ questions: [item] }) ?? []);
+      }),
+    },
+  );
+  writing = false;
+  if (written !== "busy" && written.ok && !each) take(parseWriterOutput(written.value) ?? []);
+  const failed = (await Promise.all(checks)).find((response) => response !== null);
+  if (dropped.length > 0) console.info(`[polya-study] dropped ${dropped.length}: ${dropped.join(" | ").slice(0, 600)}`);
+  // A question that passed its own check stands, whatever happened to the rest.
+  if (saved.length === 0) {
+    if (written === "busy") return { ok: false, response: aiBusyResponse({ headers: corsHeaders }) };
+    if (!written.ok) return { ok: false, response: writeFailure("writer", written) };
+    if (failed) return { ok: false, response: failed };
   }
 
   await trackServer(userId, "study_questions_written", exam.course_id, {
-    written: drafts.length,
+    written: drafted,
     kept: saved.length,
     with_written_parts: options.allowWritten,
   });
-  return { ok: true, saved, written: drafts.length };
+  return { ok: true, saved, written: drafted };
 }
 
 /** Up to three past-exam excerpts on this topic, else each one's opening. */

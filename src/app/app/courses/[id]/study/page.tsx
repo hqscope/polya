@@ -1,18 +1,25 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import CourseHeader from "@/components/course/CourseHeader";
 import ExamForm from "@/components/study/ExamForm";
 import StudyCalendar from "@/components/study/StudyCalendar";
+import NextStepCard from "@/components/study/NextStepCard";
+import StudyNext from "@/components/study/StudyNext";
 import StudySession from "@/components/study/StudySession";
 import TeachBack from "@/components/study/TeachBack";
+import { loadNextStep } from "@/lib/load-next-step";
 import { canTeachBack } from "@/lib/materials";
+import { nextStep } from "@/lib/next-step";
 import { examDateLabel, type CourseFile } from "@/lib/study";
 import { replacedId } from "../../../../../../supabase/functions/_shared/file-replacement.ts";
 
 export const metadata = { title: "Study" };
+
+const summary = "min-h-9 cursor-pointer content-center text-[13px] font-semibold text-accent-ink";
 
 export default async function StudyPage({ params }: { params: Promise<{ id: string }> }) {
   const { user, supabase, outage } = await getAuthenticatedAppUser();
@@ -25,7 +32,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
       supabase.from("polya_courses").select("name").eq("id", id).maybeSingle(),
       supabase
         .from("polya_exams")
-        .select("id, title, exam_date, created_at")
+        .select("id, title, exam_date, plan, created_at")
         .eq("course_id", id)
         .order("created_at", { ascending: false }),
       supabase
@@ -43,12 +50,16 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
   for (const row of (topics ?? []) as { exam_id: string }[]) {
     topicCount.set(row.exam_id, (topicCount.get(row.exam_id) ?? 0) + 1);
   }
-  const examRows = (exams ?? []) as { id: string; title: string; exam_date: string | null }[];
+  const examRows = (exams ?? []) as { id: string; title: string; exam_date: string | null; plan: unknown }[];
   const readings = examRows.length ? [] : (files ?? []).filter(canTeachBack).map(({ id, title }) => ({ id, title }));
   // A new copy still being read is gone once it takes its file's place, and any mark on it too.
   const examFiles: CourseFile[] = (files ?? []).filter((file) => !replacedId(file)).map(({ id, title, status }) => ({ id, title, status }));
-  const anyReady = (files ?? []).some((file) => file.status === "ready");
+  // With no file to practice from, that comes before naming an exam.
+  const filesStep = (files ?? []).some((file) => file.status === "ready") ? null : nextStep({
+    exam: { exam_date: null, plan: null }, today: "", topics: [], attempts: [], due: { count: 0, first: 0 }, mocks: [], files: files ?? [],
+  });
   const examForm = <ExamForm courseId={id} files={examFiles} />;
+  const next = loadNextStep(supabase, examRows, examFiles).then((byDate) => <StudyNext courseId={id} byDate={byDate} />);
   const session = <StudySession key={`${user.id}:${id}`} />;
 
   return (
@@ -60,16 +71,17 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
             <h2 className="text-[21px]">{examRows.length ? "Prepare for an exam" : "Study your course"}</h2>
             <p className="m-0 text-[13px] leading-[1.65] text-ink2">
               {examRows.length ? (
-                "Open an exam to practice. You answer first, then see a worked solution with the pages it comes from."
-              ) : readings.length
-                ? "Try one passage now, or add an exam for practice questions based on your course."
-                : "Add an exam or quiz below for practice questions based on your course."}
+                "You answer first, then see a worked solution with the pages it comes from."
+              ) : filesStep
+                ? "Polya writes practice questions from your own course."
+                : "Add an exam or quiz for practice questions based on your course."}
             </p>
           </div>
 
           {examRows.length > 0 ? (
             <section className="flex flex-col gap-2.5">
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">Your exams</span>
+              <Suspense fallback={<div className="card h-[92px]" aria-hidden />}>{next}</Suspense>
+              <span className="mt-3 text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">Your exams</span>
               <div className="flex flex-col rounded-[9px] border border-line-soft bg-rail px-3.5 py-0.5">
                 {examRows.map((exam) => {
                   const when = examDateLabel(exam.exam_date);
@@ -90,40 +102,47 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
                   );
                 })}
               </div>
-              <StudyCalendar courseId={id} exams={examRows} />
+              <StudyCalendar courseId={id} exams={examRows.map(({ id, title, exam_date }) => ({ id, title, exam_date }))} />
               {session}
             </section>
           ) : (
             <>
-              {readings.length ? (
-                <TeachBack key={`${user.id}:${id}`} courseId={id} userId={user.id} readings={readings} />
-              ) : anyReady ? null : (
-                <div className="text-[13px] leading-relaxed text-ink2">
-                  No files are ready yet.{" "}
-                  <Link href={`/app/courses/${id}/materials`} className="font-semibold text-accent-ink hover:underline">
-                    Add or check your files
-                  </Link>{" "}
-                  first, so practice comes from your course.
-                </div>
+              {filesStep ? (
+                <NextStepCard title={filesStep.title} reason={filesStep.reason} className="card p-4">
+                  <Link href={`/app/courses/${id}/materials`} className="button-primary min-h-10">{filesStep.action}</Link>
+                </NextStepCard>
+              ) : (
+                <section className="flex flex-col gap-3">
+                  <h3 className="text-[15.5px] tracking-[-0.015em]">What are you studying for?</h3>
+                  {examForm}
+                </section>
               )}
-              {session}
+              <div className="flex flex-col gap-2 border-t border-line pt-3">
+                {readings.length ? (
+                  <details>
+                    <summary className={summary}>Teach back a reading</summary>
+                    <div className="pt-1 pb-3">
+                      <TeachBack key={`${user.id}:${id}`} courseId={id} userId={user.id} readings={readings} />
+                    </div>
+                  </details>
+                ) : null}
+                {filesStep ? (
+                  <details>
+                    <summary className={summary}>Add an exam now</summary>
+                    <div className="pt-1 pb-3">{examForm}</div>
+                  </details>
+                ) : null}
+                {session}
+              </div>
             </>
           )}
 
           {examRows.length > 0 ? (
             <details className="border-t border-line pt-3">
-              <summary className="min-h-11 cursor-pointer content-center text-[13px] font-semibold text-accent-ink">Add another exam</summary>
+              <summary className={summary}>Add another exam</summary>
               <div className="pt-3">{examForm}</div>
             </details>
-          ) : (
-            <section className="flex flex-col gap-3 border-t border-line pt-6">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">New exam</span>
-                <h3 className="text-[15.5px] tracking-[-0.015em]">What are you studying for?</h3>
-              </div>
-              {examForm}
-            </section>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

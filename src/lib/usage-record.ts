@@ -1,6 +1,7 @@
 // "How I used Polya": saved conversations and practice as a page to print.
 
 import { parseEventMeta, parseSegments, type CoachSegment, type EventMeta } from "../../supabase/functions/_shared/coach-blocks.ts";
+import type { PolicyMode } from "../../supabase/functions/_shared/prompts.ts";
 import { imagesFromMeta } from "../../supabase/functions/_shared/chat-images.ts";
 import { normalizeMode, studyRulesFor } from "../../supabase/functions/_shared/study-rules.ts";
 import { storedVisuals } from "../../supabase/functions/_shared/visual-turn.ts";
@@ -22,8 +23,8 @@ export interface MessageRow {
   created_at: string;
 }
 
-/** `note` names something shown that can't be printed. */
-export type ReplyPart = { kind: "text" | "note"; text: string };
+/** `text` is Polya's own words, `question` a practice question, and `note` something else it gave. */
+export type ReplyPart = { kind: "text" | "question" | "note"; text: string };
 
 export type RecordTurn =
   | { id: string; by: "student"; at: string; text: string; photos: string[] }
@@ -61,7 +62,7 @@ function coachPart(segment: CoachSegment): ReplyPart[] {
   const { block } = segment;
   switch (block.type) {
     case "question":
-      return [{ kind: "text", text: `Practice question: ${block.question.stem}` }];
+      return [{ kind: "question", text: `Practice question: ${block.question.stem}` }];
     case "error_logged":
       return [{ kind: "note", text: `Added to my mistakes: ${block.error.what}` }];
     case "plan":
@@ -95,11 +96,29 @@ export function recordTurns(rows: readonly MessageRow[]): RecordTurn[] {
   });
 }
 
-/** Each study mode a conversation's replies followed, in order. */
-export function modesUsed(turns: readonly RecordTurn[]): string[] {
+const MODE_RULE: Record<PolicyMode, string> = {
+  open: "full answers allowed when I ask",
+  guided: "hints and steps first, and a full solution only after I show my own attempt",
+  practice: "I answer first, and help is one step at a time",
+  review: "full worked solutions allowed",
+};
+
+/** Each study mode a conversation's replies followed, in order, with what it lets Polya do. */
+export function modesUsed(turns: readonly RecordTurn[]): { label: string; rule: string }[] {
   return turns
-    .flatMap((turn) => (turn.by === "polya" && turn.mode ? [studyRulesFor(normalizeMode(turn.mode)).label] : []))
-    .filter((mode, i, all) => mode !== all[i - 1]);
+    .flatMap((turn) => (turn.by === "polya" && turn.mode ? [normalizeMode(turn.mode)] : []))
+    .filter((mode, i, all) => mode !== all[i - 1])
+    .map((mode) => ({ label: studyRulesFor(mode).label, rule: MODE_RULE[mode] }));
+}
+
+/** "Guided (what it allows), then Open (…)". A rule is spelled out the first time only. */
+export function modesLine(turns: readonly RecordTurn[]): string {
+  const said = new Set<string>();
+  return modesUsed(turns).map(({ label, rule }) => {
+    if (said.has(label)) return label;
+    said.add(label);
+    return `${label} (${rule})`;
+  }).join(", then ");
 }
 
 export interface PracticeQuestionRow {
@@ -170,14 +189,87 @@ export function practiceRecords({ exams, questions, attempts }: {
   });
 }
 
+interface SavedWork {
+  conversations: readonly RecordConversation[];
+  practice: readonly PracticeRecord[];
+}
+
+/** What happened from one date to another (YYYY-MM-DD, either can be empty). A reply stays with its question. */
+export function inDates({ conversations, practice }: SavedWork, { from, to }: { from: string; to: string }, dateOf: (at: string) => string) {
+  const within = (at: string) => (!from || dateOf(at) >= from) && (!to || dateOf(at) <= to);
+  return {
+    conversations: conversations.flatMap((conversation) => {
+      let keep = within(conversation.at);
+      const turns = conversation.turns.filter((turn) => {
+        if (turn.by !== "polya") keep = within(turn.at);
+        return keep;
+      });
+      return turns.length ? [{ ...conversation, turns }] : [];
+    }),
+    practice: practice.flatMap((exam) => {
+      const questions = exam.questions.flatMap((question) => {
+        const tries = question.tries.filter((attempt) => within(attempt.at));
+        return tries.length ? [{ ...question, tries }] : [];
+      });
+      return questions.length ? [{ ...exam, questions }] : [];
+    }),
+  };
+}
+
+/** Stands in for a reply left out of the page that cited nothing. */
+export const REPLY_UNCITED = "Polya replied. No course sources cited.";
+
+/** The page as plain text, to paste into a document or a form. */
+export function recordText({ conversations, practice, readings, course, intro, omits, replies, zone }: SavedWork & {
+  readings: readonly { title: string; at: number }[];
+  course: string;
+  intro: string;
+  omits: string;
+  /** Include Polya's replies word for word. */
+  replies: boolean;
+  zone: ReturnType<typeof recordZone>;
+}): string {
+  const turnText = (turn: RecordTurn): string[] => {
+    if (turn.by === "event") return [`${turn.text} (${zone.time(turn.at)})`];
+    if (turn.by === "student") {
+      const photos = turn.photos.length ? `[${turn.photos.length} photo${turn.photos.length === 1 ? "" : "s"}]` : "";
+      return [`Me, ${zone.time(turn.at)}: ${[turn.text.trim(), photos].filter(Boolean).join(" ")}`];
+    }
+    const given = turn.parts.filter((part) => replies || part.kind !== "text").map((part) => part.text);
+    const cited = turn.sources.map(({ n, label }) => `[${n}] ${label}`).join("; ");
+    if (given.length === 0 && !cited) return [REPLY_UNCITED];
+    return [...given.map((text) => `Polya: ${text}`), ...(cited ? [`From my course: ${cited}`] : [])];
+  };
+  return [
+    `How I used Polya\n${course}`,
+    intro,
+    ...conversations.map(({ title, turns }) => {
+      const modes = modesLine(turns);
+      return [title, ...(modes ? [`Study mode: ${modes}`] : []), ...turns.flatMap(turnText)].join("\n");
+    }),
+    ...practice.map(({ title, questions }) => [
+      `Practice: ${title}`,
+      ...questions.flatMap(({ stem, tries }, i) => [
+        `${i + 1}. ${stem}`,
+        ...tries.map((attempt) => `My answer, ${zone.time(attempt.at)} (${attempt.score}): ${attempt.answers.join(" / ")}`),
+      ]),
+    ].join("\n")),
+    ...(readings.length ? [["Readings I opened", ...readings.map(({ title, at }) => `${title}, ${zone.time(at)}`)].join("\n")] : []),
+    omits,
+  ].filter(Boolean).join("\n\n");
+}
+
 /** Dates and times as they read in one time zone. */
 export function recordZone(timeZone: string) {
   const day = new Intl.DateTimeFormat("en-US", { timeZone, dateStyle: "medium" });
   const time = new Intl.DateTimeFormat("en-US", { timeZone, dateStyle: "medium", timeStyle: "short" });
   const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longGeneric" })
     .formatToParts().find((part) => part.type === "timeZoneName")!.value;
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone });
   return {
     name,
+    /** YYYY-MM-DD */
+    date: (at: string | number) => date.format(new Date(at)),
     day: (at: string | number) => day.format(new Date(at)),
     // Browsers put a narrow no-break space before AM and PM; some print fonts lack it.
     time: (at: string | number) => time.format(new Date(at)).replace("\u202f", " "),

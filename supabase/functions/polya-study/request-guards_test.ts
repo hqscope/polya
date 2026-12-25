@@ -227,6 +227,105 @@ Deno.test("a key that doesn't evaluate never reaches the checker", async () => {
   assertEquals(names(calls).filter((n) => n === "claude").length, 1);
 });
 
+// --- one question at a time ----------------------------------------------------
+
+const SECOND_QUESTION = { ...DIE_QUESTION, stem: "A fair die is rolled 4 times." };
+const AGREES = claudeReply({ answers: [{ problem: "", parts: [{ answer_expr: "1 - 125/216", choices: [] }] }] });
+const STREAM = { ...GENERATE, stream: true };
+
+/** A writer reply that arrives in pieces; each `gate` holds back what follows it. */
+function writerStream(pieces: (string | Promise<unknown>)[], stop: string | null = "end_turn"): Response {
+  const encoder = new TextEncoder();
+  const event = (data: unknown) => encoder.encode(`data: ${JSON.stringify(data)}\n\n`);
+  return new Response(new ReadableStream({
+    async start(controller) {
+      controller.enqueue(event({ type: "message_start", message: { usage: { input_tokens: 100 } } }));
+      controller.enqueue(event({ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }));
+      for (const piece of pieces) {
+        if (typeof piece === "string") controller.enqueue(event({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: piece } }));
+        else await piece;
+      }
+      if (stop) controller.enqueue(event({ type: "message_delta", delta: { stop_reason: stop }, usage: { output_tokens: 50 } }));
+      controller.close();
+    },
+  }));
+}
+
+async function* sseEvents(response: Response) {
+  let buffer = "";
+  for await (const text of response.body!.pipeThrough(new TextDecoderStream())) {
+    buffer += text;
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop()!;
+    for (const block of blocks) {
+      const [event, data] = block.split("\n");
+      yield { event: event!.slice(7), data: JSON.parse(data!.slice(6)) };
+    }
+  }
+}
+
+Deno.test("the first question reaches the student while the second is still being written", async () => {
+  const gate = Promise.withResolvers<void>();
+  const [first, second] = [DIE_QUESTION, SECOND_QUESTION].map((q) => JSON.stringify(q));
+  const calls = backend({
+    claude: [
+      writerStream([`{"questions":[${first}`, gate.promise, `,${second}]}`]),
+      AGREES.clone(),
+      claudeReply({ answers: [{ problem: "", parts: [{ answer_expr: "0.9", choices: [] }] }] }),
+    ],
+  });
+  const response = await handler(post(STREAM));
+  assertEquals(response.headers.get("content-type"), "text/event-stream");
+  const events: { event: string; data: { stage?: string; question?: { stem: string }; kept?: number } }[] = [];
+  for await (const event of sseEvents(response)) {
+    events.push(event);
+    if (event.event === "question") gate.resolve();
+  }
+  assertEquals(events.map(({ event, data }) => data.stage ?? event), ["reading", "writing", "checking", "question", "writing", "checking", "done"]);
+  assertEquals(events[3]!.data.question!.stem, DIE_QUESTION.stem);
+  assertEquals(events.at(-1)!.data.kept, 1);
+  assertEquals(names(calls).filter((n) => n === "claude").length, 3);
+  assert(!JSON.stringify(events).includes("Complement:"), "the worked solution stays on the server");
+  assert(!JSON.stringify(events).includes("answer_expr"));
+});
+
+Deno.test("a question that was already checked is kept when the rest of the writing is cut off", async () => {
+  const calls = backend({ claude: [writerStream([`{"questions":[${JSON.stringify(DIE_QUESTION)},{"stem":"A f`], "max_tokens"), AGREES.clone()] });
+  const events = await Array.fromAsync(sseEvents(await handler(post(STREAM))));
+  assertEquals(events.at(-1), { event: "done", data: { kept: 1 } });
+  assertEquals(names(calls).filter((n) => n === "POST polya_practice_keys").length, 1);
+});
+
+Deno.test("a streamed request still refuses a spent limit up front, and names a failure in the stream", async () => {
+  backend({ dailyTotal: 99 });
+  const refused = await handler(post(STREAM));
+  assertEquals(refused.status, 429);
+  await refused.body?.cancel();
+
+  backend({ budget: "deny" });
+  let events = await Array.fromAsync(sseEvents(await handler(post(STREAM))));
+  assertEquals(events.at(-1)!.event, "error");
+  assertEquals(events.at(-1)!.data.code, "busy");
+
+  backend({ claude: [writerStream([], "refusal")] });
+  events = await Array.fromAsync(sseEvents(await handler(post(STREAM))));
+  assertEquals(events.at(-1)!.data.code, "declined");
+});
+
+Deno.test("closing the page mid-write still saves the question", async () => {
+  const kept: Promise<unknown>[] = [];
+  Object.assign(globalThis, { EdgeRuntime: { waitUntil: (work: Promise<unknown>) => kept.push(work) } });
+  const gate = Promise.withResolvers<void>();
+  const calls = backend({ claude: [writerStream([gate.promise, JSON.stringify({ questions: [DIE_QUESTION] })]), AGREES.clone()] });
+  const response = await handler(post(STREAM));
+  await response.body!.cancel();
+  gate.resolve();
+  Reflect.deleteProperty(globalThis, "EdgeRuntime");
+  assertEquals(kept.length, 1, "the function is kept running until the writing is done");
+  await Promise.all(kept);
+  assertEquals(names(calls).filter((n) => n === "POST polya_practice_keys").length, 1);
+});
+
 Deno.test("a declined or failed writer call is a friendly error", async () => {
   backend({ claude: [jsonResponse({ stop_reason: "refusal", stop_details: { category: "bio" }, content: [] })] });
   let response = await handler(post(GENERATE));

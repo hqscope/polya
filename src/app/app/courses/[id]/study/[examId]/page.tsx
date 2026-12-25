@@ -85,13 +85,13 @@ export default async function ExamPage({
   searchParams,
 }: {
   params: Promise<{ id: string; examId: string }>;
-  searchParams: Promise<{ review?: string | string[]; answer?: string | string[] }>;
+  searchParams: Promise<{ review?: string | string[]; answer?: string | string[]; practice?: string | string[] }>;
 }) {
   const { user, supabase, outage } = await getAuthenticatedAppUser();
   if (outage) throw new Error("auth-outage");
   if (!user) return redirectToLogin();
   const { id, examId } = await params;
-  const { review, answer } = await searchParams;
+  const { review, answer, practice } = await searchParams;
   const answerId = isRecordId(answer) ? answer : undefined;
 
   const [course, exam, topics, questions, attempts, marks, files, thread, errors, mocks, policy] = await Promise.all([
@@ -182,6 +182,7 @@ export default async function ExamPage({
         initialMessageId={answerId}
         reviewMockId={reviewMockId}
         startReview={startReview}
+        startTopicId={isRecordId(practice) ? practice : null}
       />
     </div>
   );

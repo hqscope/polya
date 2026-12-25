@@ -7,7 +7,7 @@
 //
 // No Deno globals: the caller passes the key, and `readJsonReply` (the part
 // worth testing) is pure.
-import type { StreamUsage } from "./anthropic-stream.ts";
+import { readSse, TurnAccumulator, type StreamUsage } from "./anthropic-stream.ts";
 
 export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
 
@@ -24,6 +24,8 @@ export interface ClaudeJsonRequest {
   maxTokens: number;
   effort: Effort;
   timeoutMs: number;
+  /** Streams the reply, handing over its text as it arrives. */
+  onText?: (text: string) => void;
   fetchImpl?: typeof fetch;
 }
 
@@ -107,6 +109,7 @@ export async function callClaudeJson(request: ClaudeJsonRequest): Promise<Claude
           format: { type: "json_schema", schema: request.schema },
         },
         messages: [{ role: "user", content: request.content }],
+        ...(request.onText ? { stream: true } : {}),
       }),
     });
     if (!response.ok) {
@@ -116,7 +119,15 @@ export async function callClaudeJson(request: ClaudeJsonRequest): Promise<Claude
         : "http";
       return { ok: false, failure, detail: `${response.status} ${detail}` };
     }
-    return readJsonReply(await response.json());
+    if (!request.onText) return readJsonReply(await response.json());
+    const turn = new TurnAccumulator();
+    for await (const event of readSse(response.body!)) {
+      const { text } = turn.onEvent(event);
+      if (text) request.onText(text);
+    }
+    const { content, stopReason, usage, error } = turn.result();
+    if (error) return { ok: false, failure: "overloaded", detail: error };
+    return readJsonReply({ content, stop_reason: stopReason, usage });
   } catch (error) {
     if (controller.signal.aborted) return { ok: false, failure: "timeout", detail: `over ${request.timeoutMs} ms` };
     return { ok: false, failure: "http", detail: error instanceof Error ? error.message : String(error) };

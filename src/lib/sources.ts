@@ -1,4 +1,5 @@
 import { isDocumentText } from "../../supabase/functions/_shared/upload-checks.ts";
+import type { TutorSource } from "./sse.ts";
 
 // Shared presentation mapping for polya_sources.status values.
 
@@ -54,4 +55,20 @@ export function sourceKindLabel(kind: string, origin?: string): string {
   if (badge === "pdf") return "PDF";
   if (kind.startsWith("transcript_") && badge !== "video" && badge !== "document") return "Transcript";
   return badge.charAt(0).toUpperCase() + badge.slice(1);
+}
+
+/** A whole file, for the viewer that opens citations. */
+export function fileSource(sourceId: string, title: string): TutorSource {
+  return {
+    n: 0,
+    unit_id: "",
+    source_id: sourceId,
+    title,
+    unit_type: "document",
+    page_start: 1,
+    page_end: null,
+    t_start_ms: null,
+    t_end_ms: null,
+    snippet: "",
+  };
 }
