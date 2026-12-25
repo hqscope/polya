@@ -63,10 +63,9 @@ export default function AppPreview() {
               <p className="m-0 text-[12px] leading-[1.65] text-ink">
                 I won&apos;t hand you this one, but your lecture has the way
                 in. It gives each genotype its own share of the population
-                <span className="mx-0.5 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded bg-accent-soft px-[3px] align-[2px] text-[9.5px] font-bold text-accent-ink">
+                <span className="mr-px ml-0.5 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded bg-accent-soft px-[3px] align-[2px] text-[9.5px] font-bold text-accent-ink">
                   1
-                </span>
-                . Which share is the 9%, and which one are you looking for?
+                </span>. Which share is the 9%, and which one are you looking for?
               </p>
             </div>
             <div className="flex items-center gap-2 rounded-[9px] border border-line px-[9px] py-[7px]">

@@ -38,7 +38,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Is using Polya cheating?",
     answer:
-      "Polya is built for learning, not shortcuts. It teaches through problems instead of finishing them, cites the course materials it uses so you can check them, and follows the study mode you choose for each course. What counts as permitted help is always your instructor’s call — check your syllabus.",
+      "Polya is built for learning, not shortcuts. It teaches through problems instead of finishing them, cites the course materials it uses so you can check them, and follows the study mode you choose for each course. What counts as permitted help is always your instructor’s call, so check your syllabus.",
   },
   {
     question: "Where do Polya’s answers come from?",

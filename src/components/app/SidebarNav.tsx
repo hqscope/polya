@@ -18,7 +18,7 @@ function NavItem({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`shrink-0 truncate rounded-md border px-2.5 py-1.5 text-[13px] leading-[1.45] font-medium ${
+      className={`tap shrink-0 content-center truncate rounded-md border px-2.5 py-1.5 text-[13px] leading-[1.45] font-medium ${
         active
           ? "border-line bg-surface text-ink shadow-card"
           : "border-transparent text-ink2 hover:bg-line-soft hover:text-ink"

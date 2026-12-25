@@ -48,7 +48,7 @@ export function AppAppearance({ initial, children }: { initial: Appearance; chil
 
   return (
     <AppearanceContext.Provider value={{ appearance, choose, temporary }}>
-      <div data-polya-appearance={appearance} className="flex h-dvh flex-col overflow-hidden bg-bg text-ink md:flex-row print:block print:h-auto print:overflow-visible">
+      <div data-polya-appearance={appearance} className="relative flex h-dvh flex-col overflow-clip bg-bg text-ink md:flex-row print:block print:h-auto print:overflow-visible">
         {children}
       </div>
     </AppearanceContext.Provider>

@@ -80,7 +80,7 @@ export default function RefreshMaterials({ canvasCourseId, connectionId }: Props
           type="button"
           onClick={handleRefresh}
           disabled={checking}
-          className="shrink-0 self-start rounded-lg border border-line bg-surface px-3 py-1.5 text-[12.5px] font-semibold whitespace-nowrap text-ink hover:border-ink3 hover:bg-rail disabled:cursor-default disabled:opacity-60"
+          className="tap shrink-0 self-start rounded-lg border border-line bg-surface px-3 py-1.5 text-[12.5px] font-semibold whitespace-nowrap text-ink hover:border-ink3 hover:bg-rail disabled:cursor-default disabled:opacity-60"
         >
           {checking ? "Checking Canvas…" : "Check for updates"}
         </button>

@@ -21,12 +21,12 @@ export default function MarketingFooter() {
       <div className="mx-auto flex max-w-[1120px] flex-col gap-2.5 px-7 pt-7 pb-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Logo size={14} />
-          <div className="flex flex-wrap items-center gap-[18px]">
+          <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2 pointer-coarse:gap-y-0">
             {FOOTER_LINKS.map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
-                className="text-[12.5px] text-ink3 hover:text-ink"
+                className="tap inline-flex items-center text-[12.5px] text-ink3 hover:text-ink"
               >
                 {label}
               </Link>

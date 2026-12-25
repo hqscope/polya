@@ -17,7 +17,7 @@ const NAV_LINKS = [
 // button, since there's no visible way to reach them below that breakpoint
 // otherwise. Sign in and Get started both lead to the same place (there's no
 // separate signup), so the header shows one CTA.
-export default function MarketingHeader() {
+export default function MarketingHeader({ wide = false }: { wide?: boolean }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -35,7 +35,7 @@ export default function MarketingHeader() {
 
   return (
     <header className="sticky top-0 z-10 border-b border-line-soft bg-bg">
-      <div className="relative mx-auto flex h-[58px] max-w-[1120px] items-center gap-9 px-7">
+      <div className={`relative mx-auto flex h-[58px] items-center gap-9 ${wide ? "px-4 sm:px-[18px]" : "max-w-[1120px] px-7"}`}>
         <Logo />
         <nav className="hidden items-center gap-[22px] sm:flex">
           {NAV_LINKS.map(({ href, label }) => (
@@ -48,14 +48,14 @@ export default function MarketingHeader() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-[18px]">
+        <div className="ml-auto flex items-center gap-[18px] max-sm:gap-1.5">
           <button
             ref={buttonRef}
             type="button"
             aria-expanded={open}
             aria-controls={open ? panelId : undefined}
             onClick={() => setOpen((value) => !value)}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-ink2 hover:text-ink sm:hidden"
+            className="tap flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] text-ink2 hover:text-ink sm:hidden"
           >
             <span className="sr-only">Menu</span>
             <svg aria-hidden="true" viewBox="0 0 18 18" className="h-[18px] w-[18px]">
@@ -92,7 +92,7 @@ export default function MarketingHeader() {
                   key={href}
                   href={href}
                   onClick={() => setOpen(false)}
-                  className="rounded-[7px] px-3 py-2.5 text-[13px] font-medium text-ink2 hover:bg-rail hover:text-ink"
+                  className="tap content-center rounded-[7px] px-3 py-2.5 text-[13px] font-medium text-ink2 hover:bg-rail hover:text-ink"
                 >
                   {label}
                 </Link>

@@ -50,9 +50,11 @@ export default async function ConnectPage({
         <div className="flex flex-col gap-1.5 border-b border-line pb-[18px]">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="text-[21px]">Add a course</h1>
-            <Link href="/app" className="text-[12.5px] font-medium text-ink2 underline-offset-2 hover:underline">
-              {courses.length ? "My courses" : "Back to welcome"}
-            </Link>
+            {courses.length ? null : (
+              <Link href="/app" className="tap text-[12.5px] font-medium text-ink2 underline-offset-2 hover:underline">
+                Back to welcome
+              </Link>
+            )}
           </div>
           {method === "website" || method === "files" ? (
             <p className="m-0 text-[13px] leading-[1.65] text-ink2">

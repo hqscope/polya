@@ -972,7 +972,7 @@ export default function CoachView(props: Props) {
             }}
             className="button-secondary h-7 cursor-pointer rounded-md px-2.5 text-[12px] lg:hidden"
           >
-            Plan &amp; progress
+            <span>Plan<span className="max-sm:sr-only"> &amp; progress</span></span>
           </button>
         </div>
       </div>

@@ -434,7 +434,7 @@ export function QuickReplies({
           type="button"
           disabled={disabled}
           onClick={() => onPick(reply)}
-          className="h-[28px] shrink-0 snap-start cursor-pointer rounded-full border border-line bg-surface px-3 text-[12px] font-medium text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
+          className="tap h-[28px] shrink-0 snap-start cursor-pointer rounded-full border border-line bg-surface px-3 text-[12px] font-medium text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
         >
           {reply}
         </button>

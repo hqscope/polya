@@ -52,7 +52,7 @@ export default function MobileNav({
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpenOn(open ? null : pathname)}
-        className="flex h-9 min-w-0 max-w-[65%] cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink shadow-card"
+        className="hit flex h-9 min-w-0 max-w-[65%] cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink shadow-card"
       >
         <span className="truncate">{currentPlaceLabel(pathname, courses)}</span>
         <span className="sr-only">, menu</span>

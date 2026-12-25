@@ -89,7 +89,7 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
   const review = row.status === "submitted" ? await loadReview(supabase, row, id) : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col max-md:has-[[data-mock-running]]:[&>header]:hidden">
       <CourseHeader courseId={id} courseName={course.data.name} />
       <MockRunner
         courseId={id}

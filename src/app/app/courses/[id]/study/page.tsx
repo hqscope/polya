@@ -59,7 +59,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
     exam: { exam_date: null, plan: null }, today: "", topics: [], attempts: [], due: { count: 0, first: 0 }, mocks: [], files: files ?? [],
   });
   const examForm = <ExamForm courseId={id} files={examFiles} />;
-  const next = loadNextStep(supabase, examRows, examFiles).then((byDate) => <StudyNext courseId={id} byDate={byDate} />);
+  const next = loadNextStep(supabase, examRows, examFiles).then((byDate) => <StudyNext courseId={id} byDate={byDate} named={examRows.length > 1} />);
   const session = <StudySession key={`${user.id}:${id}`} />;
 
   return (
@@ -90,7 +90,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
                     <Link
                       key={exam.id}
                       href={`/app/courses/${id}/study/${exam.id}`}
-                      className="flex items-center justify-between gap-3.5 border-b border-line-soft py-[11px] last:border-b-0 hover:text-ink"
+                      className="flex items-center justify-between gap-3.5 border-b border-line-soft py-3 last:border-b-0 hover:text-ink"
                     >
                       <span className="min-w-0 truncate text-[13.5px] font-semibold">{exam.title}</span>
                       <span className="shrink-0 text-[11.5px] text-ink3">

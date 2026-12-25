@@ -42,12 +42,13 @@ export function remainingMs(dueAt: string, skewMs: number, now: number): number 
   return Math.max(0, due - (now + skewMs));
 }
 
-// Shorter than the 30 seconds before the report calls a mock late.
-const BLANK_WAIT = 20_000;
-
-/** The first copy handed in is the one graded, so a page with no answers gives another device time to send some. */
-export function timeToHandIn(dueAt: string, skewMs: number, now: number, answered: number): boolean {
-  return remainingMs(dueAt, skewMs, answered > 0 ? now : now - BLANK_WAIT) <= 0;
+/**
+ * What a page does once the clock runs out. The first copy handed in is the one
+ * graded, so a blank page asks: the answers may be on another device.
+ */
+export function timeUp(questions: readonly MockQuestion[], draft: MockDraft, leftMs: number): "hand_in" | "ask" | null {
+  if (leftMs > 0 || questions.length === 0) return null;
+  return questions.every((question) => isBlank(question, draft)) ? "ask" : "hand_in";
 }
 
 /** "4:05", or "1:02:09" past an hour. Rounds up so 0:00 means time's up. */

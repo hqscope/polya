@@ -22,7 +22,7 @@ export default async function TryPage() {
   const lecture = await readFile(join(process.cwd(), "fixtures/demo-course/pages/lecture-15-hardy-weinberg.html"), "utf8");
   return (
     <div data-polya-appearance="device" className="flex h-dvh min-h-[480px] flex-col bg-bg text-ink">
-      <MarketingHeader />
+      <MarketingHeader wide />
       <SampleChat lecture={stripHtmlToText(lecture)} />
     </div>
   );

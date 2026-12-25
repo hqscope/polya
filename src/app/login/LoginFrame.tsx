@@ -144,8 +144,8 @@ export default function LoginFrame({ nextPath, email = false, outage, problem, c
           )}
         </div>
         <footer className="flex justify-center gap-6 text-[12px] font-medium">
-          <a href="/privacy" className="inline-flex min-h-6 items-center text-ink2 underline-offset-4 hover:underline">Privacy</a>
-          <a href="/terms" className="inline-flex min-h-6 items-center text-ink2 underline-offset-4 hover:underline">Terms</a>
+          <a href="/privacy" className="tap inline-flex min-h-6 items-center justify-center text-ink2 underline-offset-4 hover:underline">Privacy</a>
+          <a href="/terms" className="tap inline-flex min-h-6 items-center justify-center text-ink2 underline-offset-4 hover:underline">Terms</a>
         </footer>
       </div>
     </main>

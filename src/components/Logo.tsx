@@ -43,7 +43,7 @@ export default function Logo({
     <Link
       href={href}
       aria-label="Polya"
-      className={`inline-flex shrink-0 items-center text-ink hover:text-ink ${className}`}
+      className={`tap inline-flex shrink-0 items-center text-ink hover:text-ink ${className}`}
     >
       <PolyaWordmark size={size} />
     </Link>

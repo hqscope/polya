@@ -71,7 +71,7 @@ export default function CourseCard({ course, pinned, onPin }: {
           deleting ? "pointer-events-none opacity-50" : ""
         }`}
       >
-        {course.meta ? <span className="pr-9 font-mono text-[10.5px] text-ink3 wrap-anywhere">{course.meta}</span> : null}
+        {course.meta ? <span className="pr-9 text-[11.5px] text-ink3 wrap-anywhere">{course.meta}</span> : null}
         <div className="flex pr-9 flex-wrap items-center gap-x-2 gap-y-1">
           <h2 className="text-[15.5px] tracking-[-0.015em] wrap-anywhere">{course.name}</h2>
           {course.modeLabel ? (
@@ -131,7 +131,7 @@ export default function CourseCard({ course, pinned, onPin }: {
                   type="button"
                   disabled={deleting}
                   onClick={handleDelete}
-                  className="flex-1 cursor-pointer rounded-md bg-danger px-2 py-1.5 text-[12px] font-semibold text-bg hover:opacity-90 disabled:opacity-60"
+                  className="tap flex-1 cursor-pointer rounded-md bg-danger px-2 py-1.5 text-[12px] font-semibold text-bg hover:opacity-90 disabled:opacity-60"
                 >
                   {deleting ? "Deleting…" : "Delete"}
                 </button>
@@ -143,7 +143,7 @@ export default function CourseCard({ course, pinned, onPin }: {
                     setConfirming(false);
                     setError(null);
                   }}
-                  className="cursor-pointer rounded-md border border-line px-2.5 py-1.5 text-[12px] font-medium text-ink2 hover:bg-line-soft"
+                  className="tap cursor-pointer rounded-md border border-line px-2.5 py-1.5 text-[12px] font-medium text-ink2 hover:bg-line-soft"
                 >
                   Cancel
                 </button>
@@ -153,14 +153,14 @@ export default function CourseCard({ course, pinned, onPin }: {
             <>
               {onPin ? (
                 <button type="button" onClick={() => { closeMenu(); options.current?.focus(); onPin(!pinned); }}
-                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] font-medium hover:bg-line-soft">
+                  className="tap flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] font-medium hover:bg-line-soft">
                   <Pin aria-hidden size={14} /> {pinned ? "Unpin course" : "Pin to the top"}
                 </button>
               ) : null}
               <button
                 type="button"
                 onClick={() => setConfirming(true)}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] font-medium text-danger hover:bg-line-soft"
+                className="tap flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] font-medium text-danger hover:bg-line-soft"
               >
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
                   <path d="M2.5 4h11M6 4V2.5h4V4M12.5 4l-.6 9a1 1 0 0 1-1 .9H5.1a1 1 0 0 1-1-.9L3.5 4M6.5 7v4M9.5 7v4" strokeLinecap="round" strokeLinejoin="round" />

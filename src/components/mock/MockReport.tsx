@@ -25,6 +25,8 @@ interface Props {
   initialFlags?: readonly string[];
   /** Another device handed in first, with different answers from the ones just sent. */
   otherAnswers?: boolean;
+  /** Opened in place of the mock just handed in, so reading starts here. */
+  arriving?: boolean;
 }
 
 function gradedFor(question: ReviewQuestion): GradedAttempt | null {
@@ -54,13 +56,14 @@ function outcome(question: ReviewQuestion): { label: string; good: boolean } {
 // A handed-in mock: the score, how each topic went and what to do next, and
 // every question with its worked solution. "Review with Polya" hands the
 // report to the exam coach.
-export default function MockReport({ courseId, examId, mockId, title, minutes, review, topics, initialFlags = [], otherAnswers = false }: Props) {
+export default function MockReport({ courseId, examId, mockId, title, minutes, review, topics, initialFlags = [], otherAnswers = false, arriving = false }: Props) {
   const { report } = review;
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const [topic, setTopic] = useState<string | null>(null);
   const [filter, setFilter] = useState<ReviewFilter>("all");
   const [flags, setFlags] = useState<ReadonlySet<string>>(() => new Set(initialFlags));
   const [retries, setRetries] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const reportHeading = useRef<HTMLHeadingElement>(null);
   const questionsHeading = useRef<HTMLHeadingElement>(null);
   const returning = useRef(false);
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
@@ -79,6 +82,10 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
     questionsHeading.current?.focus({ preventScroll: true });
     questionsHeading.current?.scrollIntoView({ block: "start" });
   }
+
+  useEffect(() => {
+    if (arriving) reportHeading.current?.focus({ preventScroll: true });
+  }, [arriving]);
 
   useEffect(() => {
     if (!retry && returning.current) {
@@ -131,7 +138,7 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
         <div className="mx-auto flex max-w-[720px] flex-col gap-7 px-5 pt-9 pb-14 sm:px-8">
           <header className="flex flex-col gap-2 border-b border-line pb-5">
             <p className="eyebrow m-0">Mock exam report</p>
-            <h2 className="text-[21px]">{title}</h2>
+            <h2 ref={reportHeading} tabIndex={-1} className="text-[21px] outline-none">{title}</h2>
             <p className="m-0 text-[28px] font-semibold tabular-nums tracking-[-0.02em]">
               {Math.round(report.score * 100)}%{" "}
               <span className="text-[15px] font-normal text-ink2">
@@ -160,7 +167,7 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
                   Retry missed questions ({eligible.length})
                 </button>
               ) : null}
-              <Link href={examHref} className="inline-flex min-h-8 grow items-center justify-center px-2 text-[13px] font-medium hover:underline sm:grow-0">
+              <Link href={examHref} className="tap inline-flex min-h-8 items-center text-[13px] font-medium hover:underline sm:px-2">
                 Back to the exam
               </Link>
             </div>
@@ -188,7 +195,7 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
                     {report.per_topic.map((row) => {
                       const fraction = row.possible > 0 ? row.earned / row.possible : 0;
                       return (
-                        <tr key={row.topic_id} className="border-t border-line-soft align-top">
+                        <tr key={row.topic_id} className="border-t border-line-soft max-sm:align-top">
                           <th scope="row" className="px-3.5 py-2.5 font-medium [overflow-wrap:anywhere] max-sm:w-full max-sm:pr-0">
                             {selection.topics.has(row.topic_id) ? (
                               <button type="button" onClick={() => reviewTopic(row.topic_id)}
@@ -252,7 +259,7 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
                 <>
                   <span className="sr-only">Showing {shown.length} of {counts.all} questions. </span>
                   {tried ? `${corrected} of ${corrected + remaining.length} corrected in practice. Your mock score stays the same.` :
-                    "Flags stay here until you leave or reload this report."}
+                    counts.flagged > 0 ? "Flags stay here until you leave or reload this report." : null}
                 </>
               )}
             </div>

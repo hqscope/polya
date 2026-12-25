@@ -39,7 +39,7 @@ export default function ConversationHistory(props: Props) {
     <>
       <button id="chat-history" type="button" disabled={props.disabled} aria-haspopup="dialog" aria-label="History"
         title="Chats, saved answers and drafts" onClick={() => setOpen(true)}
-        className="button-secondary flex min-h-8 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[12.5px] disabled:opacity-50">
+        className="hit button-secondary flex h-7 min-w-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2 text-[12.5px] disabled:opacity-50">
         <History size={15} aria-hidden />
         <span className="hidden xl:inline">History</span>
       </button>

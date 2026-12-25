@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Keyboard } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
@@ -21,7 +22,7 @@ import {
   otherAnswersCounted,
   parseMockDraft,
   remainingMs,
-  timeToHandIn,
+  timeUp,
   unfinishedNotice,
   warningCrossed,
   type MockDraft,
@@ -29,6 +30,7 @@ import {
   type MockReview,
 } from "@/lib/mock-exam";
 import { emptyDraft, responsesFromDrafts, type Draft, type MockRow } from "@/lib/study";
+import { openDatabase } from "@/lib/supabase/lazy";
 import { userMessage } from "@/lib/user-message";
 
 interface Props {
@@ -58,8 +60,10 @@ interface StartResult {
 }
 
 const FIVE_MINUTES = 5 * 60_000;
+const CHECK_EVERY = 5_000;
 const SUBMIT_BUSY =
   "Polya can't check your answers right now. Things are busier than usual, so try again in a little while. Your answers are saved on this device.";
+const BLANK_BUSY = "Polya couldn't hand this in just now. Try again in a little while.";
 
 function plainKey(event: KeyboardEvent) {
   return !event.defaultPrevented && !event.nativeEvent.isComposing && event.keyCode !== 229 &&
@@ -93,9 +97,10 @@ function initialPhase(mock: Props["mock"]): Phase {
 }
 
 // A timed mock exam: wait while its questions are written and checked, start
-// the clock, answer with no help, hand it in (or let the clock do it), then
-// read the report.
+// the clock, answer with no help, hand it in (or let the clock do it, unless
+// the page is blank), then read the report.
 export default function MockRunner({ courseId, examId, examTitle, userId, mock, minutesIn, topics, review: initialReview }: Props) {
+  const router = useRouter();
   const baseId = useId();
   const storageKey = mockDraftKey(userId, mock.id);
   const examHref = `/app/courses/${courseId}/study/${examId}`;
@@ -117,6 +122,8 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
   const [handingIn, setHandingIn] = useState<"idle" | "manual" | "auto">("idle");
   const [review, setReview] = useState<MockReview | null>(initialReview);
   const [otherAnswers, setOtherAnswers] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const [arriving] = useState(!initialReview);
 
   // Read only in handlers and timers, never while rendering.
   const scroller = useRef<HTMLDivElement>(null);
@@ -213,6 +220,8 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
       setPhase({ kind: "running" });
     } catch (err) {
       setNotice(errorText(err, AI_BUSY_POLYA_STUDY));
+      // Handed in on another device: its report is on the page's next load.
+      if (err instanceof FunctionError && err.code === "conflict") router.refresh();
     } finally {
       setStarting(false);
     }
@@ -252,7 +261,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
       } catch (err) {
         handingRef.current = false;
         setHandingIn("idle");
-        setNotice(errorText(err, SUBMIT_BUSY));
+        setNotice(errorText(err, timeUp(questions, current, 0) === "ask" ? BLANK_BUSY : SUBMIT_BUSY));
         scroller.current?.scrollTo({ top: 0 });
       }
     },
@@ -268,7 +277,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
       prevLeft.current = left;
       setNow(t);
       if (warning) setAnnouncement(warning);
-      if (!autoTried.current && timeToHandIn(clock.dueAt, clock.skew, t, answeredCount(questions, draftRef.current))) {
+      if (!autoTried.current && timeUp(questions, draftRef.current, left) === "hand_in") {
         autoTried.current = true;
         void handIn(true);
       }
@@ -285,6 +294,28 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
     };
   }, [phase.kind, clock, handIn, questions]);
 
+  const left = clock ? remainingMs(clock.dueAt, clock.skew, now) : 0;
+  const asking = phase.kind === "running" && !initialReview && timeUp(questions, draft, left) === "ask";
+
+  // The other device's report opens here as soon as it's handed in there.
+  useEffect(() => {
+    if (!asking) return;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      const supabase = await openDatabase();
+      const { data } = await supabase.from("polya_mock_exams").select("status").eq("id", mock.id).maybeSingle();
+      if (data?.status === "submitted") router.refresh();
+    };
+    const look = () => void check().catch(() => {});
+    look();
+    const timer = setInterval(look, CHECK_EVERY);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [asking, mock.id, router]);
+
   const index = Math.min(draft.current, Math.max(0, questions.length - 1));
 
   // Keep focus in the question navigator on arrow keys. Moving from the
@@ -296,13 +327,14 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
     active?.scrollIntoView({ inline: "nearest", block: "nearest" });
     if (active && navigatorRef.current?.contains(document.activeElement)) active.focus();
     else heading.current?.focus({ preventScroll: true });
-  }, [index, reviewing, phase.kind]);
+  }, [index, reviewing, phase.kind, asking, waiting]);
 
-  if (phase.kind === "report") {
-    return review ? (
+  const shown = review ?? initialReview;
+  if (phase.kind === "report" || shown) {
+    return shown ? (
       <MockReport key={mock.id} courseId={courseId} examId={examId} mockId={mock.id} title={mock.title}
-        minutes={mock.minutes} review={review} topics={topics} initialFlags={draft.flagged}
-        otherAnswers={otherAnswers} />
+        minutes={mock.minutes} review={shown} topics={topics} initialFlags={draft.flagged}
+        otherAnswers={otherAnswers} arriving={arriving} />
     ) : (
       <Centered>
         <h2 className="text-[19px]">{mock.title}</h2>
@@ -340,7 +372,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
 
         {phase.kind === "intro" ? (
           <>
-            <p className="m-0 font-mono text-[12.5px] text-ink3">
+            <p className="m-0 text-[13px] text-ink2">
               {mock.minutes} min · {phase.count} question{phase.count === 1 ? "" : "s"}
             </p>
             {phase.short ? (
@@ -400,15 +432,40 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
           </div>
         ) : null}
 
-        <Link href={examHref} className="self-start text-[12.5px] text-ink3 underline hover:text-ink">
+        <Link href={examHref} className="tap inline-flex items-center self-start text-[12.5px] text-ink3 underline hover:text-ink">
           Back to the exam
         </Link>
       </Centered>
     );
   }
 
+  if (asking) {
+    const sending = handingIn !== "idle";
+    return (
+      <Centered>
+        <p className="eyebrow m-0">{mock.title}</p>
+        <h2 ref={heading} tabIndex={-1} className="text-[21px] outline-none">Time&apos;s up</h2>
+        <p role="status" className="m-0 text-[13.5px] leading-[1.7] text-ink2">
+          {waiting
+            ? "Open this mock on your other device and it hands in the answers there. Keep this page open and the report shows up here."
+            : "There are no answers on this device. If you worked on another one, use that. Only the first copy handed in counts."}
+        </p>
+        {notice ? <p role="alert" className="m-0 rounded-lg bg-rail px-3.5 py-3 text-[12.5px] text-ink2">{notice}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          {waiting ? null : (
+            <button type="button" onClick={() => setWaiting(true)} disabled={sending} className="button-primary cursor-pointer disabled:opacity-60">
+              Use my other device
+            </button>
+          )}
+          <button type="button" onClick={() => void handIn(false)} disabled={sending} className="button-secondary cursor-pointer disabled:opacity-60">
+            {sending ? "Handing in…" : "Hand in blank"}
+          </button>
+        </div>
+      </Centered>
+    );
+  }
+
   // --- running ------------------------------------------------------------------
-  const left = clock ? remainingMs(clock.dueAt, clock.skew, now) : 0;
   const question = questions[index];
   const drafts: Draft[] = question ? draft.answers[question.id] ?? question.parts.map(() => emptyDraft()) : [];
   const flagged = question ? draft.flagged.includes(question.id) : false;
@@ -464,9 +521,9 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onShortcut}>
+    <div data-mock-running className="flex min-h-0 flex-1 flex-col" onKeyDown={onShortcut}>
       <div className="flex shrink-0 items-center gap-3 border-b border-line bg-surface px-4 py-2.5 sm:px-6">
-        <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">{mock.title}</span>
+        <h1 className="m-0 min-w-0 flex-1 truncate text-[13.5px] font-semibold tracking-normal">{mock.title}</h1>
         <span
           role="timer"
           aria-label="Time left"
@@ -476,14 +533,16 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
         >
           {formatRemaining(left)}
         </span>
-        <button
-          type="button"
-          onClick={() => setReviewing((open) => !open)}
-          disabled={locked}
-          className={`${reviewing ? "button-secondary" : "button-primary"} h-8 shrink-0 cursor-pointer px-3.5 text-[12.5px] disabled:opacity-60`}
-        >
-          {reviewing ? `Question ${index + 1}` : "Review & finish"}
-        </button>
+        {reviewing ? null : (
+          <button
+            type="button"
+            onClick={() => setReviewing(true)}
+            disabled={locked}
+            className="button-primary h-8 shrink-0 cursor-pointer px-3.5 text-[12.5px] disabled:opacity-60"
+          >
+            Review &amp; finish
+          </button>
+        )}
       </div>
       <p aria-live="polite" className="sr-only">
         {announcement}
@@ -493,7 +552,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
         <nav
           ref={navigatorRef}
           aria-label="Questions"
-          className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-line-soft bg-rail px-4 py-2.5 lg:w-[200px] lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-3 lg:py-4"
+          className={`${reviewing ? "hidden lg:flex" : "flex"} shrink-0 gap-1.5 overflow-x-auto border-b border-line-soft bg-rail px-4 py-2.5 lg:w-[200px] lg:flex-col lg:overflow-x-visible lg:overflow-y-auto lg:border-r lg:border-b-0 lg:px-3 lg:py-4`}
         >
           <span className="hidden px-1 pb-1 text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3 lg:block">
             {answered} of {questions.length} answered
@@ -557,7 +616,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                 )}
               </div>
             ) : null}
-            {!locked && questions.length > 0 ? (
+            {!locked && !reviewing && questions.length > 0 ? (
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                 <MockPace leftMs={left} unfinished={questions.length - answered} settings={pace} onChange={setPace} />
                 {canNavigate ? (

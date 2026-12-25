@@ -45,7 +45,7 @@ export default function CourseHeader({ courseId, courseName, policyMode, actions
           <ChipLink
             href={active === "materials" ? "#study-mode" : `${base}/materials#study-mode`}
             title="Change how much help you get in this course"
-            className="shrink-0 rounded bg-accent-soft px-2 py-[3px] text-[10px] font-[650] uppercase tracking-[0.07em] text-accent-ink hover:text-accent-ink"
+            className="relative shrink-0 rounded bg-accent-soft px-2 py-[3px] pointer-coarse:before:absolute pointer-coarse:before:-inset-x-2 pointer-coarse:before:-inset-y-3 text-[10px] font-[650] uppercase tracking-[0.07em] text-accent-ink hover:text-accent-ink"
           >
             {chip}<span className="max-lg:sr-only"> mode</span>
           </ChipLink>
@@ -54,7 +54,7 @@ export default function CourseHeader({ courseId, courseName, policyMode, actions
 
       <nav
         aria-label="Course sections"
-        className="order-last -mx-1 flex h-9 w-full items-stretch gap-1 md:order-none md:mx-0 md:h-[46px] md:w-auto"
+        className="order-last -mx-1 flex h-11 w-full items-stretch gap-1 md:order-none md:mx-0 md:h-[46px] md:w-auto"
       >
         {TABS.map(({ tab, label, suffix }) => {
           const current = active === tab;

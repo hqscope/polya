@@ -287,7 +287,7 @@ export default function QuestionCard({
                 <button
                   type="button"
                   onClick={() => setReporting((open) => !open)}
-                  className="cursor-pointer text-[12px] text-ink3 underline hover:text-ink"
+                  className="tap cursor-pointer text-[12px] text-ink3 underline hover:text-ink"
                 >
                   Report a problem with this question
                 </button>

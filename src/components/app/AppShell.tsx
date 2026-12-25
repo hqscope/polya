@@ -46,7 +46,7 @@ export default function AppShell({
       </CourseSwitcher>
 
       <main id="content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 px-2 pb-2 outline-none md:p-2 md:pl-0 print:p-0">
-        <div className="flex h-full flex-col overflow-hidden rounded-[10px] border border-line bg-surface shadow-card print:block print:h-auto print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
+        <div className="flex h-full flex-col overflow-clip rounded-[10px] border border-line bg-surface shadow-card print:block print:h-auto print:overflow-visible print:rounded-none print:border-0 print:shadow-none">
           {children}
         </div>
       </main>

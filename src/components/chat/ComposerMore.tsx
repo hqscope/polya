@@ -7,8 +7,8 @@ import type { ChatPhotos } from "@/components/chat/Photos";
 import { SketchDialog } from "@/components/chat/SketchPad";
 import { useDismiss } from "@/lib/use-dismiss";
 
-const chip = "flex min-h-[26px] shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 text-[12px] font-semibold hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40";
-const item = "flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-rail disabled:cursor-default disabled:opacity-40";
+const chip = "tap flex min-h-[26px] shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 text-[12px] font-semibold hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40";
+const item = "tap flex w-full cursor-pointer items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-rail disabled:cursor-default disabled:opacity-40";
 
 /** Adds a sketch to the question, or one of the page's own things. */
 export default function ComposerMore({ photos, disabled, compact, extra }: {

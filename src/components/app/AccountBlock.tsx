@@ -18,13 +18,13 @@ export default function AccountBlock({
       <p className="m-0 truncate text-[12.5px] font-semibold">{displayName}</p>
       <p className="m-0 truncate text-[11.5px] text-ink3">{email}</p>
       <AppearancePicker />
-      <Link href="/app/feedback" className="mt-1 py-1 text-[12px] text-ink3 hover:text-ink">
+      <Link href="/app/feedback" className="tap mt-1 content-center py-1 text-[12px] text-ink3 hover:text-ink">
         Send feedback
       </Link>
       <form action="/auth/signout" method="post" onSubmit={() => clearDrafts()}>
         <button
           type="submit"
-          className="cursor-pointer py-1 text-[12px] text-ink3 hover:text-ink"
+          className="tap cursor-pointer py-1 text-[12px] text-ink3 hover:text-ink"
         >
           Sign out
         </button>

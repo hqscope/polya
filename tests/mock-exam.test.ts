@@ -12,7 +12,7 @@ import {
   remainingMs,
   topicAdvice,
   unfinishedNotice,
-  timeToHandIn,
+  timeUp,
   warningCrossed,
   type MockQuestion,
 } from "../src/lib/mock-exam.ts";
@@ -51,14 +51,15 @@ test("warnings fire once, as the clock crosses 5 minutes and 1 minute", () => {
   assert.equal(warningCrossed(30_000, 0), null);
 });
 
-test("when time's up, a page with no answers lets another device hand in first", () => {
-  const due = "2026-10-20T11:00:00.000Z";
-  const at = (seconds: number) => Date.parse(due) + seconds * 1000;
-  assert.equal(timeToHandIn(due, 0, at(-1), 3), false);
-  assert.equal(timeToHandIn(due, 0, at(0), 3), true);
-  assert.equal(timeToHandIn(due, 0, at(1), 0), false);
-  assert.equal(timeToHandIn(due, 0, at(25), 0), true, "a blank mock is still handed in, and on time");
-  assert.equal(timeToHandIn(due, 5_000, at(-5), 1), true, "by the server's clock");
+test("when time's up, answers are handed in, but a blank page never hands itself in", () => {
+  const blank = emptyMockDraft(questions);
+  assert.equal(timeUp(questions, blank, 1), null);
+  assert.equal(timeUp(questions, blank, 0), "ask");
+  const started = emptyMockDraft(questions);
+  started.answers.q1![0]!.numeric = "0.5";
+  assert.equal(timeUp(questions, started, 1), null);
+  assert.equal(timeUp(questions, started, 0), "hand_in", "a half-finished answer still counts as work");
+  assert.equal(timeUp([], blank, 0), null, "nothing to hand in until the questions are here");
 });
 
 test("answered and blank questions are counted for the navigator and the hand-in check", () => {

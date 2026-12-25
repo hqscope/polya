@@ -553,7 +553,7 @@ export default function ChatView({
               type="button"
               onClick={startNewConversation}
               disabled={busy}
-              className="button-secondary h-7 shrink-0 cursor-pointer rounded-md px-[11px] text-[12.5px] disabled:cursor-default disabled:opacity-50"
+              className="hit button-secondary h-7 shrink-0 cursor-pointer rounded-md px-[11px] text-[12.5px] disabled:cursor-default disabled:opacity-50"
             >
               <span className="lg:hidden">
                 New<span className="sr-only"> chat</span>
@@ -868,7 +868,7 @@ export default function ChatView({
                         type="button"
                         disabled={busy}
                         onClick={() => void send("I'm stuck. Can you give me the next step?", true)}
-                        className="min-h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
+                        className="tap min-h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
                       >
                         I&apos;m stuck
                       </button>
@@ -879,7 +879,7 @@ export default function ChatView({
                         disabled={busy}
                         onClick={startMasteryCheck}
                         title="Polya gives you a related question to solve on your own"
-                        className="min-h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
+                        className="tap min-h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
                       >
                         Check yourself
                       </button>

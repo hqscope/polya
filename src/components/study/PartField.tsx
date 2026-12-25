@@ -102,7 +102,7 @@ export default function PartField({ part, stem, index, count, name, draft, onCha
               spellCheck={false}
               aria-label={`Answer${label ? ` to ${label}` : ""}`}
               placeholder="Like 0.25 or C(10,3)*0.5^10"
-              className="w-full max-w-[340px] rounded-lg border border-line bg-surface px-3 py-[7px] font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-ink3 focus:border-accent disabled:bg-rail"
+              className="w-full max-w-[340px] rounded-lg border border-line bg-surface px-3 py-[7px] pointer-coarse:min-h-11 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-ink3 focus:border-accent disabled:bg-rail"
             />
             {graded ? null : <NumericPreview text={draft.numeric} question={{ stem, prompt: part.prompt }} />}
           </div>
@@ -185,7 +185,7 @@ export default function PartField({ part, stem, index, count, name, draft, onCha
             return (
               <label
                 key={j}
-                className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-[13px] leading-[1.6] ${tone} ${
+                className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 pointer-coarse:py-[11px] text-[13px] leading-[1.6] ${tone} ${
                   graded ? "cursor-default" : "cursor-pointer"
                 }`}
               >

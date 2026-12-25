@@ -229,6 +229,11 @@
     color: var(--accent);
   }
 
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
   button,
   input,
   textarea {
@@ -293,6 +298,72 @@
     letter-spacing: 0.13em;
     text-transform: uppercase;
     color: var(--ink3);
+  }
+}
+
+/* One chevron for everything that folds, in place of the browser's triangle. */
+summary:not(.list-none) {
+  list-style: none;
+}
+
+summary:not(.list-none)::-webkit-details-marker {
+  display: none;
+}
+
+summary:not(.list-none)::after {
+  content: "";
+  display: inline-block;
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 3px 9px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+
+details[open] > summary:not(.list-none)::after {
+  margin-bottom: -2px;
+  rotate: 225deg;
+}
+
+/* The same chevron on every menu of choices. */
+select {
+  appearance: none;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%237b8581' stroke-width='1.6'%3E%3Cpath d='M2.5 4.25 6 7.75l3.5-3.5'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+  background-size: 12px 12px;
+}
+
+/* Fingers get 44px to hit; a mouse keeps the compact sizes. */
+@media (pointer: coarse) {
+  .tap,
+  .button-primary:not(.hit),
+  .button-secondary:not(.hit),
+  select,
+  :is(a, button, summary, label):is(.min-h-8, .min-h-9, .min-h-10, .h-7, .h-8, .h-9):not(.hit),
+  .size-9,
+  .size-10 {
+    min-height: 44px;
+  }
+
+  .tap,
+  .size-9,
+  .size-10 {
+    min-width: 44px;
+  }
+
+  /* In a slim bar the button keeps its size and only its touch area grows. */
+  .hit {
+    position: relative;
+  }
+
+  .hit::before {
+    content: "";
+    position: absolute;
+    inset: -9px -6px;
   }
 }
 
