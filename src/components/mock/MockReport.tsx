@@ -8,6 +8,7 @@ import PracticeSet from "@/components/study/PracticeSet";
 import QuestionCard from "@/components/study/QuestionCard";
 import ReviewSheet, { ReviewNoteButton, useReviewSheet } from "@/components/study/ReviewSheet";
 import CitationViewer from "@/components/viewer/CitationViewer";
+import { missedQuestion } from "@/lib/missed-questions";
 import { formatPoints, topicAdvice, type MockReview, type ReviewQuestion } from "@/lib/mock-exam";
 import { hasResult, mockReviewSelection, type ReviewFilter } from "@/lib/mock-review";
 import type { PracticeItem } from "@/lib/practice-set";
@@ -223,7 +224,7 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
 
           <ReviewSheet
             items={review.questions.flatMap((q, i) => canReflect(q)
-              ? [{ id: q.id, number: i + 1, topic: topicTitle.get(q.topic_id) ?? null }] : [])}
+              ? [{ ...missedQuestion(q, i + 1), topic: topicTitle.get(q.topic_id) ?? null }] : [])}
             sheet={sheet}
           />
 

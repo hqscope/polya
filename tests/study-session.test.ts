@@ -17,13 +17,25 @@ test("a private Perch prompt uses the full selected session and fixed hours with
   }
 });
 
+test("Perch is offered as a private beta, after Mesh, and never as the only way", () => {
+  const read = (name: string) => readFileSync(new URL(`../src/components/study/${name}.tsx`, import.meta.url), "utf8");
+  const request = read("StudyTimeRequest");
+  assert.match(request, /<summary[\s\S]*Perch[\s\S]*private beta[\s\S]*<\/summary>/);
+  assert.match(request, /href="https:\/\/perch\.canvascope\.org"/);
+  const session = read("StudySession");
+  assert.ok(session.indexOf("mesh.canvascope.org") < session.indexOf("<StudyTimeRequest"));
+  const partner = read("PartnerQuestion");
+  assert.match(partner, /\["Mesh", "Perch"\]/);
+  assert.match(partner, /private beta/);
+});
+
 test("the optional time request can only write the preview to the clipboard", () => {
   const file = new URL("../src/components/study/StudyTimeRequest.tsx", import.meta.url);
   const source = readFileSync(file, "utf8");
   assert.match(source, /onClick=\{copyRequest\}/);
   assert.match(source, /navigator\.clipboard\.writeText\(text\)/);
   assert.match(source, /readOnly aria-label="Study time request" value=\{text\}/);
-  assert.doesNotMatch(source, /readText\(|href=|fetch\(|window\.|localStorage|sessionStorage|userId|courseId/);
+  assert.doesNotMatch(source, /readText\(|fetch\(|window\.|localStorage|sessionStorage|userId|courseId/);
 });
 
 test("every solo agenda fits the selected time and reserves most of it for practice", () => {
@@ -50,10 +62,13 @@ test("the estimate follows any completion order and respects a revised time budg
   assert.equal(studySession(30, done).minutesLeft, 5);
 });
 
-test("the optional handoff is a plain link to an empty planner without a referrer", () => {
+test("the Mesh link carries the session length and nothing else, without a referrer", () => {
   const source = readFileSync(new URL("../src/components/study/StudySession.tsx", import.meta.url), "utf8");
   const anchor = source.match(/<a\s+[^>]+>/)?.[0] ?? "";
-  assert.match(anchor, /href="https:\/\/mesh\.canvascope\.org\/study"/);
+  assert.match(anchor, /href=\{`https:\/\/mesh\.canvascope\.org\/study#minutes=\$\{minutes\}`\}/);
+  assert.match(source, /Find a time to study together/);
+  // Mesh takes 15 to 240 minutes in steps of 15, and ignores anything else.
+  for (const minutes of SESSION_MINUTES) assert.ok(minutes >= 15 && minutes <= 240 && minutes % 15 === 0);
   assert.match(anchor, /target="_blank"/);
   assert.match(anchor, /rel="noopener noreferrer"/);
   assert.match(anchor, /referrerPolicy="no-referrer"/);

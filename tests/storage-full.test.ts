@@ -78,12 +78,13 @@ test("copy fills in the numbers and names no mechanics", () => {
   assert.equal(copy.title, "Couldn't import");
   assert.match(copy.body, /^Your Lectra storage is full \(512 MB of 500 MB\)\./);
   assert.match(copy.body, /Nothing you've already imported is affected\.$/);
-  assert.equal(copy.action, "How to Get More Storage");
 
   const noNumbers = storageFullCopy(null);
-  assert.match(noNumbers.body, /^Your Lectra storage is full\. Free up space/);
+  assert.match(noNumbers.body, /^Your Lectra storage is full\. /);
 
-  for (const text of [copy.title, copy.body, copy.action, copy.hint, noNumbers.body]) {
+  for (const text of [copy.title, copy.body, noNumbers.body]) {
     assert.doesNotMatch(text, /quota|bucket|server|database|supabase|row-level|token/i);
+    assert.doesNotMatch(text, /more storage|upgrade/i);
   }
+  assert.match(copy.body, /delete a course .* My courses/i);
 });

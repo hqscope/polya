@@ -31,7 +31,7 @@ const STEPS = [
   {
     num: "01",
     title: "Connect your course",
-    body: "Sign in with Google and connect your school’s Canvas. No Canvas? Upload your own PDFs, Word or PowerPoint files, photos of notes, or lecture transcripts.",
+    body: "Sign in with Google and connect your school’s Canvas. Or send a course from a Canvas tab with Scope for Canvas, our Chrome extension. No Canvas? Upload your own PDFs, Word or PowerPoint files, photos of notes, or lecture transcripts.",
   },
   {
     num: "02",

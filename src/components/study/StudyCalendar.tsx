@@ -69,6 +69,9 @@ export default function StudyCalendar({ courseId, exams }: { courseId: string; e
           <button type="button" onClick={download} className="button-secondary h-9 cursor-pointer self-start text-[12px]">
             Download calendar (.ics)
           </button>
+          <p className="m-0 leading-relaxed text-ink2">
+            Opens in most calendar apps. To add it to Google Calendar, use a computer: Settings, then Import &amp; export.
+          </p>
           {failed ? <p role="alert" className="m-0 text-danger">Couldn&apos;t download the file. Try again in another browser.</p> : null}
         </div>
       ) : today ? (

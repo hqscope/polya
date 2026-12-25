@@ -28,10 +28,16 @@ export default function StudyTimeRequest({ minutes }: { minutes: SessionMinutes 
   return (
     <details className="group/focus">
       <summary className="flex min-h-10 cursor-pointer list-none items-center gap-1 font-semibold text-accent-ink hover:underline">
-        Find time with Perch
+        Find time with Perch <span className="font-normal text-ink2">(private beta)</span>
         <ChevronDown size={14} aria-hidden className="group-open/focus:rotate-180" />
       </summary>
       <div className="flex min-w-0 flex-col gap-2 pb-1 text-[12.5px]">
+        <p className="m-0 leading-relaxed text-ink2">
+          For people already in the Perch beta. You can{" "}
+          <a href="https://perch.canvascope.org" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+            className="font-semibold text-accent-ink underline">ask to join<span className="sr-only"> in a new tab</span></a>.
+          Without it, use “Find a time to study together” above.
+        </p>
         <div role="group" aria-label="Preferred study hours"
           className="grid grid-cols-2 gap-1 rounded-lg border border-line-soft bg-surface p-1">
           {STUDY_WINDOWS.map((option) => (

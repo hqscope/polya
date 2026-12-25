@@ -14,6 +14,9 @@ export interface UnreadAdvice {
 
 const CHECK_COPY = " Check that it isn’t empty, then add another copy.";
 
+/** What STORAGE_FULL_MESSAGE said until December 2026. Files that failed before then still carry it. */
+export const OLD_STORAGE_FULL = "Your Lectra storage is full. Free up space or get more storage in Lectra, then try again.";
+
 /** The reasons process.ts stores that a student can act on. It can also store an internal error, which is never shown. */
 export const KNOWN_REASONS: Record<string, Omit<UnreadAdvice, "removable">> = {
   [UPLOAD_TOO_LARGE_MESSAGE]: { text: UPLOAD_TOO_LARGE_MESSAGE, retry: false },
@@ -24,6 +27,7 @@ export const KNOWN_REASONS: Record<string, Omit<UnreadAdvice, "removable">> = {
   "Couldn't read any text from that transcript.": { text: "There were no words to read in this transcript." + CHECK_COPY, retry: false },
   "Couldn't read any text from that file.": { text: "There were no words to read in this file." + CHECK_COPY, retry: false },
   [STORAGE_FULL_MESSAGE]: { text: STORAGE_FULL_MESSAGE, retry: true },
+  [OLD_STORAGE_FULL]: { text: STORAGE_FULL_MESSAGE, retry: true },
   "Your Canvas access token stopped working.": { text: "Canvas stopped letting Polya in. Reconnect Canvas, then try again.", retry: true },
   "We couldn't finish reading this after several tries. It may be too large to read.": {
     text: "Polya tried several times and couldn’t finish. Just the chapter or pages you need are more likely to work.", retry: true,

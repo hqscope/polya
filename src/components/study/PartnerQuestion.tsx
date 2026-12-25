@@ -52,9 +52,9 @@ export default function PartnerQuestion() {
           ))}
         </div>
         <p className="m-0 leading-relaxed" aria-live="polite">{tips[method]}</p>
-        <p className="m-0 leading-relaxed text-ink2">Copy or download the question and both options. Your pick stays private.</p>
+        <p className="m-0 leading-relaxed text-ink2">Copy or download the question and both options. Your pick stays private. Mesh needs no account. Perch is in private beta.</p>
         <div className="flex flex-wrap gap-2">
-          {(["Perch", "Mesh"] as const).map((app) => (
+          {(["Mesh", "Perch"] as const).map((app) => (
             <button key={app} type="button" aria-disabled={lastCopy?.status === "copying"} onClick={() => copyQuestion(app)}
               className="button-secondary min-h-10 cursor-pointer px-2.5 text-[12.5px] aria-disabled:opacity-60">
               Copy for {app}

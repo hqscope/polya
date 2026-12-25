@@ -8,6 +8,7 @@ import PracticeRetry from "@/components/study/PracticeRetry";
 import QuestionCard from "@/components/study/QuestionCard";
 import ReviewSheet, { ReviewNoteButton, useReviewSheet } from "@/components/study/ReviewSheet";
 import CitationViewer from "@/components/viewer/CitationViewer";
+import { missedQuestion } from "@/lib/missed-questions";
 import type { PracticeMinutes } from "@/lib/practice-clock";
 import { confidenceSummary, type Confidence } from "@/lib/practice-confidence";
 import { retryIds } from "@/lib/practice-retry";
@@ -54,7 +55,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   const single = items.length === 1;
   const skipped = items.filter((q) => !answers.has(q.id));
   const missed = items.flatMap((q, i) => answers.get(q.id)?.graded.all_correct === false
-    ? [{ id: q.id, number: i + 1, topic: topicTitle(q.topic_id) }] : []);
+    ? [{ ...missedQuestion(q, i + 1), topic: topicTitle(q.topic_id) }] : []);
   const right = answers.size - missed.length;
   const confidence = confidenceSummary(items, predictions, answers);
   const retries = retryIds(items, predictions, answers, reported);

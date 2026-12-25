@@ -8,8 +8,8 @@ import PartnerQuestion from "./PartnerQuestion";
 import RecallCard from "./RecallCard";
 import StudyTimeRequest from "./StudyTimeRequest";
 
-// The checklist stays on this page. Only the optional Perch request uses
-// the selected duration. The study partner link always opens a blank planner.
+// The checklist stays on this page. Only the selected duration leaves it: in
+// the Mesh link, after the #, and in the optional Perch request.
 export default function StudySession() {
   const [minutes, setMinutes] = useState<SessionMinutes>(30);
   const [done, setDone] = useState<ReadonlySet<PrepStep>>(new Set());
@@ -66,17 +66,17 @@ export default function StudySession() {
             </button>
           )}
         </div>
-        <StudyTimeRequest minutes={minutes} />
         <div className="border-t border-line pt-2">
           <p className="m-0 text-[12.5px] leading-relaxed text-ink2">
-            If your course allows it, compare times or plan how to study together. Your course details and checklist stay here.
+            If your course allows it, study with someone. No account needed. Mesh opens with {minutes} minutes filled in, and you can change it before you invite anyone. Your course details and checklist stay here.
           </p>
-          <a href="https://mesh.canvascope.org/study" target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+          <a href={`https://mesh.canvascope.org/study#minutes=${minutes}`} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
             className="inline-flex min-h-10 items-center gap-1 font-semibold text-accent-ink hover:underline">
-            Open Study partners
+            Find a time to study together
             <ArrowUpRight aria-hidden size={15} />
             <span className="sr-only"> in a new tab</span>
           </a>
+          <StudyTimeRequest minutes={minutes} />
           <PartnerQuestion />
           <RecallCard />
         </div>

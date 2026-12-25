@@ -89,6 +89,10 @@ export default function TokenForm({ onConnected }: Props) {
           <li>Paste it above. Polya keeps it private and only reads your courses.</li>
         </ol>
         <p className="m-0 mt-2 leading-[1.7]">
+          This one connection also works in Scope for Canvas, our Chrome extension, when you sign in there with the same
+          account. If you disconnect Canvas there, it disconnects here too.
+        </p>
+        <p className="m-0 mt-2 leading-[1.7]">
           No New Access Token button? Your school may have turned it off.{" "}
           <Link href="/app/connect?method=files" className="font-semibold text-accent-ink underline">Upload your own files instead</Link>.
         </p>

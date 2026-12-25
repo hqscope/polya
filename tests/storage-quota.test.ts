@@ -106,6 +106,7 @@ test("the HTTP body is the storage_full shape clients match on", () => {
 });
 
 test("the message is user-facing: no implementation words", () => {
+  assert.doesNotMatch(STORAGE_FULL_MESSAGE, /more storage|upgrade/i);
   for (const banned of ["quota", "bucket", "Supabase", "server", "database", "RLS", "token"]) {
     assert.ok(!STORAGE_FULL_MESSAGE.toLowerCase().includes(banned.toLowerCase()), banned);
   }

@@ -3,7 +3,9 @@
 import { ChevronDown, Download, NotebookPen } from "lucide-react";
 import { useRef, useState } from "react";
 
+import PrintMissed from "@/components/study/PrintMissed";
 import { downloadText } from "@/lib/download-text";
+import type { MissedQuestion } from "@/lib/missed-questions";
 import { buildReviewSheet, hasReviewNote, type ReviewNote } from "@/lib/review-sheet";
 
 // The set/report owns these drafts so a detour to a skipped question or
@@ -38,7 +40,7 @@ export function ReviewNoteButton({ sheet, id }: { sheet: Sheet; id: string }) {
 }
 
 interface Props {
-  items: readonly { id: string; number: number; topic: string | null }[];
+  items: readonly (MissedQuestion & { topic: string | null })[];
   sheet: Sheet;
 }
 
@@ -47,6 +49,7 @@ const field = "w-full min-w-0 rounded-lg border border-line bg-surface px-3 py-2
 export default function ReviewSheet({ items, sheet }: Props) {
   const { notes, selected, setSelected, details, prompt } = sheet;
   const [failed, setFailed] = useState(false);
+  const [opened, setOpened] = useState(false);
   const current = items.find((item) => item.id === selected) ?? items[0];
   if (!current) return null;
 
@@ -68,7 +71,8 @@ export default function ReviewSheet({ items, sheet }: Props) {
   }
 
   return (
-    <details ref={details} className="group/sheet scroll-mt-3 rounded-[10px] border border-line bg-rail text-[13px]">
+    <details ref={details} onToggle={(event) => { if (event.target === event.currentTarget) setOpened(event.currentTarget.open); }}
+      className="group/sheet scroll-mt-3 rounded-[10px] border border-line bg-rail text-[13px]">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2.5 font-medium">
         <NotebookPen size={16} aria-hidden className="shrink-0 text-accent-ink" />
         <span className="flex-1">Make a review sheet</span>
@@ -118,6 +122,7 @@ export default function ReviewSheet({ items, sheet }: Props) {
             ) : null}
           </details>
         ) : null}
+        {opened ? <PrintMissed key={items.map((item) => item.id).join()} items={items} /> : null}
       </div>
     </details>
   );

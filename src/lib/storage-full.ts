@@ -78,14 +78,12 @@ export function formatStorageBytes(bytes: number): string {
 export interface StorageFullCopy {
   title: string;
   body: string;
-  action: string;
-  hint: string;
 }
 
 // COPY.md §2 (`full.polya.importFailed.*`).
 export function storageFullCopy(usage: StorageUsage | null): StorageFullCopy {
   const tail =
-    "Free up space or get more storage in Lectra, then try again. Nothing you've already imported is affected.";
+    "Polya's files count toward it too. To free up space, delete a course you don't need in My courses, or permanently delete documents in Lectra, then try again. Nothing you've already imported is affected.";
   const body = usage
     ? `Your Lectra storage is full (${formatStorageBytes(usage.usedBytes)} of ${formatStorageBytes(usage.quotaBytes)}). ${tail}`
     : // full.polya.importFailed.body.noNumbers (COPY.md §15.5)
@@ -93,8 +91,5 @@ export function storageFullCopy(usage: StorageUsage | null): StorageFullCopy {
   return {
     title: "Couldn't import",
     body,
-    action: "How to Get More Storage",
-    // full.polya.importFailed.action.hint (COPY.md §15.5, reuses full.scope.sendFailed.action.hint)
-    hint: "Open Lectra › Settings › Storage on your iPad.",
   };
 }

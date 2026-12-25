@@ -15,6 +15,11 @@ const FOOTER_LINKS = [
   { href: SCOPE_SITE_URL, label: "Scope" },
 ];
 
+const SCOPE_PRODUCTS = [
+  { href: `${SCOPE_SITE_URL}/products/extension`, label: "Scope for Canvas" },
+  { href: `${SCOPE_SITE_URL}/products/lectra`, label: "Lectra Notes" },
+];
+
 export default function MarketingFooter() {
   return (
     <footer>
@@ -36,6 +41,12 @@ export default function MarketingFooter() {
         <span className="text-[12px] text-ink3">
           Course-aware AI tutoring from your Canvas courses or your own files.
         </span>
+        <div className="flex flex-wrap items-center gap-x-[18px] gap-y-2 text-[12px] text-ink3 pointer-coarse:gap-y-0">
+          Also from Scope
+          {SCOPE_PRODUCTS.map(({ href, label }) => (
+            <Link key={href} href={href} className="tap inline-flex items-center hover:text-ink">{label}</Link>
+          ))}
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <span className="text-[12px] text-ink3">
             © 2026 {ownerName}. Polya is built and operated by {ownerName}{" "}

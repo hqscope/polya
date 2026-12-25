@@ -16,7 +16,7 @@ export const STORAGE_FULL_STATUS = 403;
 // numbers. Also stored as polya_sources.error on a source that couldn't be
 // saved, so the client can recognise it by exact match.
 export const STORAGE_FULL_MESSAGE =
-  "Your Lectra storage is full. Free up space or get more storage in Lectra, then try again.";
+  "Your Lectra storage is full. Delete a course you don't need in Polya, or permanently delete documents in Lectra, then try again.";
 
 export class StorageFullError extends Error {
   readonly code = STORAGE_FULL_CODE;
