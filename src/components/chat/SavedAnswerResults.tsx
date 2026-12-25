@@ -98,7 +98,10 @@ function CourseAnswers({
   if (!rows) return (
     <div role="status" className="px-5 py-3 text-xs leading-relaxed text-ink2">
       {saved.unavailable ? "This browser is blocking storage. Allow it to save answers." :
-        !ids.length ? "Choose Save answer below a reply to find it here in this browser." :
+        !ids.length ? saved.account === "loading" ? "Loading saved answers…" :
+          saved.account === "failed" ? <>Couldn’t check your account for saved answers.{" "}
+            <button type="button" className="font-medium text-accent-ink underline" onClick={() => void saved.refresh()}>Try again</button></> :
+          "Choose Save answer below a reply to find it here on any device." :
         rows === undefined ? "Loading saved answers…" :
         <>Couldn’t load saved answers.{" "}
           <button type="button" className="font-medium text-accent-ink underline"
@@ -109,7 +112,7 @@ function CourseAnswers({
     <>
       {!matches.length ? "No matching answers. Try a shorter search." :
         anotherTab ? "Other chats open in a new tab to keep your draft here." :
-        `${matches.length} saved in this browser`}
+        `${matches.length} saved${saved.account === "failed" ? " here. Your other devices will catch up when Polya can reach your account." : ""}`}
       {saved.error && <p className="m-0 mt-1 text-amber">{saved.error.message}</p>}
     </>
   );

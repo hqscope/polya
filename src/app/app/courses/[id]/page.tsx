@@ -130,7 +130,7 @@ export default async function CoursePage({
   if (thread && history) {
     if (thread.error) throw new Error("conversation-unavailable");
     if (!thread.data) redirect(`/app/courses/${id}`);
-    if (thread.data.exam_id) redirect(`/app/courses/${id}/study/${thread.data.exam_id}`);
+    if (thread.data.exam_id) redirect(`/app/courses/${id}/study/${thread.data.exam_id}${answerId ? `?answer=${answerId}` : ""}`);
     if (history.error) throw new Error("conversation-unavailable");
     initialMessages = ((history.data ?? []) as Array<ChatMessage & { id: string; sources: unknown; meta: unknown }>).map((row) => {
       const photos = imagesFromMeta(row.meta).map((path) => ({ path }));

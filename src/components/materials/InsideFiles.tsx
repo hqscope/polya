@@ -1,11 +1,14 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 
-import { searchPassages, type PassageHit } from "@/lib/material-data";
+import { searchOtherCourses, searchPassages, type CourseFileHit, type PassageHit } from "@/lib/material-data";
 import { canReadMaterial, type Material } from "@/lib/materials";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+
+const rowStyle = "flex w-full min-w-0 items-center gap-3 px-3 py-3 text-left hover:bg-rail sm:px-4";
 
 /** Passages that mention what was searched for, across the files the student can open. */
 export default function InsideFiles({ userId, courseId, query, allowed, open }: {
@@ -56,7 +59,7 @@ export default function InsideFiles({ userId, courseId, query, allowed, open }: 
           {hits.map((hit) => (
             <li key={hit.unitId} data-material="" className="border-b border-line-soft last:border-0">
               <button type="button" onClick={(event) => open(event.currentTarget, hit.sourceId, hit.unitId)}
-                className="flex w-full min-w-0 cursor-pointer items-center gap-3 px-3 py-3 text-left hover:bg-rail sm:px-4">
+                className={`cursor-pointer ${rowStyle}`}>
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                   <span className="flex min-w-0 items-baseline gap-2">
                     <span className="truncate text-[13.5px] font-semibold">{hit.title}</span>
@@ -70,6 +73,63 @@ export default function InsideFiles({ userId, courseId, query, allowed, open }: 
           ))}
         </ul>
       ) : null}
+    </section>
+  );
+}
+
+/** Files in the student's other courses that match, by name or by what's in them. */
+export function OtherCourseFiles({ userId, courseId, query }: { userId: string; courseId: string; query: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [version, setVersion] = useState(0);
+  const [found, setFound] = useState<{ query: string; version: number; hits: CourseFileHit[] | null } | null>(null);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    // Later than this course's own results: it asks once for every other course.
+    const timer = setTimeout(() => {
+      searchOtherCourses(createBrowserSupabaseClient(), { userId, courseId, query, signal: abort.signal }).then(
+        (hits) => { if (!abort.signal.aborted) setFound({ query, version, hits }); },
+        () => { if (!abort.signal.aborted) setFound({ query, version, hits: null }); },
+      );
+    }, 600);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [userId, courseId, query, version]);
+
+  const current = found?.query === query ? found : null;
+  const retrying = current?.version !== version;
+  // Quiet when nothing matches, unless the student just asked to try again.
+  if (!current || (current.hits?.length === 0 && version === 0)) return null;
+  return (
+    <section aria-label="In your other courses" className="mt-5">
+      <h3 ref={heading} tabIndex={-1} className="mb-2 text-[14px] outline-none">In your other courses</h3>
+      {retrying || current.hits?.length === 0 ? (
+        <p role="status" className="m-0 text-[12px] text-ink2">{retrying ? "Searching…" : "No files match."}</p>
+      ) : !current.hits ? (
+        <p role="status" className="m-0 text-[12px] text-ink2">
+          Couldn’t search your other courses.{" "}
+          <button type="button" className="min-h-8 cursor-pointer font-semibold text-accent-ink hover:underline"
+            onClick={() => { setVersion(version + 1); heading.current?.focus(); }}>Try again</button>
+        </p>
+      ) : (
+        <ul className="overflow-hidden rounded-xl border border-line bg-surface shadow-card">
+          {current.hits.map((hit) => (
+            <li key={hit.unitId ?? hit.sourceId} className="border-b border-line-soft last:border-0">
+              <Link prefetch={false} className={rowStyle}
+                href={`/app/courses/${hit.course}/materials?open=${hit.sourceId}${hit.unitId ? `&unit=${hit.unitId}` : ""}`}>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="truncate text-[13.5px] font-semibold text-ink">{hit.title}</span>
+                  <span className="truncate text-[12px] text-ink2">{[hit.courseName, hit.location].filter(Boolean).join(" · ")}</span>
+                  {hit.excerpt ? <span className="line-clamp-2 text-[13px] leading-normal text-ink2 [overflow-wrap:anywhere]">{hit.excerpt}</span> : null}
+                </span>
+                <ChevronRight size={15} className="shrink-0 text-ink3" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

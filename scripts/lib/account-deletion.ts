@@ -53,6 +53,7 @@ export const USER_TABLES: readonly UserTable[] = [
     "polya_course_policies",
     "polya_conversations",
     "polya_messages",
+    "polya_saved_answers",
     "polya_mastery_checks",
     "polya_import_jobs",
     "polya_usage",

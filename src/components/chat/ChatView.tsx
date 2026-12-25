@@ -664,7 +664,7 @@ export default function ChatView({
                   tabIndex={targetIndex === i ? -1 : undefined}
                   role={targetIndex === i ? "group" : undefined}
                   aria-label={targetIndex === i ? message.role === "assistant" ? "Selected answer" : "Selected question" : undefined}
-                  className={`flex flex-col gap-2 ${targetIndex === i && finding === null ? "rounded-lg ring-1 ring-accent/50 ring-offset-4 outline-none" : ""}`}>
+                  className={`flex flex-col gap-2 ${targetIndex === i && finding === null ? "rounded-lg ring-1 ring-accent/50 ring-offset-4 ring-offset-surface outline-none" : ""}`}>
                   {verdicts[i] ? (
                     <span
                       className={`self-start rounded-md px-2 py-[3px] text-[11px] font-bold uppercase tracking-[0.06em] ${VERDICT_BADGE[verdicts[i]!].className}`}
@@ -713,7 +713,10 @@ export default function ChatView({
               ) : null}
 
               {failedTurn && !busy ? (
-                <FailedReply message={failedTurn.message} onRetry={failedTurn.canRetry ? retry : undefined} />
+                <FailedReply message={failedTurn.message} onRetry={!failedTurn.canRetry ? undefined : (byKeyboard) => {
+                  if (byKeyboard) inputRef.current?.focus();
+                  retry();
+                }} />
               ) : null}
             </div>
           </div>
@@ -938,7 +941,7 @@ function SaveAnswer({ id, saved }: { id: string; saved: SavedAnswers }) {
     <div className="flex flex-wrap items-center gap-x-2 text-xs">
       <button type="button" aria-label="Save answer" aria-pressed={active}
         className="-ml-1.5 flex min-h-8 items-center gap-1.5 rounded-md px-1.5 font-medium text-ink2 hover:bg-rail aria-pressed:text-accent-ink"
-        title={active ? "Remove from saved answers" : "Save to History in this browser"}
+        title={active ? "Remove from saved answers" : "Save to History"}
         onClick={() => saved.change(id, !active)}>
         <Bookmark size={14} fill={active ? "currentColor" : "none"} aria-hidden />
         {active ? "Saved in History" : "Save answer"}

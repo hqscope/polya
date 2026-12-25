@@ -78,7 +78,7 @@ export function uploadNotice(files: readonly { title: string; status?: string }[
   const unread = files.filter(({ status }) => statusGroup(status ?? "") === "attention");
   if (unread.length) {
     const names = unread.map(({ title }) => `“${title}”`).join(", ");
-    return `Polya couldn’t read ${names}. Try a clearer copy or a PDF with selectable text.`;
+    return `Polya couldn’t read ${names}. In Materials, choose Replace to use a clearer copy or a PDF with selectable text.`;
   }
   const one = files.length === 1;
   const what = one ? `“${files[0]!.title}”` : `${files.length} files`;

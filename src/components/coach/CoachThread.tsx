@@ -209,26 +209,35 @@ export default function CoachThread({
   status,
   activeCitation,
   shared,
+  target,
 }: {
   messages: readonly CoachMessage[];
   busy: boolean;
   status: CoachStatus | null;
   activeCitation: { messageId: string; n: number } | null;
   shared: Shared;
+  /** The message a search result opened. */
+  target?: string;
 }) {
   const last = messages[messages.length - 1];
   const waiting = busy && (!last || last.kind !== "assistant" || last.segments.length === 0 || status !== null);
   return (
     <div role="log" aria-label="Your exam coach" className="flex flex-col gap-[22px]">
-      {messages.map((message) => (
-        <CoachTurn
-          key={message.localId}
-          message={message}
-          shared={shared}
-          latest={message === last}
-          activeCitation={activeCitation?.messageId === message.localId ? activeCitation.n : null}
-        />
-      ))}
+      {messages.map((message) => {
+        const found = message.localId === target;
+        return (
+          <div key={message.localId} id={found ? "found-message" : undefined} tabIndex={found ? -1 : undefined}
+            role={found ? "group" : undefined} aria-label={found ? "Message you searched for" : undefined}
+            className={`flex min-w-0 flex-col ${found ? "rounded-lg ring-1 ring-accent/50 ring-offset-4 ring-offset-surface outline-none" : ""}`}>
+            <CoachTurn
+              message={message}
+              shared={shared}
+              latest={message === last}
+              activeCitation={activeCitation?.messageId === message.localId ? activeCitation.n : null}
+            />
+          </div>
+        );
+      })}
       {waiting ? (
         <div role="status" className="flex items-center gap-[9px] text-[12.5px] text-ink3">
           <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent" aria-hidden />

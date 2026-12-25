@@ -8,6 +8,7 @@ import { initialMaterialStatus } from "@/lib/course-readiness";
 import { isCanvasCourse } from "@/lib/course-setup";
 import { canReadMaterial } from "@/lib/materials";
 import { unreadAdvice } from "@/lib/unread-advice";
+import { isRecordId } from "../../../../../../supabase/functions/_shared/material-focus.ts";
 import { replacedId } from "../../../../../../supabase/functions/_shared/file-replacement.ts";
 import MaterialLibrary from "@/components/materials/MaterialLibrary";
 import UnreadFiles from "@/components/materials/UnreadFiles";
@@ -75,7 +76,8 @@ export default async function MaterialsPage({ params, searchParams }: {
   const ready = sources.filter((s) => s.status === "ready").length;
   const mode = policy?.mode ?? "guided";
   const askable = sources.filter((s) => canReadMaterial(s, mode)).map((s) => s.id);
-  const { status } = await searchParams;
+  const { status, open, unit } = await searchParams;
+  const initialOpen = isRecordId(open) ? { sourceId: open, unitId: isRecordId(unit) ? unit : undefined } : undefined;
   const initialStatus = initialMaterialStatus(status);
   const completedChecks = (checks ?? []).filter((c) => c.status === "completed");
   const passedChecks = completedChecks.filter((c) => c.verdict === "pass").length;
@@ -115,8 +117,8 @@ export default async function MaterialsPage({ params, searchParams }: {
             </section>
           ) : null}
 
-          {ownFiles && total === 0 ? null : <MaterialLibrary key={`${user.id}:${id}:${initialStatus}`} userId={user.id} courseId={id} canvasCourseId={canvasCourseId}
-            sources={sources} mode={mode} initialStatus={initialStatus} />}
+          {ownFiles && total === 0 ? null : <MaterialLibrary key={[user.id, id, initialStatus, initialOpen?.sourceId, initialOpen?.unitId].join(":")} userId={user.id} courseId={id} canvasCourseId={canvasCourseId}
+            sources={sources} mode={mode} initialStatus={initialStatus} initialOpen={initialOpen} />}
 
           {fromCanvas && course.connection_id ? <UnreadFiles courseId={id} /> : null}
 

@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { againPrompt } from "../src/lib/answer-check.ts";
-import { searchPassages } from "../src/lib/material-data.ts";
-import { isOwnUpload, passageExcerpt } from "../src/lib/materials.ts";
-import { messagePatterns, searchMessages } from "../src/lib/message-search.ts";
+import { searchOtherCourses, searchPassages } from "../src/lib/material-data.ts";
+import { isOwnUpload, passageExcerpt, replaceTarget, type Material } from "../src/lib/materials.ts";
+import { messageHref, messagePatterns, searchExams, searchMessages } from "../src/lib/message-search.ts";
 import { answerIndex, messageIndex } from "../src/lib/saved-answers.ts";
 
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -30,22 +30,84 @@ test("typed wildcards are searched for as plain text", () => {
   assert.deepEqual(messagePatterns(""), []);
 });
 
-test("message search stays in this student's course and drops anything else", async () => {
-  const thread = { id: id(9), user_id: user, course_id: course, exam_id: null, title: "Vectors" };
+test("message search covers every course and exam of this student, says where each is, and drops anyone else's", async () => {
+  const thread = { id: id(9), user_id: user, course_id: course, exam_id: null, title: "Vectors",
+    polya_courses: { name: "Multivariable Calculus", code: "MATH 53" }, polya_exams: null };
   const row = { id: id(10), role: "user", user_id: user, created_at: "2026-12-01", conversation_id: thread.id,
     content: "Why is the cross product zero?", polya_conversations: thread };
   const { db, calls } = fakeQuery([
     row,
-    { ...row, id: id(11), role: "assistant" },
+    { ...row, id: id(11), role: "assistant", polya_conversations: { ...thread, course_id: id(6), polya_courses: { name: "Physics", code: null } } },
     { ...row, id: id(12), user_id: id(7) },
-    { ...row, id: id(13), polya_conversations: { ...thread, course_id: id(6) } },
-    { ...row, id: id(14), polya_conversations: { ...thread, exam_id: id(5) } },
+    { ...row, id: id(13), polya_conversations: { ...thread, user_id: id(7) } },
+    { ...row, id: id(14), polya_conversations: { ...thread, exam_id: id(5), title: "Midterm", polya_exams: { title: "Midterm 2" } } },
   ]);
-  const hits = await searchMessages(db, { userId: user, courseId: course, query: "cross product", signal });
-  assert.deepEqual(hits.map((hit) => [hit.id, hit.mine]), [[id(10), true], [id(11), false]]);
+  const hits = await searchMessages(db, { userId: user, query: "cross product", signal });
+  assert.deepEqual(hits.map((hit) => [hit.mine, hit.courseName, hit.title, messageHref(hit)]), [
+    [true, "MATH 53", "Vectors", `/app/courses/${course}?c=${id(9)}&answer=${id(10)}`],
+    [false, "Physics", "Vectors", `/app/courses/${id(6)}?c=${id(9)}&answer=${id(11)}`],
+    [true, "MATH 53", "Midterm 2", `/app/courses/${course}/study/${id(5)}?answer=${id(14)}`],
+  ]);
   assert.ok(calls.some((call) => call[0] === "eq" && call[1] === "user_id" && call[2] === user));
+  assert.ok(calls.some((call) => call[0] === "is" && call[1] === "meta->>kind"), "an exam's own notes aren't messages");
   assert.deepEqual(calls.filter((call) => call[0] === "ilike"), [["ilike", "content", "%cross%"], ["ilike", "content", "%product%"]]);
-  await assert.rejects(searchMessages(fakeQuery(null, { message: "down" }).db, { userId: user, courseId: course, query: "cross", signal }));
+  await assert.rejects(searchMessages(fakeQuery(null, { message: "down" }).db, { userId: user, query: "cross", signal }));
+});
+
+test("exams in every course are found by name", async () => {
+  const { db, calls } = fakeQuery([{ id: id(5), course_id: id(6), title: "Midterm 2", polya_courses: { name: "Physics", code: "" } }]);
+  assert.deepEqual(await searchExams(db, { userId: user, query: "midterm", signal }), [{ id: id(5), title: "Midterm 2", course: id(6), courseName: "Physics" }]);
+  assert.ok(calls.some((call) => call[0] === "eq" && call[1] === "user_id" && call[2] === user));
+  assert.deepEqual(calls.filter((call) => call[0] === "ilike"), [["ilike", "title", "%midterm%"]]);
+  await assert.rejects(searchExams(fakeQuery(null, {}).db, { userId: user, query: "midterm", signal }));
+});
+
+const file = (n: number, title: string, content_role = "material", course_id = id(6)) => ({ id: id(n), course_id, title, status: "ready", content_role,
+  module_name: null, folder_path: null, source_kind: "pdf", origin: "canvas_file", created_at: "2026-12-01" });
+const unit = (n: number, source: number) => ({ unit_id: id(n), source_id: id(source), unit_type: "chunk", content_role: "material", ordinal: 0,
+  heading_path: null, page_start: 2, page_end: 2, t_start_ms: null, t_end_ms: null, title: "x", content: "Gauss law problem" });
+
+test("files in another course follow that course's study mode", async () => {
+  const courses = [{ id: id(6), name: "Physics", code: "PHYS 7B" }, { id: id(8), name: "Chemistry", code: null }];
+  const search = (mode: string) => {
+    let sources = 0;
+    const db = {
+      from: (table: string) => table === "polya_courses" ? fakeQuery(courses).db
+        // Chemistry has no mode of its own, so it's guided whatever the other is.
+        : table === "polya_course_policies" ? fakeQuery([{ course_id: id(6), mode }]).db
+        // By name first, then the files the passages are in. One is a key saved as ordinary material.
+        : fakeQuery(sources++ === 0
+          ? [file(40, "Gauss notes"), file(41, "Gauss solutions", "solution_key"), file(44, "Gauss solutions", "solution_key", id(8))]
+          : [file(42, "Lecture 4"), file(43, "Homework 4 solutions")]).db,
+      rpc: (_: string, { p_course_id }: { p_course_id: string }) => fakeQuery(p_course_id === id(6) ? [unit(30, 42), unit(31, 43)] : []).db,
+    };
+    return searchOtherCourses(db as never, { userId: user, courseId: course, query: "gauss", signal });
+  };
+  assert.deepEqual((await search("guided")).map((hit) => [hit.sourceId, hit.unitId, hit.courseName]), [[id(40), undefined, "PHYS 7B"], [id(42), id(30), "PHYS 7B"]]);
+  assert.deepEqual((await search("open")).map((hit) => hit.sourceId), [id(40), id(41), id(42)]);
+});
+
+test("a short name like HW 4 is matched, and a twelfth course is searched too", async () => {
+  const names = fakeQuery([file(40, "HW 4")]);
+  const searched: string[] = [];
+  const db = {
+    from: (table: string) => table === "polya_courses" ? fakeQuery(Array.from({ length: 11 }, (_, i) => ({ id: id(60 + i), name: "x", code: null }))).db
+      : table === "polya_course_policies" ? fakeQuery([]).db : names.db,
+    rpc: (_: string, { p_course_id }: { p_course_id: string }) => { searched.push(p_course_id); return fakeQuery([]).db; },
+  };
+  await searchOtherCourses(db as never, { userId: user, courseId: course, query: "hw 4", signal });
+  assert.deepEqual(names.calls.filter((call) => call[0] === "ilike"), [["ilike", "title", "%hw%"], ["ilike", "title", "%4%"]]);
+  assert.equal(searched.length, 11);
+});
+
+test("a new copy goes to the file it was for, and only for the student's own files", () => {
+  const own = (n: number, origin: string, replaces?: string) => ({ id: id(n), origin, replaces }) as Material;
+  const mine = own(1, "upload_file");
+  const copy = own(2, "upload_file", id(1));
+  assert.equal(replaceTarget(mine, [mine, copy]), mine);
+  assert.equal(replaceTarget(copy, [mine, copy]), mine);
+  assert.equal(replaceTarget(copy, [copy]), null);
+  assert.equal(replaceTarget(own(3, "canvas_file"), [mine]), null);
 });
 
 test("a link can point at a question, but only a reply sets the sources", () => {

@@ -29,6 +29,13 @@ export function isOwnUpload(source: Pick<Material, "origin">): boolean {
   return source.origin === "upload_file" || source.origin === "upload_transcript";
 }
 
+/** Which file a new copy of an unread one replaces, or null when Polya can only add another. */
+export function replaceTarget(source: Material, files: readonly Material[]): Material | null {
+  if (!isOwnUpload(source)) return null;
+  // A copy that couldn't be read never took its place, so the next copy goes to the same file.
+  return source.replaces ? files.find((file) => file.id === source.replaces) ?? null : source;
+}
+
 export function materialGroup(source: Material): string {
   return source.module_name?.trim() || source.folder_path?.trim() || "";
 }

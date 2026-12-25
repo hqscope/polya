@@ -50,11 +50,11 @@ export default function FilesCourseStart({ hasCourses }: { hasCourses: boolean }
         <label htmlFor="files-course-name" className="text-[12.5px] font-semibold">Course name</label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input id="files-course-name" type="text" autoComplete="off" placeholder="Biology 1A"
-            maxLength={MAX_COURSE_NAME_CHARS} value={name} disabled={busy}
+            maxLength={MAX_COURSE_NAME_CHARS} value={name} readOnly={busy} autoFocus
             aria-describedby={error ? "files-course-error" : undefined}
             onChange={(event) => setName(event.target.value)}
             className="min-h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-[14px] shadow-card outline-none placeholder:text-ink3 focus:border-accent" />
-          <button type="submit" disabled={busy || !name.trim()} className="button-primary min-h-11 shrink-0 disabled:opacity-60">
+          <button type="submit" disabled={!name.trim()} aria-busy={busy} className="button-primary min-h-11 shrink-0 disabled:opacity-60 aria-busy:opacity-60">
             {busy ? "Creating your course…" : "Continue to files"}
           </button>
         </div>

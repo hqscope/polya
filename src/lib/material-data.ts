@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { FOCUS_TYPES, isRecordId, materialRoles } from "../../supabase/functions/_shared/material-focus.ts";
 import { STAGED as REPLACING_FROM } from "../../supabase/functions/_shared/staged-passages.ts";
+import { courseShortName, namePatterns } from "./message-search.ts";
 import { BOOKMARK_LIMIT, type ReadingMark } from "./reading-history.ts";
 import {
   canReadMaterial,
@@ -125,6 +126,13 @@ export async function savedPassages(db: SupabaseClient, { userId, courseId, book
 
 export type PassageHit = { sourceId: string; unitId: string; title: string; location: string; excerpt: string };
 
+/** A file in another course; `unitId` is set when a passage in it matched rather than its name. */
+export type CourseFileHit = Omit<PassageHit, "unitId"> & { unitId?: string; course: string; courseName: string };
+
+const OTHER_COURSES = 40;
+const NAMED_FILES = 200;
+const PER_COURSE = 3;
+
 type FoundUnit = Omit<MaterialUnit, "id"> & {
   unit_id: string; source_id: string; unit_type: string; content_role: string; title: string;
 };
@@ -140,18 +148,62 @@ export async function searchPassages(db: SupabaseClient, { userId, courseId, que
     .eq("course_id", courseId).eq("user_id", userId).abortSignal(signal).maybeSingle();
   if (policy.error) throw new Error("search-unavailable");
   const mode: string = policy.data?.mode ?? "guided";
+  return { mode, hits: await passagesUnder(db, mode, { courseId, query, signal }) };
+}
+
+async function passagesUnder(db: SupabaseClient, mode: string, { courseId, query, signal }: {
+  courseId: string; query: string; signal: AbortSignal;
+}): Promise<PassageHit[]> {
   const roles = materialRoles(mode);
   const { data, error } = await db.rpc("polya_search_units_fts", {
     p_course_id: courseId, p_query: query, p_limit: 24, p_exclude_roles: roles.includes("solution_key") ? [] : ["solution_key"],
   }).abortSignal(signal);
   if (error || !data) throw new Error("search-unavailable");
-  const hits = (data as FoundUnit[])
+  return (data as FoundUnit[])
     .filter((unit) => roles.includes(unit.content_role) && FOCUS_TYPES.includes(unit.unit_type) && unit.ordinal < REPLACING_FROM)
     .map((unit) => ({
       sourceId: unit.source_id, unitId: unit.unit_id, title: unit.title,
       location: passageLocation(unit), excerpt: passageExcerpt(unit.content, query),
     }));
-  return { mode, hits };
+}
+
+/** Files and passages in the student's other courses, each under that course's own study mode. */
+export async function searchOtherCourses(db: SupabaseClient, { userId, courseId, query, signal }: {
+  userId: string; courseId: string; query: string; signal: AbortSignal;
+}): Promise<CourseFileHit[]> {
+  const [courses, policies] = await Promise.all([
+    db.from("polya_courses").select("id, name, code").eq("user_id", userId).neq("id", courseId)
+      .order("created_at", { ascending: false }).limit(OTHER_COURSES).abortSignal(signal),
+    db.from("polya_course_policies").select("course_id, mode").eq("user_id", userId).abortSignal(signal),
+  ]);
+  if (courses.error || policies.error) throw new Error("search-unavailable");
+  if (!courses.data.length) return [];
+  const modes = new Map(policies.data.map((policy) => [policy.course_id, policy.mode as string]));
+  const modeOf = (id: string) => modes.get(id) ?? "guided";
+  const files = () => db.from("polya_sources").select(`course_id, ${FIELDS}`).eq("user_id", userId);
+
+  let named = files().in("course_id", courses.data.map((course) => course.id)).eq("status", "ready");
+  for (const pattern of namePatterns(query)) named = named.ilike("title", pattern);
+  const [titles, passages] = await Promise.all([
+    named.order("created_at", { ascending: false }).limit(NAMED_FILES).abortSignal(signal),
+    Promise.all(courses.data.map((course) => passagesUnder(db, modeOf(course.id), { courseId: course.id, query, signal }))),
+  ]);
+  const inside = await Promise.all(batches([...new Set(passages.flat().map((hit) => hit.sourceId))])
+    .map((ids) => files().in("id", ids).abortSignal(signal)));
+  if (titles.error || inside.some((read) => read.error)) throw new Error("search-unavailable");
+
+  type CourseFile = Material & { course_id: string };
+  const readable = (rows: unknown) => ((rows ?? []) as CourseFile[]).filter((file) => canReadMaterial(file, modeOf(file.course_id)));
+  const byName = readable(titles.data);
+  const open = new Set(readable(inside.flatMap((read) => read.data ?? [])).map((file) => file.id));
+  for (const file of byName) open.delete(file.id);
+  return courses.data.flatMap((course, index) => {
+    const place = { course: course.id as string, courseName: courseShortName(course) };
+    return [
+      ...byName.filter((file) => file.course_id === course.id).map((file) => ({ ...place, sourceId: file.id, title: file.title, location: "", excerpt: "" })),
+      ...passages[index]!.filter((hit) => open.has(hit.sourceId)).map((hit) => ({ ...place, ...hit })),
+    ].slice(0, PER_COURSE);
+  });
 }
 
 export type Reading =

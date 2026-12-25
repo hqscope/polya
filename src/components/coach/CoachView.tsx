@@ -95,6 +95,8 @@ interface Props {
   conversationId: string | null;
   initialMessages: CoachMessage[];
   initialCards: Record<string, CardState>;
+  /** The message a search result opened. */
+  initialMessageId?: string;
   /** Back from a handed-in mock exam ("Review with Polya"). */
   reviewMockId: string | null;
   /** From the home page: open straight on the first missed question. */
@@ -186,6 +188,8 @@ export default function CoachView(props: Props) {
   const [attempts, setAttempts] = useState(props.attempts);
   const [marks, setMarks] = useState(props.marks);
   const [messages, setMessages] = useState<CoachMessage[]>(props.initialMessages);
+  const [target, setTarget] = useState(props.initialMessageId);
+  const targetFound = messages.some((message) => message.localId === target);
   const [cards, setCards] = useState<Record<string, CardState>>(props.initialCards);
   const [conversationId, setConversationId] = useState(props.conversationId);
   const [busy, setBusy] = useState(false);
@@ -276,6 +280,7 @@ export default function CoachView(props: Props) {
       setStatus(null);
       setFailure(null);
       setNotice(null);
+      setTarget(undefined);
       nearBottom.current = true;
 
       const n = ++localCounter.current;
@@ -458,8 +463,20 @@ export default function CoachView(props: Props) {
   // --- scrolling: follow the stream only when the reader is at the bottom ---------
   useEffect(() => {
     const el = scrollRef.current;
-    if (el && nearBottom.current) el.scrollTo({ top: el.scrollHeight });
-  }, [messages, status, practice, drill, choosing, today, mathReady]);
+    if (el && nearBottom.current && !targetFound) el.scrollTo({ top: el.scrollHeight });
+  }, [messages, status, practice, drill, choosing, today, mathReady, targetFound]);
+
+  useEffect(() => {
+    if (!targetFound) return;
+    const frame = requestAnimationFrame(() => {
+      const item = document.getElementById("found-message");
+      const pane = scrollRef.current;
+      if (!item || !pane) return;
+      item.focus({ preventScroll: true });
+      pane.scrollTop += item.getBoundingClientRect().top - pane.getBoundingClientRect().top - 16;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [targetFound, mathReady]);
 
   useLayoutEffect(() => {
     const box = inputRef.current;
@@ -961,7 +978,12 @@ export default function CoachView(props: Props) {
                   </p>
                 </div>
               ) : null}
-              <CoachThread messages={messages} busy={busy} status={status} activeCitation={activeCitation} shared={shared} />
+              <CoachThread messages={messages} busy={busy} status={status} activeCitation={activeCitation} shared={shared} target={target} />
+              {target && !targetFound ? (
+                <p role="status" className="m-0 rounded-lg bg-rail p-3 text-[13px] text-ink2">
+                  That message is too far back to open here.
+                </p>
+              ) : null}
               {back ? (
                 <ExamReturnCard key={today} back={back} planBeside={wide} due={due.length} first={shortReview(due).length} onToggle={onTogglePlan} onAsk={send}
                   onReview={() => {
@@ -973,7 +995,8 @@ export default function CoachView(props: Props) {
                 <FailedReply
                   message={failure.message}
                   action={failure.action}
-                  onRetry={!failure.canRetry ? undefined : () => {
+                  onRetry={!failure.canRetry ? undefined : (byKeyboard) => {
+                    if (byKeyboard) inputRef.current?.focus();
                     if (failure.reload) window.location.reload();
                     else void runTurn(withPhotosLeft(failure.turn));
                   }}

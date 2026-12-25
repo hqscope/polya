@@ -7,7 +7,7 @@ import {
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import RetryUnread from "@/components/import/RetryUnread";
-import InsideFiles from "./InsideFiles";
+import InsideFiles, { OtherCourseFiles } from "./InsideFiles";
 import ManageUpload from "./ManageUpload";
 import MaterialReader from "./MaterialReader";
 import SavedPassages from "./SavedPassages";
@@ -15,7 +15,7 @@ import UnreadHelp from "./UnreadHelp";
 import { useReadingHistory } from "./useReadingHistory";
 import { isRecordId } from "../../../supabase/functions/_shared/material-focus.ts";
 import {
-  defaultFilters, filterMaterials, isOwnUpload, materialGroup, materialKind, readingFiles, statusGroup,
+  defaultFilters, filterMaterials, isOwnUpload, materialGroup, materialKind, readingFiles, replaceTarget, statusGroup,
   type LibraryFilters, type Material, type MaterialStatus,
 } from "@/lib/materials";
 import { sourceKindBadge, sourceKindLabel, sourceStatusClass, sourceStatusLabel } from "@/lib/sources";
@@ -79,9 +79,11 @@ interface Props {
   sources: Material[];
   mode: string;
   initialStatus: MaterialStatus;
+  /** A file, and the passage in it, that a search in another course opened. */
+  initialOpen?: { sourceId: string; unitId?: string };
 }
 
-export default function MaterialLibrary({ userId, courseId, canvasCourseId, sources, mode, initialStatus }: Props) {
+export default function MaterialLibrary({ userId, courseId, canvasCourseId, sources, mode, initialStatus, initialOpen }: Props) {
   const [chosen, setFilters] = useState<LibraryFilters>({ ...defaultFilters, status: initialStatus });
   const filters = useMemo(() => ({
     ...chosen, status: availableMaterialStatus(chosen.status, sources),
@@ -89,7 +91,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
   const [expanded, setExpanded] = useState(false);
   const [page, setPage] = useState(0);
   const [revision, setRevision] = useState(0);
-  const [selected, setSelected] = useState<{ sourceId: string; unitId?: string } | null>(null);
+  const [selected, setSelected] = useState<{ sourceId: string; unitId?: string } | null>(initialOpen ?? null);
   const [managing, setManaging] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
@@ -106,7 +108,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
   const inside = filters.query.trim().length >= 3 ? filters.query.trim() : "";
   const allowed = useMemo(() => new Map(filterMaterials(sources, { ...filters, query: "" }, saved, files).results
     .filter((item) => readable.has(item.id)).map((item) => [item.id, item])), [sources, filters, saved, files, readable]);
-  const titles = new Map(sources.map((item) => [item.id, item.title]));
+  const byId = new Map(sources.map((item) => [item.id, item]));
   const replacing = new Set(sources.filter((item) => statusGroup(item.status) === "working").map((item) => item.replaces));
   const retryable = sources.filter((item) => item.unread?.retry).map((item) => item.id);
   const showActivity = opened.size > 0 || savedFiles.size > 0 || filters.activity !== "all";
@@ -342,9 +344,9 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           {visible.map((item) => {
             const ready = item.status === "ready";
             const statusColor = statusGroup(item.status) === "working" ? "text-ink2" : sourceStatusClass(item.status);
-            const replaced = titles.get(item.replaces ?? "");
+            const original = byId.get(item.replaces ?? "");
             const detail = replacing.has(item.id) ? "Polya is reading a new copy. This one stays until that’s done."
-              : replaced && replacing.has(item.replaces) ? `Takes the place of “${replaced}” once Polya has read it.` : sourceDetail(item);
+              : original && replacing.has(item.replaces) ? `Takes the place of “${original.title}” once Polya has read it.` : sourceDetail(item);
             const badge = sourceKindBadge(item.source_kind, item.origin);
             const manageable = ready && isOwnUpload(item) && !replacing.has(item.id);
             const Icon = badge === "photo" ? Photo : badge !== "document" && item.source_kind.startsWith("transcript") ? Headphones : FileText;
@@ -398,9 +400,10 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
                       }} />
                   </div>
                 ) : null}
-                {item.unread ? (
+                {item.unread && !replacing.has(item.id) ? (
                   <div className="-mt-1 basis-full">
-                    <UnreadHelp courseId={courseId} sourceId={item.id} title={item.title} advice={item.unread} replaced={replaced}
+                    <UnreadHelp courseId={courseId} sourceId={item.id} title={item.title} advice={item.unread}
+                      replaceable={replaceTarget(item, sources)} original={original && { title: original.title, ready: original.status === "ready" }}
                       onDone={() => list.current?.focus({ preventScroll: true })} />
                   </div>
                 ) : null}
@@ -427,6 +430,8 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           </nav>
         ) : null}
         {inside && allowed.size ? <InsideFiles userId={userId} courseId={courseId} query={inside} allowed={allowed} open={open} /> : null}
+        {inside && filters.status === "all" && !filters.group && !filters.kind && filters.activity === "all"
+          ? <OtherCourseFiles userId={userId} courseId={courseId} query={inside} /> : null}
       </div>
       {source ? (
         <MaterialReader key={source.id} source={source} userId={userId} courseId={courseId} canvasCourseId={canvasCourseId}

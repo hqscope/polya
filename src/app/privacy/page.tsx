@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 // products). Keep billing on, or change that sentence.
 export default function PrivacyPage() {
   return (
-    <ProsePage title="Privacy" updated="December 9, 2026">
+    <ProsePage title="Privacy" updated="December 25, 2026">
       <p>
         Polya exists to help you learn from your own course materials. This
         page explains, in plain language, what Polya stores, who helps us run
@@ -60,7 +60,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           The study mode and study note you set for each course, your
-          conversations with Polya, and your practice checks.
+          conversations with Polya, the answers you save, and your practice
+          checks.
         </li>
         <li>
           Photos you add to a course or attach to a question (see Photos
@@ -222,7 +223,8 @@ export default function PrivacyPage() {
       <ul>
         <li>
           Remove a course from your library and its materials, files, photos,
-          search index, conversations and study mode are deleted right away.
+          search index, conversations, saved answers and study mode are deleted
+          right away.
         </li>
         <li>
           Ask us to delete your account and we&apos;ll delete it, along with

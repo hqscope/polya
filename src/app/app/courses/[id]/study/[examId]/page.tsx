@@ -19,22 +19,25 @@ import type {
   TopicRow,
 } from "@/lib/study";
 import { TOPIC_SELECT } from "@/lib/study";
+import { isRecordId } from "../../../../../../../supabase/functions/_shared/material-focus.ts";
 import { replacedId } from "../../../../../../../supabase/functions/_shared/file-replacement.ts";
 import { canReadMaterial } from "../../../../../../../supabase/functions/_shared/material-access.ts";
 
 export const metadata = { title: "Study" };
 
 const THREAD_LIMIT = 100;
+// A search result can be further back than the page normally shows.
+const LINKED_THREAD_LIMIT = 300;
 
 type Supabase = Awaited<ReturnType<typeof getAuthenticatedAppUser>>["supabase"];
 
 /**
- * The coach thread, newest 100 rows in order, and every card in it rebuilt
+ * The coach thread, newest rows in order, and every card in it rebuilt
  * with its latest answer and the key that answer unlocked. Null when any of it
  * can't be read: a failed read isn't an empty thread, and without the answers,
  * answered questions would come back looking unanswered.
  */
-async function loadThread(supabase: Supabase, examId: string) {
+async function loadThread(supabase: Supabase, examId: string, limit: number) {
   const conversation = await supabase
     .from("polya_conversations")
     .select("id")
@@ -52,7 +55,7 @@ async function loadThread(supabase: Supabase, examId: string) {
     .select("id, role, content, sources, blocks, meta")
     .eq("conversation_id", conversationId)
     .order("created_at", { ascending: false })
-    .limit(THREAD_LIMIT);
+    .limit(limit);
   if (error) return null;
   const messages = toCoachMessages(((rows ?? []) as StoredMessage[]).reverse());
   const ids = questionIdsIn(messages);
@@ -82,13 +85,14 @@ export default async function ExamPage({
   searchParams,
 }: {
   params: Promise<{ id: string; examId: string }>;
-  searchParams: Promise<{ review?: string | string[] }>;
+  searchParams: Promise<{ review?: string | string[]; answer?: string | string[] }>;
 }) {
   const { user, supabase, outage } = await getAuthenticatedAppUser();
   if (outage) throw new Error("auth-outage");
   if (!user) return redirectToLogin();
   const { id, examId } = await params;
-  const { review } = await searchParams;
+  const { review, answer } = await searchParams;
+  const answerId = isRecordId(answer) ? answer : undefined;
 
   const [course, exam, topics, questions, attempts, marks, files, thread, errors, mocks, policy] = await Promise.all([
     supabase.from("polya_courses").select("name").eq("id", id).maybeSingle(),
@@ -121,7 +125,7 @@ export default async function ExamPage({
       .select("id, title, status, content_role, module_name, folder_path, origin, canvas_id")
       .eq("course_id", id)
       .order("created_at", { ascending: true }),
-    loadThread(supabase, examId),
+    loadThread(supabase, examId, answerId ? LINKED_THREAD_LIMIT : THREAD_LIMIT),
     supabase
       .from("polya_study_errors")
       .select("id, topic_id, question_id, what, why, fix, created_at")
@@ -160,6 +164,7 @@ export default async function ExamPage({
     <div className="flex h-full min-h-0 flex-col">
       <CourseHeader courseId={id} courseName={course.data.name} />
       <CoachView
+        key={answerId}
         courseId={id}
         exam={exam.data as ExamRow}
         topics={(topics.data ?? []) as TopicRow[]}
@@ -174,6 +179,7 @@ export default async function ExamPage({
         conversationId={thread.conversationId}
         initialMessages={thread.messages}
         initialCards={thread.cards}
+        initialMessageId={answerId}
         reviewMockId={reviewMockId}
         startReview={startReview}
       />

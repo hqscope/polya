@@ -188,8 +188,8 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
               else if (showSaved) setAnswerText(e.target.value);
               else { setText(e.target.value); restartList(); }
             }}
-            aria-label={showDrafts ? "Search drafts" : showSaved ? "Search saved answers" : "Search chats"}
-            placeholder={showDrafts ? "Search drafts in this tab" : showSaved ? "Search answers or titles" : "Search chats"}
+            aria-label={showDrafts ? "Search drafts" : showSaved ? "Search saved answers" : "Search chats in all your courses"}
+            placeholder={showDrafts ? "Search drafts in this tab" : showSaved ? "Search answers or titles" : "Search all your courses"}
             autoComplete="off"
             className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
         </label>
@@ -204,7 +204,7 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
           <div className="mx-5 my-1 flex shrink-0 items-center justify-between gap-2 text-xs text-ink2">
             <span role="status">
               {progress === "loading" ? "Loading…" : progress === "failed" ? "Couldn’t load all your chats. " :
-                `${matches.length} ${matches.length === 1 ? "chat" : "chats"}`}
+                `${matches.length} ${matches.length === 1 ? "chat" : "chats"}${searching ? " in this course" : ""}`}
               {progress === "failed" && <button type="button" className="font-medium text-accent-ink underline"
                 onClick={() => { setProgress("loading"); setVersion((v) => v + 1); }}>Try again</button>}
             </span>
@@ -221,11 +221,11 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
           {pinError && <p role="alert" className="m-0 px-5 pb-2 text-xs text-amber">Couldn’t update pins. Check this browser’s storage and try again.</p>}
           {keepDraft && matches.some((row) => row.id !== current) &&
             <p className="m-0 px-5 pb-2 text-xs text-ink2">Other chats open in a new tab to keep your draft here.</p>}
-          {progress === "ready" && !matches.length && <p className="m-0 px-5 pb-5 text-sm text-ink2">
+          {progress === "ready" && !matches.length && !(searching && rows.length) && <p className="m-0 px-5 pb-5 text-sm text-ink2">
             {!rows.length ? "Your first chat will appear here after Polya replies." :
               filter === "pinned" && !text.trim() ? "Pin a chat to find it here in this browser." :
               !text.trim() ? "No chats in this period. Choose a different date." :
-              searching ? "No titles match." : "No matching titles. Try a longer search or a different filter."}
+              "No matching titles. Try a longer search or a different filter."}
           </p>}
           <ul ref={list} className="m-0 min-h-16 list-none overflow-y-auto overscroll-contain px-2 pb-3 empty:hidden">
             {matches.slice(0, visible).map((row, index) => (
@@ -261,7 +261,7 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
                   requestAnimationFrame(() => list.current?.children[visible]?.querySelector("a")?.focus());
                 }}>Show more chats</button>
             </li>}
-            {searching && <li><MessageResults userId={userId} courseId={courseId} query={text.trim()} now={now}
+            {searching && <li><MessageResults userId={userId} query={text.trim()} now={now}
               keepDraft={keepDraft} canJump={canJump} onJump={onJump} onDismiss={onDismiss} /></li>}
           </ul>
           {rows.length > 0 && <p className="mx-5 my-0 flex shrink-0 flex-wrap items-center gap-x-1.5 border-t border-line-soft text-[12.5px] text-ink2">
