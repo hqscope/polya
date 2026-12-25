@@ -12,7 +12,7 @@ import { CALCULATOR_RULES, clip, MATH_STYLE } from "./study-prompts.ts";
 import type { PartKey, PartResponse, PartResult } from "./study-grade.ts";
 import type { PublicPart } from "./study-questions.ts";
 import type { MasteryStage } from "./study-progress.ts";
-import { unfinishedTasks, type StudyPlan } from "./coach-blocks.ts";
+import { unfinishedTasks, type StudyPlan } from "./study-plan.ts";
 
 export const COACH_CHARTER = `You are Polya, an exam coach for the course "{{COURSE}}". You are preparing one student for one
 exam, described in <exam_state>. Your job is readiness: by exam day the student can solve unfamiliar, multi-step

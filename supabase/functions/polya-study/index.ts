@@ -115,6 +115,8 @@ import {
 import { changePlan } from "../_shared/plan-store.ts";
 import { closeKeySources } from "../_shared/closed-sources.ts";
 import { excludedRolesFor, normalizeMode } from "../_shared/study-rules.ts";
+import { keyIsWithheld, type KeySignals } from "../_shared/material-access.ts";
+import { STAGED } from "../_shared/staged-passages.ts";
 
 // The tutor's model. It has a row in ai-budget.ts MODEL_PRICES, so budget
 // estimates are exact without touching that shared file.
@@ -352,16 +354,16 @@ async function courseMode(userId: string, courseId: string): Promise<PolicyMode>
   return error ? "practice" : normalizeMode((data as { mode?: string } | null)?.mode);
 }
 
-/** The files the student marked for this exam, by kind; only readable ones. */
-async function markedFiles(userId: string, examId: string): Promise<{ sheets: SourceRow[]; pastExams: SourceRow[] }> {
+/** The files the student marked for this exam, by kind: read, and not a key this mode withholds. */
+async function markedFiles(userId: string, examId: string, mode: PolicyMode): Promise<{ sheets: SourceRow[]; pastExams: SourceRow[] }> {
   const { data } = await service
     .from("polya_exam_sources")
-    .select("kind, source:polya_sources(id, title, source_kind, storage_path, page_count, size_bytes, status)")
+    .select("kind, source:polya_sources(id, title, source_kind, storage_path, page_count, size_bytes, status, content_role, module_name, folder_path)")
     .eq("exam_id", examId)
     .eq("user_id", userId);
-  const rows = (data ?? []) as unknown as { kind: string; source: SourceRow | null }[];
+  const rows = (data ?? []) as unknown as { kind: string; source: (SourceRow & KeySignals) | null }[];
   const ready = (kind: string) =>
-    rows.filter((row) => row.kind === kind && row.source?.status === "ready").map((row) => row.source!);
+    rows.flatMap(({ kind: marked, source }) => marked === kind && source?.status === "ready" && !keyIsWithheld(source, mode) ? [source] : []);
   return { sheets: ready("formula_sheet"), pastExams: ready("past_exam") };
 }
 
@@ -372,6 +374,7 @@ async function sourceText(userId: string, sourceId: string, maxChars: number): P
     .eq("source_id", sourceId)
     .eq("user_id", userId)
     .eq("unit_type", "chunk")
+    .lt("ordinal", STAGED)
     .order("ordinal", { ascending: true })
     .limit(40);
   let text = "";
@@ -479,7 +482,7 @@ async function proposeTopics(userId: string, examId: string): Promise<Response> 
       .eq("status", "ready")
       .order("created_at", { ascending: true })
       .limit(150),
-    markedFiles(userId, exam.id),
+    courseMode(userId, exam.course_id).then((mode) => markedFiles(userId, exam.id, mode)),
     service
       .from("polya_content_units")
       .select("content")
@@ -678,7 +681,7 @@ async function writeVerifiedBatch(
   const sources: EvidenceSource[] = buildSources(units, mode);
   const evidence = evidenceBlock(sources, units);
 
-  const { sheets, pastExams } = await markedFiles(userId, exam.id);
+  const { sheets, pastExams } = await markedFiles(userId, exam.id, mode);
   const sheetInputs = await formulaSheetInputs(userId, sheets);
   const pastExcerpts = await pastExamExcerpts(userId, pastExams, topic.title);
   const { data: recent } = await service
@@ -833,6 +836,7 @@ async function pastExamExcerpts(userId: string, pastExams: SourceRow[], topicTit
     .select("source_id, content")
     .in("source_id", [...titles.keys()])
     .eq("user_id", userId)
+    .lt("ordinal", STAGED)
     .textSearch("search_vector", topicTitle, { type: "websearch", config: "english" })
     .limit(PAST_EXAMS_MAX);
   const hits = (data ?? []) as { source_id: string; content: string }[];

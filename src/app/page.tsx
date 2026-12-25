@@ -36,7 +36,7 @@ const STEPS = [
   {
     num: "02",
     title: "Ask anything from the class",
-    body: "Polya answers from your course, not the open internet. Every claim carries a citation that opens the exact page, slide, or lecture moment behind it.",
+    body: "Polya answers from your course, not the open internet. Numbered citations open the page, slide, or lecture moment it used.",
   },
   {
     num: "03",
@@ -275,7 +275,7 @@ export default function LandingPage() {
               <p className="m-0 max-w-[480px] text-[14px] leading-[1.7] text-pretty text-ink2">
                 Polya tutors from your course materials, in the language you
                 teach with, and shows its sources. Today students choose the
-                study mode for each course and see it in every conversation.
+                study mode for each course and see it in every course chat.
                 Instructors can&apos;t set it yet.
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">

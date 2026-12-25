@@ -87,9 +87,10 @@ export default function HowItWorksPage() {
             language and notation your class uses.
           </p>
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
-            Every claim carries a small numbered citation. Click it and the
-            exact source opens beside the answer: the page of the reading, the
-            slide from lecture, or the precise moment in a recording.
+            When Polya uses your materials, it adds small numbered citations.
+            Click one and the source opens beside the answer: the page of the
+            reading, the slide from lecture, or the precise moment in a
+            recording.
           </p>
           <ExampleCard
             label="Example · Intro biology"
@@ -118,8 +119,8 @@ export default function HowItWorksPage() {
           <SectionHeading num="04">Choose how much help you get</SectionHeading>
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
             You pick a study mode for each course (Open, Guided, Practice, or
-            Review) and Polya follows it. The mode shows in every
-            conversation, so you always know what Polya will and won&apos;t
+            Review) and Polya follows it. The mode shows in every course
+            chat, so you always know what Polya will and won&apos;t
             reveal, and you can change it any time. What counts as permitted
             help is still your instructor&apos;s call, so check your syllabus.{" "}
             <Link href="/for-instructors" className="font-semibold">

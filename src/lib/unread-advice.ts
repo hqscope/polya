@@ -1,3 +1,4 @@
+import { isOwnUpload } from "../../supabase/functions/_shared/file-replacement.ts";
 import { STORAGE_FULL_MESSAGE } from "../../supabase/functions/_shared/storage-quota.ts";
 import {
   IMAGE_TOO_LARGE_MESSAGE, UPLOAD_NOT_IMAGE_MESSAGE, UPLOAD_NOT_PDF_MESSAGE,
@@ -35,8 +36,7 @@ export const KNOWN_REASONS: Record<string, Omit<UnreadAdvice, "removable">> = {
 };
 
 export function unreadAdvice(source: { status: string; error: string | null; origin: string }): UnreadAdvice | null {
-  // Anything imported comes back with the next check for updates.
-  const removable = source.origin === "upload_file" || source.origin === "upload_transcript";
+  const removable = isOwnUpload(source);
   if (source.status === "needs_ocr") {
     return { text: "Polya couldn’t make out any words in this scan. Try again, or add a clearer copy.", retry: true, removable };
   }

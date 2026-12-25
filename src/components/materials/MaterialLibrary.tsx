@@ -13,9 +13,10 @@ import MaterialReader from "./MaterialReader";
 import SavedPassages from "./SavedPassages";
 import UnreadHelp from "./UnreadHelp";
 import { useReadingHistory } from "./useReadingHistory";
+import { isOwnUpload } from "../../../supabase/functions/_shared/file-replacement.ts";
 import { isRecordId } from "../../../supabase/functions/_shared/material-focus.ts";
 import {
-  defaultFilters, filterMaterials, isOwnUpload, materialGroup, materialKind, readingFiles, replaceTarget, statusGroup,
+  defaultFilters, filterMaterials, materialGroup, materialKind, readingFiles, replaceTarget, statusGroup,
   type LibraryFilters, type Material, type MaterialStatus,
 } from "@/lib/materials";
 import { sourceKindBadge, sourceKindLabel, sourceStatusClass, sourceStatusLabel } from "@/lib/sources";

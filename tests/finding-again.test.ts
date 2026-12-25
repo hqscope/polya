@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 
 import { againPrompt } from "../src/lib/answer-check.ts";
 import { searchOtherCourses, searchPassages } from "../src/lib/material-data.ts";
-import { isOwnUpload, passageExcerpt, replaceTarget, type Material } from "../src/lib/materials.ts";
+import { passageExcerpt, replaceTarget, type Material } from "../src/lib/materials.ts";
 import { messageHref, messagePatterns, searchExams, searchMessages } from "../src/lib/message-search.ts";
 import { answerIndex, messageIndex } from "../src/lib/saved-answers.ts";
+import { isOwnUpload } from "../supabase/functions/_shared/file-replacement.ts";
 
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const user = id(1);

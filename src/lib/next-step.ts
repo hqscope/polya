@@ -1,4 +1,4 @@
-import { unfinishedTasks, type PlanItem, type StudyPlan } from "../../supabase/functions/_shared/coach-blocks.ts";
+import { unfinishedTasks, type PlanItem, type StudyPlan } from "../../supabase/functions/_shared/study-plan.ts";
 import { progressByTopic, weakestFirst, type ProgressAttempt } from "../../supabase/functions/_shared/study-progress.ts";
 import type { MockRow, TopicRow } from "./study.ts";
 

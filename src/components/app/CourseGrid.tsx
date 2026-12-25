@@ -7,7 +7,7 @@ import { CalendarDays, ChevronRight, MessagesSquare } from "lucide-react";
 import CourseCard, { type CourseCardData } from "./CourseCard";
 import StudyWeek from "./StudyWeek";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
-import { localToday } from "@/lib/coach";
+import { localToday } from "@/lib/local-date";
 import {
   changeCoursePin, coursePinKey, courseShortcuts, visiblePins, type CourseActivity,
 } from "@/lib/course-return";

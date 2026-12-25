@@ -38,17 +38,17 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Is using Polya cheating?",
     answer:
-      "Polya is built for learning, not shortcuts. It teaches through problems instead of finishing them, shows the source behind every claim so you can verify it, and follows the study mode you choose for each course. What counts as permitted help is always your instructor’s call — check your syllabus.",
+      "Polya is built for learning, not shortcuts. It teaches through problems instead of finishing them, cites the course materials it uses so you can check them, and follows the study mode you choose for each course. What counts as permitted help is always your instructor’s call — check your syllabus.",
   },
   {
     question: "Where do Polya’s answers come from?",
     answer:
-      "From your course. Every claim carries a citation that opens the exact PDF page, slide, or lecture moment behind it, so you can check the source yourself in one click.",
+      "From your course. When Polya uses your materials, numbered citations open the PDF page, slide, or lecture moment, so you can check the source yourself in one click. If your course doesn’t cover something, Polya says so.",
   },
   {
     question: "Can my instructor control how much help Polya gives?",
     answer:
-      "Not yet. Today you choose the study mode for each course yourself (Open, Guided, Practice, or Review), and Polya visibly follows it, with the active mode shown in every conversation. If you teach a course and want to set it for your students, get in touch.",
+      "Not yet. Today you choose the study mode for each course yourself (Open, Guided, Practice, or Review), and Polya visibly follows it, with the active mode shown in every course chat. If you teach a course and want to set it for your students, get in touch.",
   },
   {
     question: "Can I text Polya?",

@@ -58,6 +58,11 @@ const DOC_LINK_SECONDS = 7 * 24 * 60 * 60;
 const MATCH_RPC = "polya_match_units_for_user";
 const FTS_RPC = "polya_search_units_fts_for_user";
 
+/** A new version of a file waits at these passage numbers until it takes over (_shared/staged-passages.ts). */
+const STAGED = 1_000_000;
+/** The most the searches return, so leaving those out still leaves enough. */
+const CANDIDATES_ASKED = 24;
+
 const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents";
 const GEMINI_TIMEOUT_MS = 8_000;
@@ -173,6 +178,8 @@ async function withinSearchLimits(db: SupabaseClient, studentId: string): Promis
   }
 }
 
+const current = (data: unknown) => rows<RetrievedUnit>(data).filter((unit) => unit.ordinal < STAGED);
+
 async function retrieve(
   db: SupabaseClient,
   studentId: string,
@@ -185,7 +192,7 @@ async function retrieve(
     p_user_id: studentId,
     p_course_id: courseId,
     p_query: query,
-    p_limit: FTS_CANDIDATES,
+    p_limit: CANDIDATES_ASKED,
     p_exclude_roles: excludeRoles,
   });
   if (fts.error) throw failure(SEARCH_FAILED, "full-text search", fts.error);
@@ -198,14 +205,14 @@ async function retrieve(
       p_user_id: studentId,
       p_course_id: courseId,
       p_query_embedding: toVectorLiteral(embedding),
-      p_limit: VECTOR_CANDIDATES,
+      p_limit: CANDIDATES_ASKED,
       p_exclude_roles: excludeRoles,
     });
     if (vector.error) console.error(`[search] semantic search failed (${errorCode(vector.error)})`);
-    else vectorHits = rows<RetrievedUnit>(vector.data);
+    else vectorHits = current(vector.data).slice(0, VECTOR_CANDIDATES);
   }
 
-  return fuseHits(vectorHits, rows<RetrievedUnit>(fts.data), PASSAGES_MAX);
+  return fuseHits(vectorHits, current(fts.data).slice(0, FTS_CANDIDATES), PASSAGES_MAX);
 }
 
 /** The query's Gemini embedding, or null to search without it. Claims the shared Gemini budget first. */

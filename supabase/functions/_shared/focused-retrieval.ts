@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { canReadMaterial } from "./material-access.ts";
 import { FOCUS_TYPES, focusedEvidence, materialRoles, materialTerms, type MaterialFocus } from "./material-focus.ts";
+import { STAGED } from "./staged-passages.ts";
 import type { RetrievedUnit } from "./retrieval-types.ts";
 
 /** Read through the student's client, before the tutor meter or any model call.
@@ -17,7 +18,7 @@ export async function retrieveMaterial(
   const units = () => db.from("polya_content_units")
     .select("unit_id:id, source_id, unit_type, content_role, ordinal, heading_path, page_start, page_end, t_start_ms, t_end_ms, procedure_id, step_number, content")
     .eq("course_id", courseId).eq("user_id", userId).eq("source_id", focus.source_id)
-    .in("unit_type", FOCUS_TYPES).in("content_role", materialRoles(mode));
+    .lt("ordinal", STAGED).in("unit_type", FOCUS_TYPES).in("content_role", materialRoles(mode));
 
   let start = 0;
   if (focus.unit_id) {

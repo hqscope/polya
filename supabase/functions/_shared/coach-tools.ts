@@ -12,7 +12,7 @@
 import { asWriterPart, MAX_PARTS, prepareQuestion, type PreparedQuestion, type WriterPart } from "./study-questions.ts";
 import { MOCK_MAX_MINUTES, MOCK_MAX_QUESTIONS, MOCK_MIN_MINUTES, validateMockSpec, type MockSpec } from "./study-mock.ts";
 import type { StoredStage } from "./study-progress.ts";
-import type { StudyPlan } from "./coach-blocks.ts";
+import type { StudyPlan } from "./study-plan.ts";
 
 export type ToolName =
   | "search_course"

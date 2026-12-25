@@ -1,4 +1,4 @@
-import { asPlan, type StudyPlan } from "./coach-blocks.ts";
+import { asPlan, type StudyPlan } from "./study-plan.ts";
 import { HttpError } from "./auth-user.ts";
 import { service } from "./service.ts";
 

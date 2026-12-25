@@ -42,6 +42,14 @@ export function remainingMs(dueAt: string, skewMs: number, now: number): number 
   return Math.max(0, due - (now + skewMs));
 }
 
+// Shorter than the 30 seconds before the report calls a mock late.
+const BLANK_WAIT = 20_000;
+
+/** The first copy handed in is the one graded, so a page with no answers gives another device time to send some. */
+export function timeToHandIn(dueAt: string, skewMs: number, now: number, answered: number): boolean {
+  return remainingMs(dueAt, skewMs, answered > 0 ? now : now - BLANK_WAIT) <= 0;
+}
+
 /** "4:05", or "1:02:09" past an hour. Rounds up so 0:00 means time's up. */
 export function formatRemaining(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));

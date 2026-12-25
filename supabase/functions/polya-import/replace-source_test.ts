@@ -184,6 +184,14 @@ Deno.test("a new copy named as an answer key is one", async () => {
   assertEquals([state.rows[0]!.content_role, state.rows[3]!.content_role], ["material", "solution_key"]);
 });
 
+Deno.test("a new copy of an answer key is one, whatever it's named", async () => {
+  for (const old of [{ content_role: "solution_key" }, { title: "hw3 solutions" }]) {
+    const state = backend(GOOD, old);
+    await replace({ title: "scan 12" });
+    assertEquals(state.rows[3]!.content_role, "solution_key");
+  }
+});
+
 Deno.test("a photo needs an account here too", async () => {
   const state = backend(GOOD);
   const request = postJson(URL_, {

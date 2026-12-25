@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 import {
   checkSearchQuery,
   dedupeBySignature,
@@ -34,6 +36,7 @@ import {
   type SearchToolResult,
   type SourceMeta,
 } from "../agent/lib/search-format.ts";
+import { searchCourseMaterials } from "../agent/lib/search.ts";
 import { rulesReminder } from "../agent/lib/study-rules.ts";
 
 function unit(id: string, overrides: Partial<RetrievedUnit> = {}): RetrievedUnit {
@@ -70,6 +73,34 @@ describe("withheld roles", () => {
     const units = [unit("a"), unit("b", { content_role: "solution_key" })];
     assert.deepEqual(withoutRoles(units, ["solution_key"]).map((u) => u.unit_id), ["a"]);
     assert.equal(withoutRoles(units, []).length, 2);
+  });
+});
+
+describe("a file being replaced", () => {
+  it("is searched as it was until the new version is in place", async () => {
+    delete process.env.GEMINI_API_KEY;
+    const staged = Array.from({ length: 12 }, (_, i) => unit(`new${i}`, { source_id: i % 2 ? "src-1" : "copy", ordinal: 1_000_000 + i }));
+    const hits = [...staged, unit("old", { content: "The version in the course" })];
+    const tables: Record<string, unknown[]> = {
+      polya_courses: [course(ID_A, "Data 100")],
+      polya_course_policies: [{ mode: "open" }],
+      polya_sources: [{ id: "src-1", title: "Lecture 7", source_kind: "docx", canvas_url: null, storage_path: null }],
+    };
+    const from = (table: string) => {
+      const query: object = new Proxy({}, {
+        get: (_, name) => name === "then" ? (done: (value: unknown) => void) => done({ data: tables[table], error: null })
+          : name === "maybeSingle" ? async () => ({ data: tables[table]![0], error: null })
+          : () => query,
+      });
+      return query;
+    };
+    const rpc = async (name: string, args: { p_limit: number }) => ({
+      error: null,
+      data: name === "claim_rate_limit" ? true : name === "increment_usage_daily" ? 1 : hits.slice(0, args.p_limit),
+    });
+    const text = searchResultText(await searchCourseMaterials({ from, rpc } as unknown as SupabaseClient, ID_B, "Data 100", "slope"));
+    assert.ok(text.includes("The version in the course"));
+    assert.ok(!text.includes("Content of new"));
   });
 });
 

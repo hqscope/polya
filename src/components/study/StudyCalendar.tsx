@@ -3,7 +3,7 @@
 import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 
-import { localToday } from "@/lib/coach";
+import { localToday } from "@/lib/local-date";
 import { downloadText } from "@/lib/download-text";
 import { studyCalendar, studyEvents, type CalendarExam } from "@/lib/study-calendar";
 

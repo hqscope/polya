@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { localToday } from "@/lib/coach";
+import { localToday } from "@/lib/local-date";
 
 function onNewDay(check: () => void) {
   const timer = setInterval(check, 60_000);

@@ -1,3 +1,4 @@
+import { isOwnUpload } from "../../supabase/functions/_shared/file-replacement.ts";
 import { CHUNK_OVERLAP_CHARS } from "../../supabase/functions/_shared/chunker.ts";
 import { classifySource, INVENTORY_KIND_LABEL, type InventoryKind } from "../../supabase/functions/_shared/study-inventory.ts";
 import { sectionOf } from "../../supabase/functions/_shared/source-labels.ts";
@@ -22,11 +23,6 @@ export interface Material {
   unread?: UnreadAdvice | null;
   /** The file this new copy takes the place of, once Polya has read it. */
   replaces?: string | null;
-}
-
-/** Files the student added themselves. An imported one would come back with the next check for updates. */
-export function isOwnUpload(source: Pick<Material, "origin">): boolean {
-  return source.origin === "upload_file" || source.origin === "upload_transcript";
 }
 
 /** Which file a new copy of an unread one replaces, or null when Polya can only add another. */

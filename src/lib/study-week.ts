@@ -1,5 +1,5 @@
-import { asPlan } from "../../supabase/functions/_shared/coach-blocks.ts";
-import { localToday } from "./coach.ts";
+import { asPlan } from "../../supabase/functions/_shared/study-plan.ts";
+import { localToday } from "./local-date.ts";
 import { upcomingExam, type CourseShortcut, type OwnedExam } from "./course-return.ts";
 
 export interface WeekEntry extends CourseShortcut {

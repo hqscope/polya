@@ -140,7 +140,7 @@ export function attachmentName(title: string, page: number | null): string {
 export async function studentPdfs(db: SupabaseClient, studentId: string, courseId?: string): Promise<StudentPdf[]> {
   let q = db
     .from("polya_sources")
-    .select("id, title, storage_path, page_count, course_id, module_name, folder_path, content_role")
+    .select("id, title, storage_path, page_count, course_id, module_name, folder_path, content_role, canvas_id")
     .eq("user_id", studentId)
     .eq("source_kind", "pdf")
     .not("storage_path", "is", null)
@@ -154,7 +154,10 @@ export async function studentPdfs(db: SupabaseClient, studentId: string, courseI
   const failed = error ?? policies.error;
   if (failed) throw new Error(`documents lookup failed (${failed.code || "unknown"})`);
   const modes = new Map((policies.data ?? []).map((row) => [row.course_id as string, row.mode as string]));
-  return ((data ?? []) as Omit<StudentPdf, "mode">[]).map((row) => ({ ...row, mode: normalizeMode(modes.get(row.course_id)) }));
+  return ((data ?? []) as (Omit<StudentPdf, "mode"> & { canvas_id: string | null })[])
+    // A new copy of a file, not in its place yet.
+    .filter((row) => !row.canvas_id?.startsWith("replaces:"))
+    .map(({ canvas_id: _, ...row }) => ({ ...row, mode: normalizeMode(modes.get(row.course_id)) }));
 }
 
 export async function signedDocumentUrl(db: SupabaseClient, path: string): Promise<string> {

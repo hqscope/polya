@@ -42,13 +42,13 @@ import {
   applyCoachBlock,
   latestPlanKey,
   latestReplies,
-  localToday,
   togglePlanItem,
   type CoachMessage,
   type RailState,
 } from "@/lib/coach";
 import { streamCoach, type CoachEvent, type CoachStatus } from "@/lib/coach-stream";
 import { FunctionError, invokeFunction } from "@/lib/functions";
+import { localToday } from "@/lib/local-date";
 import type { BuildState } from "@/lib/mock-client";
 import { daysUntil, nextStep, type NextStep } from "@/lib/next-step";
 import type { PracticeMinutes } from "@/lib/practice-clock";

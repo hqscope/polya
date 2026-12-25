@@ -20,6 +20,7 @@ import {
   mockDraftKey,
   parseMockDraft,
   remainingMs,
+  timeToHandIn,
   unfinishedNotice,
   warningCrossed,
   type MockDraft,
@@ -264,7 +265,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
       prevLeft.current = left;
       setNow(t);
       if (warning) setAnnouncement(warning);
-      if (left <= 0 && !autoTried.current) {
+      if (!autoTried.current && timeToHandIn(clock.dueAt, clock.skew, t, answeredCount(questions, draftRef.current))) {
         autoTried.current = true;
         void handIn(true);
       }
@@ -279,7 +280,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [phase.kind, clock, handIn]);
+  }, [phase.kind, clock, handIn, questions]);
 
   const index = Math.min(draft.current, Math.max(0, questions.length - 1));
 
@@ -537,7 +538,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
 
         <div ref={scroller} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex max-w-[680px] flex-col gap-5 px-5 pt-6 pb-14 sm:px-8">
-            {handingIn === "auto" ? (
+            {handingIn === "auto" || (left <= 0 && !locked && !notice) ? (
               <p role="status" className="m-0 rounded-lg bg-amber-soft px-3.5 py-3 text-[12.5px] text-amber">
                 Time&apos;s up. Handing in your answers…
               </p>
@@ -665,7 +666,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                     name={`${baseId}-${question.id}-p${i}`}
                     draft={drafts[i] ?? emptyDraft()}
                     onChange={(patch) => updatePart(i, patch)}
-                    disabled={locked}
+                    disabled={locked || left <= 0}
                   />
                 ))}
                 <div className="flex flex-wrap items-center gap-2 pt-1">

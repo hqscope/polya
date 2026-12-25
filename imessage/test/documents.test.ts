@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PDFDocument } from "pdf-lib";
 
-import { attachmentName, chooseDocument, extractPage, isSendOutput, pickDocument, queryTerms, scoreTitle, type DocumentMatch, type StudentPdf } from "../agent/lib/documents.ts";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { attachmentName, chooseDocument, extractPage, isSendOutput, pickDocument, queryTerms, scoreTitle, studentPdfs, type DocumentMatch, type StudentPdf } from "../agent/lib/documents.ts";
 
 const doc = (id: string, title: string): DocumentMatch => ({ id, title, storage_path: `u/${id}.pdf`, page_count: 30, course_id: "c" });
 const rows = [doc("a", "Lecture-04-Wed-Sept-2.pdf"), doc("b", "Lecture-14-Fri-Oct-2.pdf"), doc("c", "Week 2 Lab 1 Handout.pdf")];
@@ -79,6 +81,22 @@ describe("answer keys by text", () => {
 
   it("says when the page doesn't exist", () => {
     assert.equal((chooseDocument([pdf("a", "Lecture 4.pdf", "guided")], "lecture 4", 99) as { status: string }).status, "no_page");
+  });
+});
+
+describe("a file being replaced", () => {
+  it("is offered once, as the version still in the course", async () => {
+    const found = [{ ...doc("old", "Lecture 7.pdf"), canvas_id: null }, { ...doc("new", "Lecture 7.pdf"), canvas_id: "replaces:old" }];
+    const from = (table: string) => {
+      const query: object = new Proxy({}, {
+        get: (_, name) => name === "then"
+          ? (done: (value: unknown) => void) => done({ data: table === "polya_sources" ? found : [], error: null })
+          : () => query,
+      });
+      return query;
+    };
+    const pdfs = await studentPdfs({ from } as unknown as SupabaseClient, "student");
+    assert.deepEqual(pdfs.map((pdf) => pdf.id), ["old"]);
   });
 });
 

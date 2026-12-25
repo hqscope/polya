@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>A course-aware tutor that teaches from a student's own class materials and cites every claim.</b><br>
+  <b>A course-aware tutor that teaches from a student's own class materials and cites what it uses.</b><br>
   Polya reads a course's readings, slides, pages, and lecture transcripts, then works through problems with the student instead of handing over answers.
 </p>
 
@@ -54,8 +54,8 @@ Students already use AI for coursework. A general chatbot doesn't know what thei
     <td width="50%"><img src="docs/media/receipts.png" alt="An answer about oxygen in the electron transport chain with numbered citations. Citation 2 is open in the side panel: the Lecture 7 recording transcript at 0:24 to 0:52."></td>
   </tr>
   <tr>
-    <td valign="top"><b>1. Bring in a course.</b> Connect Canvas with a Canvas access token and pick courses, add the course's own website, or both. Polya reads the files, pages, syllabus, assignments, and module structure. It also pulls lecture-video transcripts from a course's Kaltura gallery, and students can upload transcripts or PDFs.</td>
-    <td valign="top"><b>2. Ask, and check the receipts.</b> Every claim carries a numbered citation. Clicking one opens the source beside the answer: the cited PDF page, the course page, or the transcript passage, with its timestamp when the transcript has one.</td>
+    <td valign="top"><b>1. Bring in a course.</b> Connect Canvas with a Canvas access token and pick courses, add the course's own website, or both. Polya reads the files, pages, syllabus, assignments, and module structure. It also pulls lecture-video transcripts from a course's Kaltura gallery, and students can upload PDFs, Word and PowerPoint files, photos of notes, or transcripts.</td>
+    <td valign="top"><b>2. Ask, and check the receipts.</b> Numbered citations mark where an answer uses the course. Clicking one opens the source beside the answer: the cited PDF page, the course page, or the transcript passage, with its timestamp when the transcript has one.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/media/guided.png" alt="Guided mode: the student asks which test to use, Polya points to the course's method and asks a question back, the student says they're stuck, and Polya gives step 3 of the method. The side panel lists the cited method handout."></td>
@@ -128,7 +128,7 @@ The backend is the shared Scope Supabase project. Polya owns only `polya_`-prefi
 
 ## Tests and evals
 
-- **Unit tests.** `npm test` runs 521 tests over the shared logic: chunking, retrieval fusion, prompt assembly, prompt-injection handling, token encryption, crawl policy, study grading, and the MCP connector. `npm test` in `imessage/` runs that agent's 363 tests. Both passed on October 26, 2026.
+- **Unit tests.** `npm test` runs 1,066 tests over the shared logic: chunking, retrieval fusion, prompt assembly, prompt-injection handling, token encryption, crawl policy, study grading, and the MCP connector. `npm test` in `imessage/` runs that agent's 438 tests. Both passed on December 25, 2026.
 - **Retrieval eval.** `npm run eval` sends the four golden questions in `scripts/eval/golden-set.json` through course search and fails below recall@5 of 0.8. [`docs/DEMO.md`](docs/DEMO.md) records recall@5 = 1.00 and MRR = 1.000 against the synthetic demo course. Four questions over five documents show that the pipeline works end to end. They don't measure retrieval quality on real courses.
 - **Study eval.** `npm run eval:study` counts how many generated practice questions pass the automatic answer-key checks, and writes the kept questions out for a person to check by hand. No result is recorded in the repo.
 - **Import integration test.** `npm run test:integration` runs a full Canvas import against the local Supabase stack and a mock Canvas server. Its setup steps are in the header of `scripts/integration/run-import-integration.ts`.

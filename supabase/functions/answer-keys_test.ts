@@ -30,7 +30,7 @@ function reply(body: string): Response {
   ].map((item) => `event: ${item.type}\ndata: ${JSON.stringify(item)}\n\n`).join(""), { headers: { "Content-Type": "text/event-stream" } });
 }
 
-function backend(mode: string, file: typeof KEY_FILES[number]) {
+function backend(mode: string, file: typeof KEY_FILES[number], markedAs?: string) {
   const model: string[] = [];
   const saved: string[] = [];
   const unit = {
@@ -77,6 +77,10 @@ function backend(mode: string, file: typeof KEY_FILES[number]) {
         return jsonResponse(url.searchParams.get("id")
           ? [{ id: id(9), exam_id: EXAM, course_id: COURSE, title: "Mock", minutes: 50, spec: {}, question_ids: [QUESTION], status: "submitted", report: { score: 0 } }]
           : []);
+      case "polya_exam_sources":
+        return jsonResponse(markedAs ? [{ kind: markedAs, source: { id: KEY_FILE, status: "ready", source_kind: "docx", ...file } }] : []);
+      case "polya_content_units":
+        return jsonResponse(markedAs && url.searchParams.has("source_id") ? [{ source_id: KEY_FILE, content: KEY_TEXT }] : []);
       default: return jsonResponse([]);
     }
   });
@@ -115,3 +119,17 @@ for (const mode of KEY_MODES) {
   }
 }
 
+
+for (const action of ["generate_questions", "propose_topics"]) {
+  Deno.test(`practice: ${action} leaves out a key marked as a past exam or formula sheet`, async () => {
+    for (const kind of ["past_exam", "formula_sheet"]) {
+      for (const file of [...KEY_FILES, { ...KEY_FILES[0]!, content_role: "material" }]) {
+        const { model } = backend("practice", file, kind);
+        const response = await handlers.study(postJson("http://polya.test/functions/v1/x", { action, exam_id: EXAM, topic_id: TOPIC }));
+        await response.body?.cancel();
+        assert(model.length > 0);
+        assertEquals(model[0]!.includes(KEY_TEXT), !KEY_FILES.includes(file), `${kind} ${file.title} ${file.content_role}`);
+      }
+    }
+  });
+}

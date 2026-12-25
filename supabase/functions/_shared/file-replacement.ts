@@ -6,12 +6,17 @@ export const UPLOAD_ORIGINS = ["upload_file", "upload_transcript"];
 export const UNREAD_STATUSES = ["failed", "needs_ocr"];
 export const SETTLED_STATUSES = ["ready", ...UNREAD_STATUSES];
 
+/** Files the student added themselves. An imported one would come back with the next check for updates. */
+export function isOwnUpload(source: { origin: string }): boolean {
+  return UPLOAD_ORIGINS.includes(source.origin);
+}
+
 export function replacementKey(sourceId: string): string {
   return `replaces:${sourceId}`;
 }
 
 /** The file this copy is meant to replace, or null when it stands on its own. */
 export function replacedId(source: { origin: string; canvas_id?: string | null }): string | null {
-  if (!UPLOAD_ORIGINS.includes(source.origin)) return null;
+  if (!isOwnUpload(source)) return null;
   return source.canvas_id?.match(/^replaces:([0-9a-f-]{36})/i)?.[1] ?? null;
 }

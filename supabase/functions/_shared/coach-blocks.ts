@@ -13,6 +13,7 @@
 import type { Inventory } from "./study-inventory.ts";
 import { VISUAL_KINDS, type VisualSpec } from "./visuals.ts";
 import type { PublicPart } from "./study-questions.ts";
+import { asPlan, type StudyPlan } from "./study-plan.ts";
 import type { StoredStage } from "./study-progress.ts";
 
 export interface CoachQuestion {
@@ -25,25 +26,6 @@ export interface CoachQuestion {
   hide_topic: boolean;
   /** Omitted while hidden. */
   topic_ids?: string[];
-}
-
-export interface PlanItem {
-  id: string;
-  topic_id: string | null;
-  text: string;
-  done: boolean;
-}
-
-export interface PlanDay {
-  /** YYYY-MM-DD */
-  date: string;
-  focus: string;
-  items: PlanItem[];
-}
-
-export interface StudyPlan {
-  days: PlanDay[];
-  note: string;
 }
 
 export interface LoggedError {
@@ -132,42 +114,6 @@ function asQuestion(value: unknown): CoachQuestion | null {
   };
   if (isStringArray(value.topic_ids)) question.topic_ids = value.topic_ids;
   return question;
-}
-
-export function asPlan(value: unknown): StudyPlan | null {
-  if (!isObject(value) || !Array.isArray(value.days)) return null;
-  const days: PlanDay[] = [];
-  for (const day of value.days) {
-    if (!isObject(day) || !isString(day.date) || !isString(day.focus) || !Array.isArray(day.items)) return null;
-    const items: PlanItem[] = [];
-    for (const item of day.items) {
-      if (!isObject(item) || !isString(item.id) || !isString(item.text)) return null;
-      items.push({
-        id: item.id,
-        topic_id: isString(item.topic_id) ? item.topic_id : null,
-        text: cap(item.text, 300),
-        done: item.done === true,
-      });
-    }
-    days.push({ date: day.date, focus: cap(day.focus, 200), items });
-  }
-  return { days, note: isString(value.note) ? cap(value.note, 600) : "" };
-}
-
-/** Unfinished tasks from days before `today`, unless a later day repeats or finishes them. */
-export function unfinishedTasks(plan: StudyPlan | null, today: string): PlanItem[] {
-  const days = plan?.days ?? [];
-  const key = (task: PlanItem) => task.text.trim().toLowerCase();
-  const planned = new Set(days.filter((day) => day.date >= today).flatMap((day) => day.items.map(key)));
-  const late = new Map<string, PlanItem>();
-  for (const day of days) {
-    if (day.date >= today) continue;
-    for (const task of day.items) {
-      if (task.done) late.delete(key(task));
-      else if (!planned.has(key(task))) late.set(key(task), task);
-    }
-  }
-  return [...late.values()];
 }
 
 function asError(value: unknown): LoggedError | null {

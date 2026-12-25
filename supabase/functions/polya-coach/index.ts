@@ -85,14 +85,13 @@ import {
   type StateTopic,
 } from "../_shared/coach-prompts.ts";
 import {
-  asPlan,
   blockSummary,
   eventContent,
   type CoachBlock,
   type CoachSegment,
   type EventMeta,
-  type StudyPlan,
 } from "../_shared/coach-blocks.ts";
+import { asPlan, type StudyPlan } from "../_shared/study-plan.ts";
 import {
   canMarkExamReady,
   dueReviews,

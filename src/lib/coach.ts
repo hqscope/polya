@@ -9,8 +9,8 @@ import {
   type CoachBlock,
   type CoachSegment,
   type EventMeta,
-  type StudyPlan,
 } from "../../supabase/functions/_shared/coach-blocks.ts";
+import type { StudyPlan } from "../../supabase/functions/_shared/study-plan.ts";
 import type { PartKey, PartResponse, PartResult } from "../../supabase/functions/_shared/study-grade.ts";
 import type { VisualSpec } from "../../supabase/functions/_shared/visuals.ts";
 import { imagesFromMeta } from "../../supabase/functions/_shared/chat-images.ts";
@@ -244,12 +244,4 @@ export function togglePlanItem(plan: StudyPlan, itemId: string, done: boolean): 
       items: day.items.map((item) => (item.id === itemId ? { ...item, done } : item)),
     })),
   };
-}
-
-/** The student's calendar date, YYYY-MM-DD. */
-export function localToday(now: Date = new Date()): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
 }

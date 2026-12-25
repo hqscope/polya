@@ -112,6 +112,7 @@ Deno.test("selected passages are read under the current account, course, source 
       assertEquals(url.searchParams.get("course_id"), "eq." + course);
       assertEquals(url.searchParams.get("source_id"), "eq." + source);
       assertEquals(url.searchParams.get("content_role")?.includes("solution_key"), opts.key);
+      assert(url.searchParams.getAll("ordinal").includes("lt.1000000"), "a new version still taking its place stays out");
     }
     assertEquals(rpcName(calls.at(-1)!), "polya_increment_usage");
   }

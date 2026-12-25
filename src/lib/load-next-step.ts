@@ -3,7 +3,7 @@ import { datesOnEarth } from "@/lib/due-today";
 import { loadDueToday } from "@/lib/load-due-today";
 import { nextStep, soonestByDate, type NextStep } from "@/lib/next-step";
 import type { AttemptRow, MockRow, TopicRow } from "@/lib/study";
-import { asPlan } from "../../supabase/functions/_shared/coach-blocks.ts";
+import { asPlan } from "../../supabase/functions/_shared/study-plan.ts";
 
 type Supabase = Awaited<ReturnType<typeof getAuthenticatedAppUser>>["supabase"];
 type InExam<T> = T & { exam_id: string };

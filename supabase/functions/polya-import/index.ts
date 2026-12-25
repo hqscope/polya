@@ -34,6 +34,7 @@ import {
 import { DOCUMENT_TOO_LONG_MESSAGE, MAX_DOCUMENT_BYTES } from "../_shared/document-text.ts";
 import { LARGE_PDF_BYTES } from "../_shared/ocr-pages.ts";
 import { replacementKey, SETTLED_STATUSES, UNREAD_STATUSES, UPLOAD_ORIGINS } from "../_shared/file-replacement.ts";
+import { isKey } from "../_shared/material-access.ts";
 import { removeUnusedUpload } from "../_shared/replace-file.ts";
 import { diffSources, type EnumeratedSource, type ExistingSourceRow } from "../_shared/enumerate.ts";
 import {
@@ -1616,7 +1617,7 @@ async function handleReplaceSource(userId: string, body: ReplaceSourceBody, isAn
   if (!isRecordId(body.source_id)) throw new HttpError("That file isn't available.", 400);
   const upload = await checkedUpload(userId, body, isAnonymous);
   const key = replacementKey(body.source_id.toLowerCase());
-  const own = () => service.from("polya_sources").select("id, status, storage_path")
+  const own = () => service.from("polya_sources").select("id, status, storage_path, title, module_name, folder_path, content_role")
     .eq("user_id", userId).eq("course_id", body.course_id).in("origin", UPLOAD_ORIGINS);
   const [{ data: old, error }, { data: copies, error: copiesError }] = await Promise.all([
     own().eq("id", body.source_id).maybeSingle(),
@@ -1645,7 +1646,7 @@ async function handleReplaceSource(userId: string, body: ReplaceSourceBody, isAn
   await markImporting(userId, body.course_id);
   const { error: addError } = await service
     .from("polya_sources")
-    .insert({ user_id: userId, course_id: body.course_id, canvas_id: key, ...upload });
+    .insert({ user_id: userId, course_id: body.course_id, canvas_id: key, ...upload, ...(isKey(old) && { content_role: "solution_key" }) });
   // Another tab's copy got in first.
   if (addError?.code === "23505") return await refuse(STILL_READING_MESSAGE, 409);
   if (addError) throw new Error(`source replacement failed: ${addError.message}`);

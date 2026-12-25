@@ -5,7 +5,7 @@ import type { MasteryStage } from "../../supabase/functions/_shared/study-progre
 import type { PublicPart } from "../../supabase/functions/_shared/study-questions.ts";
 import type { PartKey, PartResponse, PartResult } from "../../supabase/functions/_shared/study-grade.ts";
 import type { TutorSource } from "./sse.ts";
-import type { StudyPlan } from "../../supabase/functions/_shared/coach-blocks.ts";
+import type { StudyPlan } from "../../supabase/functions/_shared/study-plan.ts";
 
 export interface ExamRow {
   id: string;

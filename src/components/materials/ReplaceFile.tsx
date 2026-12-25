@@ -15,8 +15,8 @@ import { detectStorageFull } from "@/lib/storage-full-client";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { POLYA_ERROR_OFFLINE, POLYA_ERROR_SIGNED_OUT, userMessage } from "@/lib/user-message";
 
-const quiet = "min-h-11 cursor-pointer px-1 text-[13px] font-semibold text-ink2 hover:underline disabled:cursor-default disabled:opacity-60";
-const primary = "button-primary min-h-11 cursor-pointer disabled:cursor-default disabled:opacity-60";
+export const quiet = "min-h-11 cursor-pointer px-1 text-[13px] font-semibold text-ink2 hover:underline disabled:cursor-default disabled:opacity-60";
+export const primary = "button-primary min-h-11 cursor-pointer disabled:cursor-default disabled:opacity-60";
 
 // The page can be newer than what answers it for a few minutes after an update.
 const isUnsupported = (err: unknown) => err instanceof FunctionError && err.message === "Unknown action";

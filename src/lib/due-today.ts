@@ -1,4 +1,4 @@
-import { asPlan, type PlanDay, type PlanItem } from "../../supabase/functions/_shared/coach-blocks.ts";
+import { asPlan, type PlanDay, type PlanItem } from "../../supabase/functions/_shared/study-plan.ts";
 import { reservedQuestions, reviewQueue, shortReview } from "./review-queue.ts";
 import type { AttemptRow, ExamRow, MockRow, QuestionRow, TopicRow } from "./study.ts";
 

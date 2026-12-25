@@ -45,7 +45,7 @@ export default function ForInstructorsPage() {
           <p className="m-0 mt-4 max-w-[620px] text-[15.5px] leading-[1.65] text-pretty text-ink2">
             Students already use AI to get through school. Polya turns that
             help into a tutor that teaches from what you assigned,
-            follows a study mode shown in every conversation, and cites
+            follows a study mode shown in every course chat, and cites
             the course materials it uses.
           </p>
 
@@ -55,7 +55,7 @@ export default function ForInstructorsPage() {
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
             Every course has a study mode. Today students choose it for each
             course; Polya&apos;s behavior follows immediately, and the active
-            mode shows in every conversation. Instructor-set modes aren&apos;t
+            mode shows in every course chat. Instructor-set modes aren&apos;t
             available yet. If you&apos;d like to set the mode for your course,
             get in touch.
           </p>
@@ -88,16 +88,16 @@ export default function ForInstructorsPage() {
             generic recipe from the internet.
           </p>
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
-            Every claim carries a citation a student can open: the exact
-            page, slide, or lecture moment. Verifiable help builds the habit
-            you actually want in your students: checking the source.
+            When Polya uses your materials, it adds citations a student can
+            open: the page, slide, or lecture moment. Verifiable help builds
+            the habit you actually want in your students: checking the source.
           </p>
 
           <h2 className="mt-12 text-[21px] tracking-[-0.02em]">
             Transparent by design
           </h2>
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
-            The study mode is visible in every conversation, so the amount of
+            The study mode is visible in every course chat, so the amount of
             help is never a secret. Polya is
             free for students, and only the student sets the mode.
           </p>

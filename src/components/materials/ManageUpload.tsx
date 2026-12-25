@@ -4,10 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 
 import { FunctionError, invokeFunction } from "@/lib/functions";
-import { ConfirmReplacement, fileChangeError, ReplacementProblem, ReplacePicker, useFileReplacement } from "./ReplaceFile";
-
-const quiet = "min-h-11 cursor-pointer px-1 text-[13px] font-semibold text-ink2 hover:underline disabled:cursor-default disabled:opacity-60";
-const primary = "button-primary min-h-11 cursor-pointer disabled:cursor-default disabled:opacity-60";
+import { ConfirmReplacement, fileChangeError, primary, quiet, ReplacementProblem, ReplacePicker, useFileReplacement } from "./ReplaceFile";
 
 /** Replace or remove a file the student added, once Polya has read it. */
 export default function ManageUpload({ courseId, sourceId, title, saved, onSave, onDone, onClose }: {
