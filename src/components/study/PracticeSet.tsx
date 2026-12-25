@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import PracticeClock from "@/components/study/PracticeClock";
 import { ConfidencePicker, ConfidenceRecap, ConfidenceReflection } from "@/components/study/PracticeConfidence";
@@ -11,6 +11,7 @@ import CitationViewer from "@/components/viewer/CitationViewer";
 import { missedQuestion } from "@/lib/missed-questions";
 import type { PracticeMinutes } from "@/lib/practice-clock";
 import { confidenceSummary, type Confidence } from "@/lib/practice-confidence";
+import { missesReturn } from "@/lib/practice-end";
 import { retryIds } from "@/lib/practice-retry";
 import type { PracticeItem } from "@/lib/practice-set";
 import { reviewScore } from "@/lib/review-queue";
@@ -24,6 +25,10 @@ interface Props {
   previousScores?: ReadonlyMap<string, number>;
   topicTitle: (id: string) => string | null;
   from: "coach" | "mock";
+  /** A missed question comes round again before the exam. */
+  returns?: boolean;
+  /** What to do after this, shown once every question is answered. */
+  next?: ReactNode;
   onBack: () => void;
   onAttempt?: (attempt: AttemptRow) => void;
   onReported: (id: string) => void;
@@ -31,14 +36,14 @@ interface Props {
 
 // The same answer-first card as open-ended practice. This set is finite,
 // never generates questions, and can only record ordinary practice attempts.
-export default function PracticeSet({ courseId, items, timerMinutes, previousScores, topicTitle, from, onBack, onAttempt, onReported }: Props) {
+export default function PracticeSet({ courseId, items, timerMinutes, previousScores, topicTitle, from, returns, next, onBack, onAttempt, onReported }: Props) {
   const [queue, setQueue] = useState(items);
   const [index, setIndex] = useState(0);
   const [budget, setBudget] = useState(timerMinutes);
   // Scoped to this open set. No browser storage or grading on skip.
   const [drafts, setDrafts] = useState<ReadonlyMap<string, PartResponse[]>>(new Map());
   const [predictions, setPredictions] = useState<ReadonlyMap<string, Confidence>>(new Map());
-  const [filter, setFilter] = useState<"all" | "missed" | "confidence">("all");
+  const [explaining, setExplaining] = useState(false);
   const [answers, setAnswers] = useState<ReadonlyMap<string, { graded: GradedAttempt; responses: PartResponse[] }>>(new Map());
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
   const [retryId, setRetryId] = useState<string | null>(null);
@@ -57,6 +62,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   const missed = items.flatMap((q, i) => answers.get(q.id)?.graded.all_correct === false
     ? [{ ...missedQuestion(q, i + 1), topic: topicTitle(q.topic_id) }] : []);
   const right = answers.size - missed.length;
+  const back = returns ? missesReturn(missed.filter(({ id }) => !reported.has(id)).length) : null;
   const confidence = confidenceSummary(items, predictions, answers);
   const retries = retryIds(items, predictions, answers, reported);
   const retryIndex = retryId ? retries.indexOf(retryId) : -1;
@@ -71,8 +77,8 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   }, [question, retry]);
 
   useEffect(() => {
-    if (filter === "confidence") firstReflection.current?.focus();
-  }, [filter]);
+    if (explaining) firstReflection.current?.focus();
+  }, [explaining]);
 
   function advance() {
     setViewing(null);
@@ -87,18 +93,16 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   function revisit(first: PracticeItem) {
     setViewing(null);
     setExpanded(null);
-    setFilter("all");
+    setExplaining(false);
     setBudget(undefined);
     setQueue([first, ...skipped.filter((q) => q.id !== first.id)]);
     setIndex(0);
   }
 
-  function review(mode: "missed" | "confidence") {
-    const next = mode === filter ? "all" : mode;
+  function toggleExplaining() {
     setViewing(null);
-    const first = next === "missed" ? missed[0]?.id : next === "confidence" ? [...confidence.revisit][0] : null;
-    setExpanded(first ?? null);
-    setFilter(next);
+    setExpanded(explaining ? null : [...confidence.revisit][0] ?? null);
+    setExplaining(!explaining);
   }
 
   function onGraded(result: GradedAttempt, responses: PartResponse[]) {
@@ -233,48 +237,47 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
             </div>
           ) : (
             <div className="flex flex-col gap-4 motion-safe:animate-fade-up">
-              <p className="m-0 text-[14px] text-ink2">
-                {answers.size > 0 ? `${right} of ${answers.size} answered correctly` : "No answers checked yet"}
-                {skipped.length > 0 ? ` · ${skipped.length} skipped` : ""}
-              </p>
+              <div className="flex flex-col gap-1">
+                <p className="m-0 text-[14px] text-ink2">
+                  {answers.size > 0 ? `${right} of ${answers.size} right` : "No answers checked yet"}
+                  {skipped.length > 0 ? ` · ${skipped.length} skipped` : ""}
+                </p>
+                {back ? <p className="m-0 text-[13px] text-ink2">{back}</p> : null}
+              </div>
               {drafts.size ? (
                 <p className="m-0 text-[13px] text-ink2">Unfinished answers stay here until you leave this set or reload.</p>
               ) : null}
-              {retries.length ? (
-                <div className="flex flex-col items-start gap-2">
-                  <button type="button" className="button-primary min-h-10 cursor-pointer" onClick={() => {
+              {skipped.length ? (
+                <button type="button" className="button-primary cursor-pointer self-start" onClick={() => revisit(skipped[0])}>
+                  Try skipped questions ({skipped.length})
+                </button>
+              ) : next}
+              <div className="flex flex-wrap gap-2">
+                {retries.length ? (
+                  <button type="button" className={`${skipped.length || next ? "button-secondary" : "button-primary"} cursor-pointer`} onClick={() => {
                     setViewing(null);
                     setExpanded(null);
-                    setFilter("all");
+                    setExplaining(false);
                     setRetryId(retries[0]);
                   }}>
-                    Retry from memory ({retries.length})
+                    Try again from memory ({retries.length})
                   </button>
-                  <p className="m-0 text-[12.5px] leading-relaxed text-ink2">
-                    Revisit questions you missed or marked Unsure. Your score and review dates stay the same.
-                  </p>
-                </div>
-              ) : null}
-              {missed.length ? (
-                <button type="button" className="button-secondary cursor-pointer self-start"
-                  aria-pressed={filter === "missed"} onClick={() => review("missed")}>
-                  {filter === "missed" ? "Show all questions" : `Review missed questions (${missed.length})`}
+                ) : null}
+                <button type="button" className={`${skipped.length || next || retries.length ? "button-secondary" : "button-primary"} cursor-pointer`} onClick={onBack}>
+                  {backLabel}
                 </button>
-              ) : null}
-              <ConfidenceRecap summary={confidence} reviewing={filter === "confidence"} toggle={() => review("confidence")} />
-              <ReviewSheet items={missed} sheet={sheet} />
+              </div>
               <ol className="m-0 list-none rounded-[10px] border border-line-soft bg-rail px-4 py-1">
                 {items.map((q, i) => {
                   const answer = answers.get(q.id);
-                  if (filter === "missed" && (!answer || answer.graded.all_correct)) return null;
-                  if (filter === "confidence" && !confidence.revisit.has(q.id)) return null;
+                  if (explaining && !confidence.revisit.has(q.id)) return null;
                   const open = expanded === q.id;
                   const before = previousScores?.get(q.id);
                   return (
                     <li key={q.id} className="border-b border-line-soft last:border-0">
                       <button
                         type="button"
-                        ref={filter === "confidence" && open ? firstReflection : undefined}
+                        ref={explaining && open ? firstReflection : undefined}
                         aria-expanded={answer ? open : undefined}
                         className="flex w-full cursor-pointer items-baseline gap-3 py-3 text-left text-[13px] hover:text-accent-ink"
                         onClick={() => {
@@ -302,8 +305,8 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                       </button>
                       {answer && open ? (
                         <div className="pb-5">
-                          <ConfidenceReflection key={filter} question={q}
-                            prediction={filter === "confidence" ? predictions.get(q.id) : undefined}>
+                          <ConfidenceReflection key={String(explaining)} question={q}
+                            prediction={explaining ? predictions.get(q.id) : undefined}>
                             <QuestionCard
                               question={q}
                               courseId={courseId}
@@ -321,18 +324,8 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
                   );
                 })}
               </ol>
-              <div className="flex flex-wrap gap-2">
-                {skipped.length > 0 ? (
-                  <button
-                    type="button"
-                    className="button-primary cursor-pointer"
-                    onClick={() => revisit(skipped[0])}
-                  >
-                    Try skipped questions ({skipped.length})
-                  </button>
-                ) : null}
-                <button type="button" className="button-secondary cursor-pointer" onClick={onBack}>{backLabel}</button>
-              </div>
+              <ConfidenceRecap summary={confidence} reviewing={explaining} toggle={toggleExplaining} />
+              <ReviewSheet items={missed} sheet={sheet} />
             </div>
           )}
         </div>

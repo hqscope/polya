@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import CoachRail, { type RailOverride, type RailTab } from "@/components/coach/CoachRail";
+import ExamStep from "@/components/coach/ExamStep";
 import CoachThread, { type CardState, type Shared } from "@/components/coach/CoachThread";
 import { QuickReplies, StageBadge, type TrackerTopic } from "@/components/coach/blocks";
 import {
@@ -27,7 +28,6 @@ import { findSavedReply, FINISHING_MS } from "@/lib/saved-reply";
 import SendButton from "@/components/chat/SendButton";
 import ExamFiles from "@/components/study/ExamFiles";
 import ExamForm from "@/components/study/ExamForm";
-import NextStepCard from "@/components/study/NextStepCard";
 import PracticeSession from "@/components/study/PracticeSession";
 import PracticeSet from "@/components/study/PracticeSet";
 import QuickPractice from "@/components/study/QuickPractice";
@@ -57,8 +57,9 @@ import { FunctionError, invokeFunction } from "@/lib/functions";
 import { localToday } from "@/lib/local-date";
 import type { BuildState } from "@/lib/mock-client";
 import { daysUntil, nextStep, type NextStep } from "@/lib/next-step";
-import type { PracticeMinutes } from "@/lib/practice-clock";
-import type { PracticeItem } from "@/lib/practice-set";
+import { PRACTICE_MINUTES, type PracticeMinutes } from "@/lib/practice-clock";
+import { stepAfterPractice } from "@/lib/practice-end";
+import { quickPractice, type PracticeItem } from "@/lib/practice-set";
 import { reservedQuestions, reviewQueue, shortReview, type ReviewEntry } from "@/lib/review-queue";
 import { fileSource } from "@/lib/sources";
 import type { TutorSource } from "@/lib/sse";
@@ -871,8 +872,14 @@ export default function CoachView(props: Props) {
   };
 
   function openPractice() {
-    setNow(Date.now());
-    setChoosing(true);
+    const at = Date.now();
+    setNow(at);
+    const { reviewBudget, newBudget } = quickPractice({
+      topics: rail.topics, questions: reservationsKnown ? questions : [], attempts, reservedIds: reserved, now: at, minutes: PRACTICE_MINUTES[0],
+    });
+    // With no saved questions there's nothing to choose: practice writes them one at a time.
+    if (reviewBudget || newBudget) setChoosing(true);
+    else setDrill({ topicId: null });
   }
 
   function startStep(chosen: NextStep) {
@@ -901,6 +908,15 @@ export default function CoachView(props: Props) {
     requestAnimationFrame(() => practiceButton.current?.focus());
   }
 
+  const stepProps = {
+    courseId, examId: exam.id, busy, suggesting,
+    onMarkDone: (taskId: string) => onTogglePlan(taskId, true),
+  };
+  const startAfterPractice = (chosen: NextStep) => {
+    leavePractice();
+    startStep(chosen);
+  };
+
   function recordPractice(attempt: AttemptRow) {
     setAttempts((current) => [attempt, ...current]);
     setNow(Date.now());
@@ -910,15 +926,20 @@ export default function CoachView(props: Props) {
     setQuestions((current) => current.map((q) => (q.id === questionId ? { ...q, status: "flagged" } : q)));
   }
 
+  const returns = daysLeft === null || daysLeft > 1;
+
   if (practice) {
     return (
       <PracticeSet
+        key={practice.items.map((item) => item.id).join()}
         courseId={courseId}
         items={practice.items}
         timerMinutes={practice.timerMinutes}
         previousScores={practice.previousScores}
         topicTitle={topicTitle}
         from="coach"
+        returns={returns}
+        next={step ? <ExamStep {...stepProps} step={step} afterPractice onStart={startAfterPractice} /> : null}
         onBack={() => {
           if (!practice.previousScores || due.length === 0) {
             leavePractice();
@@ -936,9 +957,11 @@ export default function CoachView(props: Props) {
   }
 
   if (drill) {
+    const after = stepAfterPractice(step, drill.topicId);
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <PracticeSession
+          key={drill.topicId ?? "mixed"}
           courseId={courseId}
           examId={exam.id}
           topics={rail.topics}
@@ -947,7 +970,8 @@ export default function CoachView(props: Props) {
           topicId={drill.topicId}
           reservedIds={reserved}
           readings={props.files.filter((file) => file.askable)}
-          returns={daysLeft === null || daysLeft > 1}
+          returns={returns}
+          next={after ? <ExamStep {...stepProps} step={after} afterPractice onStart={startAfterPractice} /> : null}
           onBack={leavePractice}
           onQuestionsAdded={(added) => setQuestions((current) =>
             [...added.filter(({ id }) => !current.some((question) => question.id === id)), ...current])}
@@ -982,6 +1006,8 @@ export default function CoachView(props: Props) {
       </div>
     );
   }
+
+  const opening = messages.length === 0 && suggesting;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -1025,24 +1051,7 @@ export default function CoachView(props: Props) {
         </div>
       </div>
 
-      {!today ? <div className="h-[67px] shrink-0 border-b border-line-soft" aria-hidden /> : step ? (
-        <NextStepCard title={step.title} reason={step.reason} className="shrink-0 border-b border-line-soft bg-rail px-4 py-3 sm:px-7">
-          {step.kind === "plan" ? (
-            <button type="button" onClick={() => onTogglePlan(step.task.id, true)} className="min-h-9 cursor-pointer px-2.5 text-[12.5px] font-semibold text-ink2 hover:text-ink">
-              Mark done
-            </button>
-          ) : null}
-          {step.kind === "mock" || step.kind === "materials" ? (
-            <Link href={step.kind === "mock" ? mockHref(step.mockId) : `/app/courses/${courseId}/materials`} className="button-primary">{step.action}</Link>
-          ) : (
-            <button type="button" onClick={() => startStep(step)}
-              disabled={step.kind === "topics" ? suggesting : busy && (step.kind === "plan" || step.kind === "new_mock")}
-              className="button-primary cursor-pointer disabled:opacity-50">
-              {step.kind === "topics" && suggesting ? "Reading your course…" : step.action}
-            </button>
-          )}
-        </NextStepCard>
-      ) : null}
+      {!today ? <div className="h-[67px] shrink-0 border-b border-line-soft" aria-hidden /> : step && !opening ? <ExamStep {...stepProps} step={step} onStart={startStep} /> : null}
 
       <div className="flex min-h-0 flex-1">
         <PhotoDropZone onFiles={(files) => void photos.add(files)} className="flex min-w-0 flex-1 flex-col">

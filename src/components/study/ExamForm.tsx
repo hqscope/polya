@@ -161,54 +161,48 @@ function ExamDraft({ courseId, files, exam, onSaved, onCancel }: Props) {
           </label>
         </div>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12.5px] font-semibold">What it covers</span>
-          <span className="text-[12px] text-ink2">
-            Paste your instructor&apos;s announcement or list the chapters. Optional, but it keeps practice on what
-            matters.
-          </span>
-          <textarea
-            value={scopeNote}
-            onChange={(e) => setScopeNote(e.target.value)}
-            rows={4}
-            maxLength={20_000}
-            placeholder="The final covers chapters 1–6: expectation, variance, indicators, Poisson…"
-            className={`${FIELD} resize-y`}
-          />
-        </label>
-
-        <details open={Boolean(exam?.examples_note)} className="rounded-[10px] border border-line bg-surface px-3.5 py-2.5">
+        <details open={Boolean(exam)} className="rounded-[10px] border border-line bg-surface px-3.5 py-2.5">
           <summary className="cursor-pointer text-[13px] font-semibold">
-            Example questions
-            <span className="ml-2 inline-block text-[12px] font-medium text-ink2">Optional</span>
-          </summary>
-          <label className="mt-2.5 flex flex-col gap-1.5">
-            <span className="text-[12px] text-ink2">
-              Paste a few past quiz or homework questions so practice matches how your instructor asks.
+            What it covers and past exams{" "}
+            <span className="inline-block text-[12px] font-medium text-ink2">
+              {selected.length ? `${selected.length} file${selected.length === 1 ? "" : "s"} selected`
+                : suggested ? `${suggested} file${suggested === 1 ? "" : "s"} suggested · Optional` : "Optional"}
             </span>
-            <textarea
-              value={examplesNote}
-              onChange={(e) => setExamplesNote(e.target.value)}
-              rows={4}
-              maxLength={40_000}
-              className={`${FIELD} resize-y`}
-            />
-          </label>
-        </details>
-
-        {options.length > 0 ? (
-          <details className="rounded-[10px] border border-line bg-surface px-3.5 py-2.5">
-            <summary className="cursor-pointer text-[13px] font-semibold">
-              Formula sheets &amp; past exams
-              <span className="ml-2 inline-block text-[12px] font-medium text-ink2">
-                {selected.length ? `${selected.length} selected` : suggested ? `${suggested} suggested · Optional` : "Optional"}
+          </summary>
+          <div className="mt-3 flex flex-col gap-4">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12.5px] font-semibold">What it covers</span>
+              <span className="text-[12px] text-ink2">Paste your instructor&apos;s announcement or list the chapters.</span>
+              <textarea
+                value={scopeNote}
+                onChange={(e) => setScopeNote(e.target.value)}
+                rows={4}
+                maxLength={20_000}
+                placeholder="The final covers chapters 1–6: expectation, variance, indicators, Poisson…"
+                className={`${FIELD} resize-y`}
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[12.5px] font-semibold">Example questions</span>
+              <span className="text-[12px] text-ink2">
+                Paste a few past quiz or homework questions so practice matches how your instructor asks.
               </span>
-            </summary>
-            <div className="mt-2.5">
-              <ExamFilePicker options={options} choices={selected} onChange={setChoices} />
-            </div>
-          </details>
-        ) : null}
+              <textarea
+                value={examplesNote}
+                onChange={(e) => setExamplesNote(e.target.value)}
+                rows={4}
+                maxLength={40_000}
+                className={`${FIELD} resize-y`}
+              />
+            </label>
+            {options.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[12.5px] font-semibold">Formula sheets &amp; past exams</span>
+                <ExamFilePicker options={options} choices={selected} onChange={setChoices} />
+              </div>
+            ) : null}
+          </div>
+        </details>
       </fieldset>
 
       {error ? (

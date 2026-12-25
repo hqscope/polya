@@ -24,19 +24,15 @@ interface Props {
 export default function QuickPractice({ topics, questions, attempts, reservedIds, now, busy, mockAction, onStart, onOpenEnded, onBack }: Props) {
   const [minutes, setMinutes] = useState<PracticeMinutes>(15);
   const [timed, setTimed] = useState(false);
-  const [reviewOnly, setReviewOnly] = useState(false);
   const plan = useMemo(
-    () => quickPractice({ topics, questions, attempts, reservedIds, now, minutes, reviewOnly }),
-    [topics, questions, attempts, reservedIds, now, minutes, reviewOnly],
+    () => quickPractice({ topics, questions, attempts, reservedIds, now, minutes }),
+    [topics, questions, attempts, reservedIds, now, minutes],
   );
   const count = plan.items.length;
   const retries = plan.items.filter((q) => q.retry).length;
   const titles = new Set(plan.items.map((q) => q.hide_topic ? "Mixed practice" : topics.find((t) => t.id === q.topic_id)?.title));
   const focus = [...titles].filter(Boolean);
-
-  // With no saved questions to make a set from, practice writes them one at a time.
-  const saved = reviewOnly || plan.newBudget || plan.reviewBudget;
-  const nextBudget = reviewOnly ? plan.reviewBudget : Math.min(plan.reviewBudget ?? Infinity, plan.newBudget ?? Infinity);
+  const nextBudget = Math.min(plan.reviewBudget ?? Infinity, plan.newBudget ?? Infinity);
 
   return (
     <section aria-label="Practice" className="mx-auto flex w-full max-w-[460px] flex-col gap-3 px-5 pt-7 pb-14">
@@ -47,7 +43,6 @@ export default function QuickPractice({ topics, questions, attempts, reservedIds
         <h2 className="text-[17px]">Practice</h2>
         {count ? <span className="text-[11.5px] text-ink2">About {plan.minutes} min</span> : null}
       </div>
-      {saved ? <>
       <div role="group" aria-label="Time available" className="flex gap-1 rounded-lg border border-line-soft bg-surface p-1">
         {PRACTICE_MINUTES.map((budget) => (
           <button
@@ -63,13 +58,6 @@ export default function QuickPractice({ topics, questions, attempts, reservedIds
           </button>
         ))}
       </div>
-      {reviewOnly || (plan.newBudget && plan.reviewBudget) ? (
-        <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[12.5px] text-ink">
-          <input type="checkbox" className="size-4 cursor-pointer accent-accent"
-            checked={reviewOnly} onChange={(e) => setReviewOnly(e.target.checked)} />
-          Only questions due for review
-        </label>
-      ) : null}
       <p role="status" className="m-0 text-[12.5px] leading-relaxed wrap-anywhere text-ink2">
         {count ? (
           <>
@@ -80,9 +68,7 @@ export default function QuickPractice({ topics, questions, attempts, reservedIds
               <span className="block">Choose {plan.reviewBudget} min to revisit a missed question.</span>
             ) : null}
           </>
-        ) : nextBudget ? (
-          <>Choose {nextBudget} min to {reviewOnly ? "revisit a missed question" : "fit the next question"}.</>
-        ) : "No reviews fit. Clear the filter to try new questions."}
+        ) : <>Choose {nextBudget} min to fit the next question.</>}
       </p>
       {count > 0 ? (
         <label className="flex min-h-8 cursor-pointer items-start gap-2 text-[12.5px] text-ink">
@@ -105,9 +91,8 @@ export default function QuickPractice({ topics, questions, attempts, reservedIds
           Start {count} question{count === 1 ? "" : "s"}
         </button>
       ) : null}
-      </> : null}
-      <button type="button" onClick={onOpenEnded} className={`${saved ? "button-secondary" : "button-primary"} min-h-9 cursor-pointer text-[12.5px]`}>
-        Practice weak spots, no set length
+      <button type="button" onClick={onOpenEnded} className="button-secondary min-h-9 cursor-pointer text-[12.5px]">
+        Keep going until I stop
       </button>
       {mockAction}
     </section>

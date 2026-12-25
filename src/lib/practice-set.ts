@@ -42,7 +42,6 @@ export function quickPractice(input: {
   reservedIds: ReadonlySet<string>;
   now: number;
   minutes: number;
-  reviewOnly?: boolean;
 }): PracticePlan {
   const { topics, questions, attempts, reservedIds, now, minutes } = input;
   const items: PracticeItem[] = [];
@@ -82,10 +81,7 @@ export function quickPractice(input: {
     // Use the same screened questions for the time suggestion as for the set.
     // A reserved mock or a miss that's still cooling down can't affect either.
     if (retry) shortestReview = Math.min(shortestReview, cost);
-    else {
-      shortestNew = Math.min(shortestNew, cost);
-      if (input.reviewOnly) continue;
-    }
+    else shortestNew = Math.min(shortestNew, cost);
     if (used + cost > minutes) continue;
     items.push({ ...promptFor(q, retry), hide_topic: q.hide_topic });
     used += cost;

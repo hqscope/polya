@@ -73,7 +73,7 @@ export default async function ConnectPage({
           )}
         </div>
 
-        {method === "files" ? <FilesCourseStart hasCourses={courses.length > 0} /> : null}
+        {method === "files" ? <FilesCourseStart hasCourses={courses.length > 0} autoFocus /> : null}
 
         {method !== "website" && method !== "files" ? (
           <ConnectFlow

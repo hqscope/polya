@@ -228,7 +228,7 @@ function CourseUpload({ courseId, files: library }: Props) {
 
       {!busy && (!batch || count === 0) && (
         <label className={`${library.length ? "button-secondary" : "button-primary"} min-h-11 cursor-pointer self-start focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
-          {batch ? "Choose other files" : "Choose files"}
+          {batch ? "Choose other files" : library.length ? "Add more files" : "Choose files"}
           <input ref={picker} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(event) => {
             const files = Array.from(event.target.files ?? []);
             event.target.value = "";
@@ -242,7 +242,7 @@ function CourseUpload({ courseId, files: library }: Props) {
         <div key={id} className="flex min-w-0 flex-col items-start gap-1 text-[12.5px] text-ink2 [overflow-wrap:anywhere]">
           {left && <p className="m-0">{latest.length > 1 && <bdi className="font-medium text-ink">{title}: </bdi>}{left}</p>}
           {saved.get(id)?.askable && (
-            <Link href={`/app/courses/${courseId}?source=${id}`} prefetch={false} className="button-secondary min-h-11">
+            <Link href={`/app/courses/${courseId}?source=${id}`} prefetch={false} className={`${latest.length > 1 ? "button-secondary" : "button-primary"} min-h-11`}>
               {latest.length > 1 ? <>Ask about “{title}”</> : "Ask about this file"}
             </Link>
           )}

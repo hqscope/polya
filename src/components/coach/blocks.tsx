@@ -117,19 +117,9 @@ export function InventoryBlock({
 }) {
   return (
     <section aria-label="Your course materials" className="flex flex-col gap-3 rounded-[10px] border border-line bg-surface px-4 py-3.5 shadow-card">
-      <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">Your course materials</span>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {inventory.tiles.map((tile) => (
-          <div
-            key={tile.kind}
-            className={`flex flex-col gap-0.5 rounded-lg px-3 py-2.5 ${tile.kind === "unreadable" ? "bg-amber-soft" : "bg-rail"}`}
-          >
-            <span className={`text-[20px] font-semibold tabular-nums ${tile.kind === "unreadable" ? "text-amber" : ""}`}>
-              {tile.value}
-            </span>
-            <span className="text-[11.5px] leading-tight text-ink2">{tile.label}</span>
-          </div>
-        ))}
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">Your course materials</span>
+        <span className="text-[12px] text-ink2">{inventory.readable} file{inventory.readable === 1 ? "" : "s"} ready</span>
       </div>
       {inventory.in_progress > 0 ? (
         <p className="m-0 text-[12px] text-ink3">{inventory.in_progress} more are still being read.</p>

@@ -24,6 +24,8 @@ import { availableMaterialStatus } from "@/lib/course-readiness";
 import { storageSubscriber } from "@/lib/storage-events";
 
 const PAGE_SIZE = 8;
+/** With this few files, the list is quicker to read than to search. */
+const GLANCE = 3;
 const FILTERS: [MaterialStatus, string][] = [
   ["all", "All"], ["ready", "Ready"], ["attention", "Needs attention"], ["working", "In progress"], ["saved", "Saved"],
 ];
@@ -210,7 +212,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
       {reading.temporary ? (
         <p role="status" className="text-[12px] text-ink2">Storage is off. Your place and saved passages last until you leave this page.</p>
       ) : null}
-      <div className="flex items-center gap-2">
+      {sources.length > GLANCE ? <div className="flex items-center gap-2">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-line bg-surface px-3 shadow-card focus-within:border-accent">
           <Search size={16} aria-hidden="true" className="shrink-0 text-ink2" />
           <input
@@ -253,7 +255,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           <span className="hidden sm:inline">Filters</span>
           {countFilters ? <span className="text-accent-ink">{countFilters}</span> : null}
         </button>
-      </div>
+      </div> : null}
       <div id="material-filters" hidden={!expanded}>
         <div className={`grid gap-3 rounded-xl border border-line-soft bg-rail p-3 ${showActivity ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
           <label className="flex min-w-0 flex-col gap-1.5 text-[12px] font-semibold text-ink2">

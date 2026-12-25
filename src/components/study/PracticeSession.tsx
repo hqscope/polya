@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import QuestionCard from "@/components/study/QuestionCard";
 import CitationViewer from "@/components/viewer/CitationViewer";
 import WritingWait from "@/components/study/WritingWait";
 import { FunctionError } from "@/lib/functions";
+import { missesReturn } from "@/lib/practice-end";
 import { userMessage } from "@/lib/user-message";
 import { writeAhead, type WriteStage } from "@/lib/shared-write";
 import { writeQuestions } from "@/lib/write-questions";
@@ -19,12 +20,14 @@ interface Props {
   topics: TopicRow[];
   questions: QuestionRow[];
   attempts: AttemptRow[];
-  /** Practice one topic; null practices weak spots across the exam. */
+  /** Practice one topic; null mixes the exam's topics, weakest first. */
   topicId: string | null;
   /** The course's files the student can open in its study mode. */
   readings: readonly { id: string; title: string }[];
   /** A missed question comes round again before the exam. */
   returns: boolean;
+  /** What to do after this, shown once practice is finished. */
+  next: ReactNode;
   onBack: () => void;
   onQuestionsAdded: (questions: QuestionRow[]) => void;
   onAttempt: (attempt: AttemptRow) => void;
@@ -48,6 +51,7 @@ export default function PracticeSession({
   topicId,
   readings,
   returns,
+  next: nextStep,
   onBack,
   onQuestionsAdded,
   onAttempt,
@@ -63,6 +67,8 @@ export default function PracticeSession({
   const [notice, setNotice] = useState<Notice>(null);
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const [answered, setAnswered] = useState(0);
+  const [missed, setMissed] = useState<readonly string[]>([]);
+  const [finished, setFinished] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const skip = useRef(new Set<string>(reservedIds));
@@ -137,7 +143,7 @@ export default function PracticeSession({
   }, [attempts, currentId, questions, show, topicId, topics, writeFor]);
 
   useEffect(() => {
-    if (writing.current) return;
+    if (finished || writing.current) return;
     const ahead = writeAhead({
       topics, questions, attempts, now: Date.now(), topicId, skip: skip.current,
       currentId: graded ? null : currentId, answered: answered - aheadAt.current,
@@ -145,7 +151,7 @@ export default function PracticeSession({
     if (!ahead) return;
     aheadAt.current = answered;
     void writeFor(ahead, true);
-  }, [answered, attempts, currentId, graded, questions, topicId, topics, writeFor]);
+  }, [answered, attempts, currentId, finished, graded, questions, topicId, topics, writeFor]);
 
   useEffect(() => {
     left.current = false;
@@ -157,7 +163,7 @@ export default function PracticeSession({
     if (document.activeElement?.closest("[data-reading]")) return;
     scroller.current?.scrollTo({ top: 0 });
     heading.current?.focus({ preventScroll: true });
-  }, [currentId]);
+  }, [currentId, finished]);
 
   // Pick the first question once, on open.
   const started = useRef(false);
@@ -174,6 +180,7 @@ export default function PracticeSession({
     setGraded(result);
     setAnswered((n) => n + 1);
     if (question) {
+      if (!result.all_correct) setMissed((ids) => [...ids, question.id]);
       onAttempt({
         id: result.attempt_id ?? undefined,
         question_id: question.id,
@@ -192,20 +199,51 @@ export default function PracticeSession({
   );
   const closeViewer = useCallback(() => setViewing(null), []);
 
+  if (finished) {
+    const right = answered - missed.length;
+    const back = returns ? missesReturn(missed.filter((id) => questions.some((q) => q.id === id && q.status === "active")).length) : null;
+    return (
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex max-w-[680px] flex-col gap-5 px-5 pt-9 pb-14 motion-safe:animate-fade-up sm:px-8">
+          <div className="flex flex-col gap-1.5">
+            <h2 ref={heading} tabIndex={-1} className="text-[18px] outline-none">Practice done</h2>
+            <p className="m-0 text-[14px] text-ink2">{right} of {answered} right on the first try{topicTitle ? ` · ${topicTitle}` : ""}</p>
+            {back ? <p className="m-0 text-[13px] text-ink2">{back}</p> : null}
+          </div>
+          {nextStep}
+          <button type="button" onClick={onBack} className={`${nextStep ? "button-secondary" : "button-primary"} cursor-pointer self-start`}>
+            Back to your exam
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-0 flex-1">
       <div ref={scroller} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-[680px] flex-col gap-6 px-5 pt-7 pb-14 sm:px-8">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <button type="button" onClick={onBack} className="cursor-pointer text-[12.5px] text-ink3 hover:text-ink">
-              ← Back to your exam
-            </button>
-            <span className="text-[12.5px] text-ink3">·</span>
-            <h2 ref={heading} tabIndex={-1} className="text-[12.5px] tracking-normal outline-none">{topicTitle ?? "Weak spots"}</h2>
+            {answered === 0 ? (
+              <>
+                <button type="button" onClick={onBack} className="cursor-pointer text-[12.5px] text-ink3 hover:text-ink">
+                  ← Back to your exam
+                </button>
+                <span className="text-[12.5px] text-ink3">·</span>
+              </>
+            ) : null}
+            <h2 ref={heading} tabIndex={-1} className="text-[12.5px] tracking-normal outline-none">{topicTitle ?? "Mixed practice"}</h2>
             {answered > 0 ? (
-              <span className="ml-auto text-[11.5px] text-ink3">
-                {answered} answered
-              </span>
+              <>
+                <span className="text-[12px] tabular-nums text-ink2">{answered} answered</span>
+                <button type="button" disabled={checking} className="button-secondary ml-auto h-8 cursor-pointer text-[12.5px] disabled:opacity-50"
+                  onClick={() => {
+                    left.current = true;
+                    setFinished(true);
+                  }}>
+                  Finish
+                </button>
+              </>
             ) : null}
           </div>
 

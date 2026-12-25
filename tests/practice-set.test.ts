@@ -83,20 +83,19 @@ test("the time estimate includes all parts and skips anything that won't fit", (
   }
 });
 
-test("review only leaves spare time free instead of adding new questions", () => {
+test("due questions come first, then new ones fill the time", () => {
   const due = question("due", "a", { hide_topic: true });
   const input = {
     ...defaults, minutes: 5, questions: [question("new"), due],
     attempts: [attempt("due", RETRY_AFTER_MS)],
   };
-  const set = quickPractice({ ...input, reviewOnly: true });
-  assert.deepEqual(set.items.map((q) => q.id), ["due"]);
+  const set = quickPractice(input);
+  assert.deepEqual(set.items.map((q) => q.id), ["due", "new"]);
   assert.equal(set.items[0]?.retry, true);
   assert.equal(set.items[0]?.hide_topic, true);
-  assert.equal(set.minutes, 2);
+  assert.equal(set.minutes, 4);
   assert.equal(set.reviewBudget, 5);
   assert.equal(set.newBudget, 5);
-  assert.deepEqual(quickPractice(input).items.map((q) => q.id), ["due", "new"]);
 });
 
 test("suggest the smallest fitting budget for a missed question, even with a shorter new one", () => {
@@ -111,15 +110,12 @@ test("suggest the smallest fitting budget for a missed question, even with a sho
   const mixed = quickPractice(input);
   assert.deepEqual(mixed.items.map((q) => q.id), ["new"]);
   assert.equal(mixed.reviewBudget, 10);
-  const short = quickPractice({ ...input, reviewOnly: true });
-  assert.deepEqual(short.items, []);
-  assert.equal(short.reviewBudget, 10);
-  const extended = quickPractice({ ...input, reviewOnly: true, minutes: 10 });
-  assert.deepEqual(extended.items.map((q) => q.id), ["due"]);
-  assert.equal(extended.minutes, 6);
+  const extended = quickPractice({ ...input, minutes: 10 });
+  assert.deepEqual(extended.items.map((q) => q.id), ["due", "new"]);
+  assert.equal(extended.minutes, 8);
 });
 
-test("neither the review filter nor a suggested time can reveal unavailable questions", () => {
+test("a suggested time never reveals unavailable questions", () => {
   const questions = [
     question("reserved"), question("flagged", "a", { status: "flagged" }), question("deleted", "z"),
     question("coach", "a", { origin: "coach" }), question("later"), question("corrected"),
@@ -129,7 +125,7 @@ test("neither the review filter nor a suggested time can reveal unavailable ques
     attempt("later", RETRY_AFTER_MS - 1), attempt("corrected", 0, true),
   ];
   const plan = quickPractice({
-    ...defaults, questions, attempts, reservedIds: new Set(["reserved"]), reviewOnly: true,
+    ...defaults, questions, attempts, reservedIds: new Set(["reserved"]),
   });
   assert.deepEqual(plan.items, []);
   assert.equal(plan.newBudget, undefined);

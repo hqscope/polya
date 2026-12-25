@@ -9,7 +9,7 @@ import { MAX_COURSE_NAME_CHARS } from "../../../supabase/functions/_shared/uploa
 
 // A course with no Canvas or website behind it: name it here, then add files
 // on its Materials page.
-export default function FilesCourseStart({ hasCourses }: { hasCourses: boolean }) {
+export default function FilesCourseStart({ hasCourses, autoFocus }: { hasCourses: boolean; autoFocus?: boolean }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,19 +43,19 @@ export default function FilesCourseStart({ hasCourses }: { hasCourses: boolean }
     <section className="flex flex-col gap-3">
       <h2 className="text-[15.5px]">Upload your own files</h2>
       <p className="m-0 text-[13px] leading-[1.65] text-ink2">
-        Name the course first. Next, you’ll add PDFs, Word or PowerPoint files, photos of notes or lecture transcripts.
+        Name the course, then add PDFs, Word or PowerPoint files, or photos of your notes.
         {hasCourses ? " To add files to a course you already have, open its Materials." : ""}
       </p>
       <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); void create(); }}>
         <label htmlFor="files-course-name" className="text-[12.5px] font-semibold">Course name</label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input id="files-course-name" type="text" autoComplete="off" placeholder="Biology 1A"
-            maxLength={MAX_COURSE_NAME_CHARS} value={name} readOnly={busy} autoFocus
+            maxLength={MAX_COURSE_NAME_CHARS} value={name} readOnly={busy} autoFocus={autoFocus}
             aria-describedby={error ? "files-course-error" : undefined}
             onChange={(event) => setName(event.target.value)}
             className="min-h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-[14px] shadow-card outline-none placeholder:text-ink3 focus:border-accent" />
           <button type="submit" disabled={!name.trim()} aria-busy={busy} className="button-primary min-h-11 shrink-0 disabled:opacity-60 aria-busy:opacity-60">
-            {busy ? "Creating your course…" : "Continue to files"}
+            {busy ? "Creating your course…" : "Add files"}
           </button>
         </div>
       </form>
