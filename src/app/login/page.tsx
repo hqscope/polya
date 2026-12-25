@@ -10,7 +10,7 @@ import LoginFrame from "./LoginFrame";
 export const metadata: Metadata = {
   title: "Sign in",
   description:
-    "Sign in to Polya with Google to connect your Canvas courses and study with an AI tutor that shows its sources.",
+    "Sign in to Polya with Google to connect your Canvas courses or upload your own files, and study with an AI tutor that shows its sources.",
   alternates: { canonical: "/login" },
   openGraph: { ...defaultOpenGraph, url: "/login" },
 };

@@ -14,6 +14,7 @@ import {
   useChatPhotos,
   type ChatPhoto,
 } from "@/components/chat/Photos";
+import { SketchButton } from "@/components/chat/SketchPad";
 import FailedReply from "@/components/chat/FailedReply";
 import { keepsFollowing } from "@/lib/follow-scroll";
 import { photosLeft } from "@/lib/photos";
@@ -48,7 +49,7 @@ import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { BuildState } from "@/lib/mock-client";
 import type { PracticeMinutes } from "@/lib/practice-clock";
 import type { PracticeItem } from "@/lib/practice-set";
-import { reviewQueue } from "@/lib/review-queue";
+import { reservedQuestions, reviewQueue, shortReview, type ReviewEntry } from "@/lib/review-queue";
 import type { TutorSource } from "@/lib/sse";
 import {
   examDateLabel,
@@ -79,6 +80,8 @@ interface Props {
   attempts: AttemptRow[];
   marks: ExamFileMark[];
   files: CourseFile[];
+  /** Files the student can ask about in this course's study mode. */
+  askable: string[];
   errors: StudyErrorRow[];
   mocks: MockRow[];
   mocksAvailable: boolean;
@@ -87,6 +90,8 @@ interface Props {
   initialCards: Record<string, CardState>;
   /** Back from a handed-in mock exam ("Review with Polya"). */
   reviewMockId: string | null;
+  /** From "Due today": open straight on the first missed question. */
+  startReview: boolean;
 }
 
 type Turn = { message: string; photos?: ChatPhoto[] } | { event: CoachEvent; label: string | null };
@@ -135,6 +140,13 @@ async function openingConflict(conversationId: string | null, turn: Turn): Promi
 
 const isOpening = (turn: Turn) => "event" in turn && turn.event.kind === "open";
 
+type Practice = { items: PracticeItem[]; timerMinutes?: PracticeMinutes; previousScores?: Map<string, number> };
+
+const reviewPractice = (rows: ReviewEntry[]): Practice => ({
+  items: rows.map((row) => row.item),
+  previousScores: new Map(rows.map((row) => [row.item.id, row.latestScore])),
+});
+
 function fileSource(sourceId: string, title: string): TutorSource {
   return {
     n: 0,
@@ -179,12 +191,17 @@ export default function CoachView(props: Props) {
   // Photos waiting in the message box.
   const photos = useChatPhotos();
   const { release: releasePhotos, restore: restorePhotos } = photos;
-  const [tab, setTab] = useState<RailTab>("plan");
+  const [tab, setTab] = useState<RailTab>(props.startReview ? "mistakes" : "plan");
   const [override, setOverride] = useState<RailOverride>(null);
   const [sheet, setSheet] = useState<"rail" | "details" | null>(null);
   const [sheetSource, setSheetSource] = useState<TutorSource | null>(null);
   const [drill, setDrill] = useState<{ topicId: string | null } | null>(null);
-  const [practice, setPractice] = useState<{ items: PracticeItem[]; timerMinutes?: PracticeMinutes; previousScores?: Map<string, number> } | null>(null);
+  const [practice, setPractice] = useState<Practice | null>(() => {
+    const reserved = reservedQuestions(props.mocks);
+    if (!props.startReview || !props.mocksAvailable || !reserved.known) return null;
+    const { due } = reviewQueue({ ...props, reservedIds: reserved.ids, now: Date.now() });
+    return due.length > 0 ? reviewPractice(shortReview(due)) : null;
+  });
   const [editingExam, setEditingExam] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [activeCitation, setActiveCitation] = useState<{ messageId: string; n: number } | null>(null);
@@ -406,7 +423,7 @@ export default function CoachView(props: Props) {
           label: `You handed in ${review.title}${review.score !== null ? ` · ${Math.round(review.score * 100)}%` : ""}`,
         });
       }
-      if (props.reviewMockId) window.history.replaceState(window.history.state, "", window.location.pathname);
+      if (props.reviewMockId || props.startReview) window.history.replaceState(window.history.state, "", window.location.pathname);
       void (async () => {
         if (turns[0] && "event" in turns[0] && turns[0].event.kind === "open" && props.topics.length === 0) {
           setSuggesting(true);
@@ -583,15 +600,10 @@ export default function CoachView(props: Props) {
   });
   const errors = useMemo(() => errorStatus(rail.errors, attempts), [rail.errors, attempts]);
   const ready = tracker.filter((t) => t.stage === "exam_ready").length;
-  const reserved = useMemo(
-    () => new Set(rail.mocks.filter((m) => m.status !== "submitted").flatMap((m) => m.question_ids)),
-    [rail.mocks],
-  );
+  const { ids: reserved, known } = useMemo(() => reservedQuestions(rail.mocks), [rail.mocks]);
   const openMock = rail.mocks.find((m) => m.status !== "submitted");
   const canStartMock = openMock && openMock.status !== "building";
-  const reservationsKnown = mocksAvailable && rail.mocks.every(
-    (m) => m.status === "submitted" || (m.status !== "building" && m.question_ids.length > 0),
-  );
+  const reservationsKnown = mocksAvailable && known;
   const review = useMemo(
     () => reservationsKnown ? reviewQueue({ topics: rail.topics, questions, attempts, reservedIds: reserved, now }) : null,
     [reservationsKnown, rail.topics, questions, attempts, reserved, now],
@@ -699,7 +711,13 @@ export default function CoachView(props: Props) {
         badge={(topic) => <StageBadge stage={stages.get(topic.id)?.stage ?? "not_started"} />}
       />
       <ExamFiles examId={exam.id} files={props.files} marks={marks} onChange={setMarks} />
-      <MaterialUpload courseId={courseId} />
+      <MaterialUpload courseId={courseId} askable={props.askable} />
+      {conversationId ? (
+        <Link href={`/app/courses/${courseId}/usage?c=${conversationId}`} prefetch={false}
+          className="text-[12.5px] font-semibold text-accent-ink hover:underline">
+          Print how you used Polya for this exam
+        </Link>
+      ) : null}
     </div>
   );
 
@@ -740,10 +758,7 @@ export default function CoachView(props: Props) {
         busy={busy}
         onStart={(rows) => {
           setSheet(null);
-          setPractice({
-            items: rows.map((row) => row.item),
-            previousScores: new Map(rows.map((row) => [row.item.id, row.latestScore])),
-          });
+          setPractice(reviewPractice(rows));
         }}
       />
     ) : null,
@@ -849,7 +864,7 @@ export default function CoachView(props: Props) {
             disabled={rail.topics.length === 0}
             className="button-secondary h-7 cursor-pointer rounded-md px-2.5 text-[12px] disabled:opacity-50"
           >
-            <span>Drill<span className={canStartMock ? "max-[400px]:hidden" : undefined}> weak spots</span></span>
+            <span>Drill<span className="max-[400px]:hidden"> weak spots</span></span>
           </button>
           {canStartMock ? (
             <Link href={`/app/courses/${courseId}/study/${exam.id}/mock/${openMock.id}`} className="button-secondary h-7 rounded-md px-2.5 text-[12px]">
@@ -860,7 +875,7 @@ export default function CoachView(props: Props) {
               type="button"
               onClick={() => send("I'd like a timed mock exam.")}
               disabled={busy || Boolean(openMock)}
-              className="button-secondary hidden h-7 cursor-pointer rounded-md px-2.5 text-[12px] disabled:opacity-50 sm:inline-flex"
+              className="button-secondary h-7 cursor-pointer rounded-md px-2.5 text-[12px] disabled:opacity-50"
             >
               Mock exam
             </button>
@@ -950,11 +965,12 @@ export default function CoachView(props: Props) {
                   }}
                   rows={1}
                   aria-label="Message your exam coach"
-                  placeholder="Ask about this exam, or tell Polya what to work on…"
+                  placeholder="Ask about this exam…"
                   className="max-h-[140px] min-h-[22px] resize-none border-none bg-transparent px-1 pt-1 text-[13.5px] leading-normal outline-none placeholder:text-ink3"
                 />
                 <div className="flex items-center gap-2">
                   <AddPhotoButton photos={photos} disabled={busy} />
+                  <SketchButton photos={photos} disabled={busy} />
                   <button
                     type="button"
                     onClick={openDetails}

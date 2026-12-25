@@ -9,6 +9,7 @@ import {
   materialGroup,
   materialLink,
   materialPassages,
+  passageHeading,
   passageLocation,
   type Material,
   type MaterialUnit,
@@ -115,7 +116,7 @@ export async function savedPassages(db: SupabaseClient, { userId, courseId, book
         !FOCUS_TYPES.includes(unit.unit_type)) return [];
     return [{
       sourceId, unitId, title: source.title, group: materialGroup(source), number: unit.ordinal + 1,
-      heading: unit.heading_path && unit.heading_path !== source.title ? unit.heading_path : "",
+      heading: passageHeading(source.title, unit.heading_path),
       location: passageLocation(unit),
     }];
   });

@@ -1,6 +1,6 @@
 import { RETRY_AFTER_MS } from "../../supabase/functions/_shared/study-progress.ts";
 import type { PracticeItem } from "./practice-set.ts";
-import type { AttemptRow, QuestionRow, TopicRow } from "./study.ts";
+import type { AttemptRow, MockRow, QuestionRow, TopicRow } from "./study.ts";
 
 export type ReviewGroup = "due" | "later" | "corrected";
 
@@ -14,6 +14,15 @@ export interface ReviewEntry {
 }
 
 export type ReviewQueue = Record<ReviewGroup, ReviewEntry[]>;
+
+/** Questions held for an unfinished mock exam. Not known while one is still being written. */
+export function reservedQuestions(mocks: readonly Pick<MockRow, "status" | "question_ids">[]) {
+  const open = mocks.filter((mock) => mock.status !== "submitted");
+  return {
+    ids: new Set(open.flatMap((mock) => mock.question_ids)),
+    known: open.every((mock) => mock.status !== "building" && mock.question_ids.length > 0),
+  };
+}
 
 // Coach notes are resolved by topic. A question leaves this queue only when
 // the student gets that exact question right. Keep it separate from the notes.

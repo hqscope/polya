@@ -15,6 +15,15 @@ import {
   shrinkToJpeg,
   uploadJpeg,
 } from "@/lib/photos";
+import {
+  BLANK_SKETCH,
+  hasDrawing,
+  isAdded,
+  sketchReturned,
+  sketchSent,
+  type Sketch,
+  type SketchPages,
+} from "@/lib/sketch";
 import { detectStorageFull } from "@/lib/storage-full-client";
 
 /** A photo on a message: its saved path, and a link to show it (a local preview or a viewing link). */
@@ -47,6 +56,7 @@ function withoutPhoto(items: PendingPhoto[], id: string): PendingPhoto[] {
 export function useChatPhotos() {
   const [items, setItems] = useState<PendingPhoto[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pages, setPages] = useState<SketchPages>({ draft: BLANK_SKETCH, sent: null });
   const count = useRef(0);
   const itemsRef = useRef(items);
 
@@ -63,16 +73,17 @@ export function useChatPhotos() {
     [],
   );
 
-  const add = useCallback(async (files: File[]) => {
+  /** Resolves to the saved paths; a photo that couldn't be added leaves a notice instead. */
+  const add = useCallback(async (files: File[]): Promise<string[]> => {
     const images = files.filter(isImageFile);
     if (images.length === 0) {
       if (files.length > 0) setNotice("Only photos can be added to a message.");
-      return;
+      return [];
     }
     const room = CHAT_IMAGES_MAX - count.current;
     if (room <= 0) {
       setNotice(TOO_MANY);
-      return;
+      return [];
     }
     setNotice(images.length > room ? TOO_MANY : null);
     const picked = images.slice(0, room);
@@ -84,10 +95,10 @@ export function useChatPhotos() {
     } catch (err) {
       count.current -= picked.length;
       setNotice(await uploadFailure(err));
-      return;
+      return [];
     }
 
-    await Promise.all(
+    const paths = await Promise.all(
       picked.map(async (file) => {
         const id = crypto.randomUUID();
         setItems((prev) => [...prev, { id, preview: null, path: null }]);
@@ -97,12 +108,15 @@ export function useChatPhotos() {
           setItems((prev) => prev.map((item) => (item.id === id ? { ...item, preview } : item)));
           const path = await uploadJpeg(blob, chatPhotoPath(userId));
           setItems((prev) => prev.map((item) => (item.id === id ? { ...item, path } : item)));
+          return [path];
         } catch (err) {
           setItems((prev) => withoutPhoto(prev, id));
           setNotice(await uploadFailure(err));
+          return [];
         }
       }),
     );
+    return paths.flat();
   }, []);
 
   const remove = useCallback((id: string) => {
@@ -110,17 +124,35 @@ export function useChatPhotos() {
     setNotice(null);
   }, []);
 
+  const sketch = pages.draft;
+  const sketchItem = items.find((item) => item.path !== null && item.path === sketch.added?.path);
+  const changeSketch = (next: Partial<Sketch>) =>
+    setPages((prev) => ({ ...prev, draft: { ...prev.draft, ...next } }));
+
+  /** Put the sketch in the message, in place of the version already there. */
+  async function addSketch(file: File) {
+    const { marks, grid } = sketch;
+    if (sketchItem) {
+      remove(sketchItem.id);
+      count.current -= 1;
+    }
+    const [path] = await add([file]);
+    changeSketch({ added: path ? { path, marks, grid } : null });
+  }
+
   /** Take sent photos out of the box. Their previews live on in the message, so they aren't released. */
   const release = useCallback((photos: readonly ChatPhoto[]) => {
     if (photos.length === 0) return;
     const paths = new Set(photos.map((photo) => photo.path));
     setItems((prev) => prev.filter((item) => !item.path || !paths.has(item.path)));
+    setPages((prev) => sketchSent(prev, [...paths]));
     setNotice(null);
   }, []);
 
   /** Put a message's photos back in the box after it didn't get an answer. */
   const restore = useCallback((photos: readonly ChatPhoto[]) => {
     if (photos.length === 0) return;
+    setPages((prev) => sketchReturned(prev, photos.map((photo) => photo.path)));
     setItems((prev) => {
       const have = new Set(prev.map((item) => item.path));
       const back = photos
@@ -143,6 +175,14 @@ export function useChatPhotos() {
     remove,
     release,
     restore,
+    sketch: {
+      page: sketch,
+      change: changeSketch,
+      add: addSketch,
+      inMessage: sketchItem !== undefined,
+      /** Drawn, and not in the message as it stands. */
+      waiting: hasDrawing(sketch) && !(sketchItem && isAdded(sketch)),
+    },
   };
 }
 

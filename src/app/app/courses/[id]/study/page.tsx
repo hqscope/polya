@@ -45,6 +45,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
   const examRows = (exams ?? []) as { id: string; title: string; exam_date: string | null }[];
   const readings = examRows.length ? [] : (files ?? []).filter(canTeachBack).map(({ id, title }) => ({ id, title }));
   const examFiles: CourseFile[] = (files ?? []).map(({ id, title, status }) => ({ id, title, status }));
+  const examForm = <ExamForm courseId={id} files={examFiles} />;
   const session = <StudySession key={`${user.id}:${id}`} />;
 
   return (
@@ -56,11 +57,7 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
             <h2 className="text-[21px]">{examRows.length ? "Prepare for an exam" : "Study your course"}</h2>
             <p className="m-0 text-[13px] leading-[1.65] text-ink2">
               {examRows.length ? (
-                <>
-                  Add an exam and Polya maps out its topics from your course, then gives you practice questions in
-                  the style of your instructor&apos;s. You answer first, then you see a worked solution with the
-                  pages it comes from. Topics you&apos;re shaky on come back until they stick.
-                </>
+                "Open an exam to practice. You answer first, then see a worked solution with the pages it comes from."
               ) : readings.length
                 ? "Try one passage now, or add an exam for practice questions based on your course."
                 : "You can start a study session before you have an exam date."}
@@ -109,13 +106,20 @@ export default async function StudyPage({ params }: { params: Promise<{ id: stri
             </>
           )}
 
-          <section className="flex flex-col gap-3 border-t border-line pt-6">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">New exam</span>
-              <h3 className="text-[15.5px] tracking-[-0.015em]">What are you studying for?</h3>
-            </div>
-            <ExamForm courseId={id} files={examFiles} />
-          </section>
+          {examRows.length > 0 ? (
+            <details className="border-t border-line pt-3">
+              <summary className="min-h-11 cursor-pointer content-center text-[13px] font-semibold text-accent-ink">Add another exam</summary>
+              <div className="pt-3">{examForm}</div>
+            </details>
+          ) : (
+            <section className="flex flex-col gap-3 border-t border-line pt-6">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">New exam</span>
+                <h3 className="text-[15.5px] tracking-[-0.015em]">What are you studying for?</h3>
+              </div>
+              {examForm}
+            </section>
+          )}
         </div>
       </div>
     </div>

@@ -43,7 +43,7 @@ export default function FilesCourseStart({ hasCourses }: { hasCourses: boolean }
     <section className="flex flex-col gap-3">
       <h2 className="text-[15.5px]">Upload your own files</h2>
       <p className="m-0 text-[13px] leading-[1.65] text-ink2">
-        Name the course first. Next, you’ll add PDFs, photos of notes or lecture transcripts.
+        Name the course first. Next, you’ll add PDFs, Word or PowerPoint files, photos of notes or lecture transcripts.
         {hasCourses ? " To add files to a course you already have, open its Materials." : ""}
       </p>
       <form className="flex flex-col gap-2" onSubmit={(event) => { event.preventDefault(); void create(); }}>

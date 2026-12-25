@@ -6,7 +6,9 @@ import { redirectToLogin } from "@/lib/auth/login-redirect";
 import CourseHandoff from "@/components/app/CourseHandoff";
 import { courseHint } from "@/lib/course-handoff";
 import { courseReadiness } from "@/lib/course-readiness";
+import { loadDueToday } from "@/lib/load-due-today";
 import CourseGrid from "@/components/app/CourseGrid";
+import DueToday from "@/components/app/DueToday";
 import ResumeDraft from "@/components/app/ResumeDraft";
 import TextPolyaCard from "@/components/TextPolya";
 import { normalizeMode, studyRulesFor } from "../../../supabase/functions/_shared/study-rules.ts";
@@ -37,7 +39,7 @@ export default async function AppHomePage({
 
   // Source counts come pre-aggregated, one row per course
   // (`polya_course_source_counts`, security_invoker), not every source row.
-  const [{ data: courses, error: coursesError }, { data: policies, error: policiesError }, counts] =
+  const [{ data: courses, error: coursesError }, { data: policies, error: policiesError }, counts, due] =
     await Promise.all([
       supabase
         .from("polya_courses")
@@ -46,6 +48,7 @@ export default async function AppHomePage({
         .order("created_at", { ascending: false }),
       supabase.from("polya_course_policies").select("course_id, mode"),
       supabase.from("polya_course_source_counts").select("course_id, total, ready, in_progress", { count: "exact" }),
+      loadDueToday(supabase, user.id),
     ]);
 
   // A failed load isn't an empty library: show the retry notice
@@ -135,6 +138,7 @@ export default async function AppHomePage({
         {account && params.canvasHost === undefined && params.canvasCourseId === undefined && (
           <ResumeDraft key={`draft/${account}`} userId={account} courses={cards} />
         )}
+        <DueToday {...due} courses={cards} />
         <CourseGrid key={`courses/${user.id}`} courses={cards} userId={account} handoff={Boolean(hint)} />
 
         <TextPolyaCard />

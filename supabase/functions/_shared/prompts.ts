@@ -3,7 +3,7 @@
 // block. Plus a cheap heuristic intent classifier.
 import { visualsGuide } from "./visual-prompt.ts";
 import type { RetrievedUnit } from "./retrieval-types.ts";
-import { timeLabel, UNIT_TYPE_LABELS } from "./source-labels.ts";
+import { sectionOf, timeLabel, UNIT_TYPE_LABELS } from "./source-labels.ts";
 
 // ---------------------------------------------------------------------------
 // Untrusted-text hygiene. Every channel we wrap in a tag and hand to the model
@@ -44,6 +44,8 @@ export interface EvidenceSource {
   t_start_ms: number | null;
   t_end_ms: number | null;
   snippet: string;
+  /** The slide or heading of a Word or PowerPoint passage. */
+  section?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -327,22 +329,27 @@ function locationLabel(unit: EvidenceSource): string {
       ? `p.${unit.page_start}–${unit.page_end}`
       : `p.${unit.page_start}`;
   }
+  if (unit.section) return sanitizeUntrusted(unit.section);
   return UNIT_TYPE_LABELS[unit.unit_type] ?? unit.unit_type.replace("_", " ");
 }
 
 export function buildSources(units: RetrievedUnit[]): EvidenceSource[] {
-  return units.map((unit, i) => ({
-    n: i + 1,
-    unit_id: unit.unit_id,
-    source_id: unit.source_id,
-    title: unit.title ?? unit.heading_path ?? "Course material",
-    unit_type: unit.unit_type,
-    page_start: unit.page_start,
-    page_end: unit.page_end,
-    t_start_ms: unit.t_start_ms,
-    t_end_ms: unit.t_end_ms,
-    snippet: unit.content.slice(0, 240),
-  }));
+  return units.map((unit, i) => {
+    const section = unit.unit_type === "chunk" ? sectionOf(unit.title, unit.heading_path) : null;
+    return {
+      n: i + 1,
+      unit_id: unit.unit_id,
+      source_id: unit.source_id,
+      title: unit.title ?? unit.heading_path ?? "Course material",
+      unit_type: unit.unit_type,
+      page_start: unit.page_start,
+      page_end: unit.page_end,
+      t_start_ms: unit.t_start_ms,
+      t_end_ms: unit.t_end_ms,
+      snippet: unit.content.slice(0, 240),
+      ...(section && { section }),
+    };
+  });
 }
 
 export function evidenceBlock(sources: EvidenceSource[], units: RetrievedUnit[]): string {

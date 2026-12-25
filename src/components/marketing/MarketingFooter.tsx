@@ -4,6 +4,7 @@ import Logo from "@/components/Logo";
 import { ownerName, SCOPE_SITE_URL } from "@/lib/seo";
 
 const FOOTER_LINKS = [
+  { href: "/try", label: "Try a problem" },
   { href: "/how-it-works", label: "How it works" },
   { href: "/for-instructors", label: "For instructors" },
   { href: "/connect", label: "ChatGPT and Claude" },
@@ -33,7 +34,7 @@ export default function MarketingFooter() {
           </div>
         </div>
         <span className="text-[12px] text-ink3">
-          Polya — course-aware AI tutoring for your Canvas classes.
+          Course-aware AI tutoring from your Canvas courses or your own files.
         </span>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <span className="text-[12px] text-ink3">

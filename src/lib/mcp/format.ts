@@ -84,6 +84,7 @@ export function locationOf(hit: SearchHit): string {
       ? `pages ${hit.page_start}–${hit.page_end}`
       : `page ${hit.page_start}`;
   }
+  if (hit.section) return hit.section;
   return hit.unit_type.replace(/_/g, " ");
 }
 

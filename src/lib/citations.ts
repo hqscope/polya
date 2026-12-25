@@ -39,5 +39,6 @@ export function sourceLocation(source: TutorSource): string {
       ? `p.${source.page_start}–${source.page_end}`
       : `p.${source.page_start}`;
   }
+  if (source.section) return source.section;
   return UNIT_TYPE_LABELS[source.unit_type] ?? source.unit_type.replace("_", " ");
 }

@@ -4,6 +4,7 @@ import {
   UPLOAD_TOO_LARGE_MESSAGE,
   uploadSpecFor,
 } from "../../supabase/functions/_shared/upload-checks.ts";
+import { OLD_FORMAT } from "./office-zip.ts";
 
 const kinds = new Map([
   ["pdf", "pdf"],
@@ -11,7 +12,13 @@ const kinds = new Map([
   ["json", "transcript_json"],
   ["vtt", "transcript_vtt"],
   ["srt", "transcript_srt"],
+  ["docx", "document"],
+  ["pptx", "document"],
 ]);
+
+// Only the words of a Word or PowerPoint file are uploaded, so its pictures
+// don't count against the upload limit.
+export const MAX_OFFICE_BYTES = 200 * 1024 * 1024;
 
 type FileInfo = Pick<File, "name" | "size" | "lastModified">;
 
@@ -22,6 +29,8 @@ export interface MaterialChoice<T extends FileInfo = File> {
   duplicate: boolean;
   included: boolean;
   message?: string;
+  // What was left out of a Word or PowerPoint file's text.
+  note?: string;
   // Present only between an accepted storage upload and a confirmed registration.
   stored?: string;
 }
@@ -44,9 +53,13 @@ export function reviewMaterials<T extends FileInfo>(files: readonly T[], isPhoto
     const ext = dot < 0 ? "" : file.name.slice(dot + 1).toLowerCase();
     const kind = kinds.get(ext) ?? (isPhoto(file) ? "image" : null);
     const spec = uploadSpecFor(kind);
-    if (!spec) return { ...row, message: "Choose a PDF, photo or transcript." };
+    if (ext === "doc" || ext === "ppt") return { ...row, message: OLD_FORMAT };
+    if (!spec || !kind) return { ...row, message: "Choose a PDF, Word, PowerPoint, photo or transcript file." };
     if (file.size === 0) return { ...row, message: "This file is empty." };
-    if (kind !== "image" && file.size > MAX_UPLOAD_BYTES) return { ...row, message: UPLOAD_TOO_LARGE_MESSAGE };
+    if (kind === "document" && file.size > MAX_OFFICE_BYTES) {
+      return { ...row, message: "That file is over 200 MB. Split it, or save it as a PDF and add that." };
+    }
+    if (kind !== "image" && kind !== "document" && file.size > MAX_UPLOAD_BYTES) return { ...row, message: UPLOAD_TOO_LARGE_MESSAGE };
 
     const title = cleanUploadTitle(dot < 0 ? file.name : file.name.slice(0, dot));
     if (!title) return { ...row, message: "Give this file a name before adding it." };
@@ -55,7 +68,7 @@ export function reviewMaterials<T extends FileInfo>(files: readonly T[], isPhoto
     seen.add(key);
     return {
       id, file, duplicate, included: !duplicate,
-      material: { title, kind: spec.sourceKind, ext: spec.ext },
+      material: { title, kind, ext: spec.ext },
     };
   });
 }

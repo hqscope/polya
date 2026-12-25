@@ -26,6 +26,7 @@ export default async function ConnectPage({
   const params = await searchParams;
   const hint = courseHint(params);
   const method = setupMethod(params.method, hint);
+  const canvasOnly = Boolean(hint) || method === "canvas" || method === "extension";
 
   // Offered in the website form so a class's website joins its Canvas course.
   const { data: courseRows, error } = await supabase
@@ -55,7 +56,13 @@ export default async function ConnectPage({
           </div>
           {method === "website" || method === "files" ? (
             <p className="m-0 text-[13px] leading-[1.65] text-ink2">
-              Already using Canvas? <Link href="/app/connect" className="font-semibold text-accent-ink underline">Connect Canvas instead</Link>
+              Already using Canvas? <Link href="/app/connect?method=canvas" className="font-semibold text-accent-ink underline">Connect Canvas instead</Link>
+            </p>
+          ) : canvasOnly ? (
+            <p className="m-0 text-[13px] leading-[1.65] text-ink2">
+              Not on Canvas?{" "}
+              <Link href="/app/connect?method=website" className="font-semibold text-accent-ink underline">Add a course website</Link>
+              {" "}or <Link href="/app/connect?method=files" className="font-semibold text-accent-ink underline">upload your own files</Link>.
             </p>
           ) : (
             <p className="m-0 text-[13px] leading-[1.65] text-ink2">
@@ -78,7 +85,7 @@ export default async function ConnectPage({
           />
         ) : null}
 
-        {method !== "files" ? (
+        {method !== "files" && !canvasOnly ? (
           <div id="course-website" className={method === "website" ? "" : "scroll-mt-6 border-t border-line pt-6"}>
             <CourseSiteImport courses={courses} />
           </div>

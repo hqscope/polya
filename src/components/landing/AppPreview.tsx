@@ -10,7 +10,7 @@ export default function AppPreview() {
         <span className="h-2 w-2 rounded-full bg-line" />
         <span className="h-2 w-2 rounded-full bg-line" />
         <span className="mx-auto rounded-[5px] bg-line-soft px-3 py-[3px] font-mono text-[10.5px] text-ink3">
-          askpolya.com/courses/cs-3510
+          askpolya.com
         </span>
         <span className="w-[38px]" />
       </div>
@@ -24,13 +24,13 @@ export default function AppPreview() {
             My courses
           </span>
           <span className="px-2 py-1 text-[11px] font-medium text-ink2">
-            Connect Canvas
+            Add a course
           </span>
           <span className="mt-2.5 px-2 text-[9px] font-[650] uppercase tracking-[0.09em] text-ink3">
             Courses
           </span>
           <span className="px-2 py-[3px] text-[10.5px] font-semibold text-accent-ink">
-            CS 3510
+            Bio 1A
           </span>
           <span className="px-2 py-[3px] text-[10.5px] text-ink2">
             MATH 2551
@@ -43,7 +43,7 @@ export default function AppPreview() {
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2 border-b border-line-soft px-4 py-[9px]">
             <span className="text-[12px] font-semibold">
-              Design &amp; Analysis of Algorithms
+              Bio 1A
             </span>
             <span className="rounded bg-accent-soft px-[7px] py-0.5 text-[9px] font-[650] uppercase tracking-[0.07em] text-accent-ink">
               Guided
@@ -52,25 +52,26 @@ export default function AppPreview() {
           <div className="flex flex-col gap-[13px] px-[18px] py-4">
             <div className="flex justify-end">
               <span className="max-w-[70%] rounded-[9px] bg-line-soft px-[11px] py-[7px] text-[11.5px] leading-normal">
-                Can you just solve Problem 4 for me?
+                9% of people show the recessive phenotype aa. What percent are
+                carriers? Just give me the answer.
               </span>
             </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-accent-ink">
-                Hint · rung 1 of 3
+                Hint
               </span>
               <p className="m-0 text-[12px] leading-[1.65] text-ink">
-                I won&apos;t hand you the answer — but let&apos;s get you
-                there. Your recursion tree does the same work at every level
+                I won&apos;t hand you this one, but your lecture has the way
+                in. It gives each genotype its own share of the population
                 <span className="mx-0.5 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded bg-accent-soft px-[3px] align-[2px] text-[9.5px] font-bold text-accent-ink">
                   1
                 </span>
-                . Add up one level — what do you get?
+                . Which share is the 9%, and which one are you looking for?
               </p>
             </div>
             <div className="flex items-center gap-2 rounded-[9px] border border-line px-[9px] py-[7px]">
               <span className="rounded-[5px] border border-line px-[9px] py-[3px] text-[10px] font-semibold text-ink2">
-                I&apos;m stuck — next step
+                I&apos;m stuck
               </span>
               <span className="text-[10.5px] text-ink3">
                 Ask about your course…
@@ -84,7 +85,7 @@ export default function AppPreview() {
 
         <div className="hidden w-[212px] shrink-0 flex-col gap-2 border-l border-line-soft bg-rail p-3 lg:flex">
           <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-ink3">
-            Sources · 2
+            Sources · 1
           </span>
           <div className="flex flex-col gap-[3px] rounded-[7px] border border-accent bg-surface px-[9px] py-2">
             <span className="flex items-center gap-[5px]">
@@ -92,24 +93,15 @@ export default function AppPreview() {
                 1
               </span>
               <span className="text-[10.5px] font-semibold">
-                Lecture 9 — Divide &amp; Conquer
+                Lecture 15 - Hardy–Weinberg
               </span>
             </span>
             <span className="font-mono text-[9px] text-ink3">
-              12:40–13:55 · transcript
+              passage
             </span>
             <span className="text-[9.5px] leading-normal text-ink2">
-              &quot;…every level of the tree does exactly n work…&quot;
+              genotype frequencies are p² for AA, 2pq for Aa and q² for aa
             </span>
-          </div>
-          <div className="flex flex-col gap-[3px] rounded-[7px] border border-line-soft bg-surface px-[9px] py-2">
-            <span className="flex items-center gap-[5px]">
-              <span className="inline-flex h-[13px] min-w-[13px] items-center justify-center rounded bg-accent-soft text-[9px] font-bold text-accent-ink">
-                2
-              </span>
-              <span className="text-[10.5px] font-semibold">Problem Set 3</span>
-            </span>
-            <span className="font-mono text-[9px] text-ink3">p. 2 · PDF</span>
           </div>
         </div>
       </div>

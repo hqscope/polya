@@ -13,12 +13,22 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "What is Polya?",
     answer:
-      "Polya is an AI tutor that works from your actual course. Connect a class and Polya reads the readings, slides, and lecture recordings, then helps the way a good tutor would — hints and steps first, with every answer citing exactly where in the course it came from.",
+      "Polya is an AI tutor that works from your actual course. Connect a class on Canvas or upload your own files, and Polya helps the way a good tutor would: hints and steps first, with every answer citing exactly where in the course it came from.",
   },
   {
     question: "Does Polya work with my school’s Canvas?",
     answer:
-      "Yes. Polya connects to the Canvas account you already use at your school and brings in the materials for the courses you choose. You pick which courses Polya can see, and nothing is ever posted back to Canvas.",
+      "Yes. Polya connects to the Canvas account you already use at your school and brings in the materials for the courses you choose. It reads PDFs, pages, and lecture recordings there. It can’t read Word or PowerPoint files inside Canvas yet, so it lists them for you to download and upload yourself. You pick which courses Polya can see, and nothing is ever posted back to Canvas.",
+  },
+  {
+    question: "Can I use Polya without Canvas?",
+    answer:
+      "Yes. Name your course and upload your own files: PDFs, Word and PowerPoint files, photos of notes, or lecture transcripts. From Word and PowerPoint, Polya reads the text but not the pictures or equations. You can also paste the link to a public class website. Polya answers from what you add, with the same citations.",
+  },
+  {
+    question: "Can I try Polya before signing in?",
+    answer:
+      "Yes. The sample at askpolya.com/try walks you through one biology problem with a hint, the next step, and a worked example. Its replies were written ahead of time, so it only knows that problem.",
   },
   {
     question: "Will Polya just give me the answer?",
@@ -48,7 +58,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Is Polya free?",
     answer:
-      "Yes. Polya is free for students. Sign in with Google, connect your school’s Canvas, and study with your courses.",
+      "Yes. Polya is free for students. Sign in with Google, then connect your school’s Canvas or upload your own files.",
   },
   {
     question: "Who made Polya?",

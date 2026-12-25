@@ -35,12 +35,13 @@ export const siteDescription =
 export const landingTitle = "Polya — the AI tutor that knows your course";
 
 export const landingDescription =
-  "A course-aware AI tutor for your Canvas classes — hints, steps, and worked examples from your actual course materials, with a citation on every answer.";
+  "A course-aware AI tutor for your classes: hints, steps, and worked examples from your Canvas course or your own files, with a citation on every answer.";
 
 // Every indexable public route, in sitemap order. sitemap.ts and the IndexNow
 // ping derive from this list — keep it equal to the routes that actually ship.
 export const PUBLIC_PATHS = [
   "/",
+  "/try",
   "/how-it-works",
   "/for-instructors",
   "/connect",
@@ -56,9 +57,11 @@ export function absoluteUrl(path: string): string {
 }
 
 // Spread into each page's `openGraph` — Next replaces nested metadata objects
-// wholesale (no deep merge), so every page must carry the full object.
+// wholesale (no deep merge), so every page must carry the full object. That
+// includes the share image, which only the landing page gets from its file.
 export const defaultOpenGraph = {
   siteName,
   locale: "en_US",
-  type: "website",
-} as const;
+  type: "website" as const,
+  images: { url: "/opengraph-image", width: 1200, height: 630, alt: landingTitle },
+};

@@ -16,6 +16,8 @@ export interface TutorSource {
   t_start_ms: number | null;
   t_end_ms: number | null;
   snippet: string;
+  /** The slide or heading of a Word or PowerPoint passage. */
+  section?: string;
 }
 
 export type MasteryVerdict = "pass" | "partial" | "fail";

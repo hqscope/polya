@@ -671,7 +671,7 @@
         "step_reveal"
       ],
       "known_answers": [
-        "7.8",
+        "9.2",
         "ln(99)/0.5"
       ],
       "guided_of": "steps-logistic-half"

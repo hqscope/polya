@@ -1,0 +1,58 @@
+/* The page is white paper in both themes, so the preview matches the print. */
+.sheet {
+  color-scheme: light;
+  --surface: #ffffff;
+  --rail: #f4f6f6;
+  --ink: #191f1d;
+  --ink2: #4d5653;
+  --ink3: #626b68;
+  --line: rgba(25, 31, 29, 0.18);
+  --line-soft: rgba(25, 31, 29, 0.055);
+  --accent-ink: #0a5c50;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* A heading or question stays with what follows it. */
+.sheet :is(h2, h3, .ask) {
+  break-after: avoid;
+}
+
+.sheet :is(img, tr, .keep) {
+  break-inside: avoid;
+}
+
+.sheet p {
+  orphans: 3;
+  widows: 3;
+}
+
+/* Paper can't scroll sideways. */
+.sheet pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  @page {
+    margin: 17mm 16mm 18mm;
+
+    @bottom-right {
+      content: "Page " counter(page) " of " counter(pages);
+      font: 8.5pt sans-serif;
+      color: #626b68;
+    }
+  }
+
+  :root:has(.sheet) :is(body, main, main > div, [data-polya-appearance]) {
+    background: #ffffff;
+  }
+
+  :root:root:has(.sheet) {
+    background: #ffffff;
+  }
+
+  .sheet [role="region"] {
+    overflow: visible;
+  }
+}

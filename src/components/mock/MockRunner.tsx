@@ -565,7 +565,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                       setShortcuts(!shortcuts);
                       setFlagNotice("");
                     }}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 text-[12.5px] font-medium text-ink2 hover:underline aria-pressed:text-accent-ink"
+                    className="hidden min-h-9 cursor-pointer items-center gap-1.5 text-[12.5px] font-medium text-ink2 hover:underline aria-pressed:text-accent-ink md:inline-flex"
                   >
                     <Keyboard size={15} aria-hidden />
                     Shortcuts{keysOn ? <span aria-hidden>on</span> : null}

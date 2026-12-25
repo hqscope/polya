@@ -212,6 +212,9 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
 const FRESH_TEXT = "Fresh notes on enzymes and how they lower the activation energy of a reaction.";
 const TRANSCRIPT = `WEBVTT\n\n00:01.000 --> 00:09.000\n${FRESH_TEXT}\n`;
 
+// Enough for more than one batch of passages.
+const SLIDES = Array.from({ length: 130 }, (_, i) => ({ label: `Slide ${i + 1}`, text: `Slide ${i + 1}. ${FRESH_TEXT}` }));
+
 interface Kind { name: string; make: (old: string[]) => World }
 const KINDS: Kind[] = [
   {
@@ -244,6 +247,14 @@ const KINDS: Kind[] = [
     make: (old) => {
       const world = new World({ origin: "upload_transcript", source_kind: "transcript_vtt", storage_path: `${TEST_USER_ID}/a.vtt` }, old);
       world.file = new TextEncoder().encode(TRANSCRIPT);
+      return world;
+    },
+  },
+  {
+    name: "a long slide deck",
+    make: (old) => {
+      const world = new World({ origin: "upload_file", source_kind: "transcript_json", storage_path: `${TEST_USER_ID}/a.json` }, old);
+      world.file = new TextEncoder().encode(JSON.stringify({ sections: SLIDES }));
       return world;
     },
   },
@@ -305,6 +316,12 @@ for (const { name, make } of KINDS) {
     assertDone(world, expected, name);
   });
 }
+
+Deno.test("a slide deck's passages say which slide they came from", async () => {
+  const world = KINDS.at(-1)!.make([]);
+  await world.run();
+  assertEquals([world.units.length, world.units[3]!.heading_path, world.units[3]!.page_start], [130, "Notes › Slide 4", null]);
+});
 
 Deno.test("a refreshed PDF that isn't one changes nothing but its status", async () => {
   for (const body of ["<html>Please sign in</html>", "%PDF-1.7 cut off"]) {

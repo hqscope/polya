@@ -42,7 +42,7 @@ export default function MobileNav({
   }, [open]);
 
   return (
-    <header className="relative z-30 flex h-12 shrink-0 items-center gap-3 px-4 md:hidden">
+    <header className="relative z-30 flex h-12 shrink-0 items-center gap-3 px-4 md:hidden print:hidden">
       <Logo href="/app" />
       <CourseSwitchButton compact onOpen={() => setOpenOn(null)} />
 

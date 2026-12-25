@@ -45,7 +45,7 @@ export function ReaderJump({ passages, current, onJump }: Props) {
         onClose={reset}
         onCancel={(event) => event.stopPropagation()}
         onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
-        className="m-auto max-h-[90dvh] w-[min(92vw,23rem)] overflow-auto overscroll-contain rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-ink/30">
+        className="m-auto max-h-[90dvh] w-[min(92vw,23rem)] overflow-auto overscroll-contain rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/30">
         <form method="dialog" className="flex flex-col gap-3 p-4"
           onSubmit={(event) => {
             event.preventDefault();

@@ -252,6 +252,16 @@ function HistoryDialog({ courseId, userId, current, saved, keepDraft, canJump, o
                 }}>Show more conversations</button>
             </li>}
           </ul>
+          {rows.length > 0 && <p className="m-0 flex shrink-0 flex-wrap items-center gap-x-1.5 border-t border-line-soft px-5 text-[12.5px] text-ink2">
+            How I used Polya:
+            {[...(current ? [["This chat", `?c=${current}`]] : []), ["Whole course", ""]].map(([label, query]) => (
+              <Link key={label} prefetch={false} href={`/app/courses/${courseId}/usage${query}`}
+                target={keepDraft ? "_blank" : undefined} rel={keepDraft ? "noopener noreferrer" : undefined}
+                className="inline-flex min-h-10 items-center font-semibold text-accent-ink hover:underline">
+                {label}{keepDraft && <span className="sr-only">, opens in a new tab</span>}
+              </Link>
+            ))}
+          </p>}
         </>}
       </div>
     </dialog>

@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Logo from "@/components/Logo";
 
 const NAV_LINKS = [
+  { href: "/try", label: "Try a problem" },
   { href: "/how-it-works", label: "How it works" },
   { href: "/for-instructors", label: "For instructors" },
   { href: "/#faq", label: "FAQ" },
@@ -80,7 +81,7 @@ export default function MarketingHeader() {
             <div
               aria-hidden="true"
               onClick={() => setOpen(false)}
-              className="fixed inset-x-0 top-[58px] bottom-0 z-10 bg-ink/20 sm:hidden"
+              className="fixed inset-x-0 top-[58px] bottom-0 z-10 bg-black/30 sm:hidden"
             />
             <nav
               id={panelId}

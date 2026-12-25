@@ -46,7 +46,7 @@ export default function RemoveReading({ disabled, remove, onRemoved }: {
         <X size={15} aria-hidden />
       </button>
       <dialog ref={dialog} aria-labelledby={id} onClose={() => setNotice(undefined)}
-        className="m-auto max-h-[90dvh] w-[min(92vw,25rem)] overflow-auto overscroll-contain rounded-2xl border border-line bg-surface p-4 text-left text-[14px] text-ink shadow-2xl backdrop:bg-ink/30">
+        className="m-auto max-h-[90dvh] w-[min(92vw,25rem)] overflow-auto overscroll-contain rounded-2xl border border-line bg-surface p-4 text-left text-[14px] text-ink shadow-2xl backdrop:bg-black/30">
         <div className="flex flex-col gap-3">
           <h3 id={id} tabIndex={-1} className="text-[17px] font-semibold outline-none">
             {notice?.kind === "choose" ? "You have a course draft" : "Reading still attached"}

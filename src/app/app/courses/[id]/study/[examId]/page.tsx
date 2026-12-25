@@ -19,6 +19,7 @@ import type {
   TopicRow,
 } from "@/lib/study";
 import { TOPIC_SELECT } from "@/lib/study";
+import { canReadMaterial } from "../../../../../../../supabase/functions/_shared/material-access.ts";
 
 export const metadata = { title: "Study" };
 
@@ -37,7 +38,7 @@ export default async function ExamPage({
   const { id, examId } = await params;
   const { review } = await searchParams;
 
-  const [course, exam, topics, questions, attempts, marks, files, conversation, errors, mocks] = await Promise.all([
+  const [course, exam, topics, questions, attempts, marks, files, conversation, errors, mocks, policy] = await Promise.all([
     supabase.from("polya_courses").select("name").eq("id", id).maybeSingle(),
     supabase
       .from("polya_exams")
@@ -65,7 +66,7 @@ export default async function ExamPage({
     supabase.from("polya_exam_sources").select("source_id, kind").eq("exam_id", examId),
     supabase
       .from("polya_sources")
-      .select("id, title, status")
+      .select("id, title, status, content_role, module_name, folder_path")
       .eq("course_id", id)
       .order("created_at", { ascending: true }),
     supabase
@@ -89,6 +90,7 @@ export default async function ExamPage({
       .order("submitted_at", { ascending: false, nullsFirst: true })
       .order("created_at", { ascending: false })
       .limit(20),
+    supabase.from("polya_course_policies").select("mode").eq("course_id", id).maybeSingle(),
   ]);
 
   // A failed load shows the retry notice, not an empty exam.
@@ -139,7 +141,12 @@ export default async function ExamPage({
     }
   }
 
-  const reviewMockId = typeof review === "string" ? review : null;
+  // With the study mode unread, no file is offered: a key could slip through.
+  const askable = policy.error ? [] : (files.data ?? [])
+    .filter((file) => canReadMaterial(file, policy.data?.mode ?? "guided")).map((file) => file.id);
+
+  const startReview = review === "due";
+  const reviewMockId = typeof review === "string" && !startReview ? review : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -152,6 +159,7 @@ export default async function ExamPage({
         attempts={(attempts.data ?? []) as AttemptRow[]}
         marks={(marks.data ?? []) as ExamFileMark[]}
         files={(files.data ?? []) as CourseFile[]}
+        askable={askable}
         errors={(errors.data ?? []) as StudyErrorRow[]}
         mocks={(mocks.data ?? []) as MockRow[]}
         mocksAvailable={!mocks.error}
@@ -159,6 +167,7 @@ export default async function ExamPage({
         initialMessages={initialMessages}
         initialCards={initialCards}
         reviewMockId={reviewMockId}
+        startReview={startReview}
       />
     </div>
   );

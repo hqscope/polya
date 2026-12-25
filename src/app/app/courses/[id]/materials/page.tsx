@@ -5,7 +5,9 @@ import { redirectToLogin } from "@/lib/auth/login-redirect";
 import { courseMaterials } from "@/lib/material-data";
 import { initialMaterialStatus } from "@/lib/course-readiness";
 import { isCanvasCourse } from "@/lib/course-setup";
+import { canReadMaterial } from "@/lib/materials";
 import MaterialLibrary from "@/components/materials/MaterialLibrary";
+import UnreadFiles from "@/components/materials/UnreadFiles";
 import PolicyPanel from "@/components/policy/PolicyPanel";
 import RefreshMaterials from "@/components/import/RefreshMaterials";
 import MaterialUpload from "@/components/import/MaterialUpload";
@@ -65,6 +67,8 @@ export default async function MaterialsPage({ params, searchParams }: {
 
   const total = sources.length;
   const ready = sources.filter((s) => s.status === "ready").length;
+  const mode = policy?.mode ?? "guided";
+  const askable = sources.filter((s) => canReadMaterial(s, mode)).map((s) => s.id);
   const { status } = await searchParams;
   const initialStatus = initialMaterialStatus(status);
   const completedChecks = (checks ?? []).filter((c) => c.status === "completed");
@@ -83,9 +87,11 @@ export default async function MaterialsPage({ params, searchParams }: {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-1.5">
               <h2 className="text-[22px]">Course materials</h2>
-              <p className="m-0 text-[13px] text-ink2">
-                {ready} of {total} item{total === 1 ? "" : "s"} ready
-              </p>
+              {total > 0 ? (
+                <p className="m-0 text-[13px] text-ink2">
+                  {ready} of {total} item{total === 1 ? "" : "s"} ready
+                </p>
+              ) : null}
             </div>
             <nav aria-label="Manage course materials" className="flex flex-wrap items-center gap-4 text-[13px] font-semibold">
               <a href="#study-mode">Study mode</a>
@@ -94,7 +100,9 @@ export default async function MaterialsPage({ params, searchParams }: {
           </div>
 
           <MaterialLibrary key={`${user.id}:${id}:${initialStatus}`} userId={user.id} courseId={id} canvasCourseId={canvasCourseId}
-            sources={sources} mode={policy?.mode ?? "guided"} initialStatus={initialStatus} />
+            sources={sources} mode={mode} initialStatus={initialStatus} />
+
+          {fromCanvas && course.connection_id ? <UnreadFiles courseId={id} /> : null}
 
           <section id="add-materials" className="flex scroll-mt-5 flex-col gap-5 border-t border-line pt-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -106,15 +114,15 @@ export default async function MaterialsPage({ params, searchParams }: {
                 />
               ) : null}
             </div>
-            {ownFiles ? <MaterialUpload courseId={id} /> : null}
+            {ownFiles ? <MaterialUpload courseId={id} askable={askable} /> : null}
             <CourseSiteImport courseId={id} siteUrl={(course.site_url as string | null) ?? null} />
-            {ownFiles ? null : <MaterialUpload courseId={id} />}
+            {ownFiles ? null : <MaterialUpload courseId={id} askable={askable} />}
           </section>
 
           <div id="study-mode" className="scroll-mt-5 border-t border-line pt-6">
             <PolicyPanel
               courseId={id}
-              initialMode={policy?.mode ?? "guided"}
+              initialMode={mode}
               initialNote={policy?.instructor_note ?? null}
             />
           </div>

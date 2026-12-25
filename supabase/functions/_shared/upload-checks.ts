@@ -20,6 +20,9 @@ const UPLOAD_SPECS: Record<string, UploadSpec> = {
   // Photos of notes, handouts or slides. The browser re-encodes every photo
   // (HEIC, PNG, WebP…) as a JPEG before uploading it.
   image: { origin: "upload_file", sourceKind: "image", ext: "jpg" },
+  // Word and PowerPoint: only the words, taken out in the browser and stored
+  // as JSON (document-text.ts). The origin tells it from a transcript.
+  document: { origin: "upload_file", sourceKind: "transcript_json", ext: "json" },
 };
 
 // Matches the polya_documents bucket's own per-file limit (30 MiB), so a file
@@ -47,6 +50,11 @@ export const IMAGE_TOO_LARGE_MESSAGE = "That photo is too large. Try a smaller o
 
 export function uploadSpecFor(kind: unknown): UploadSpec | null {
   return typeof kind === "string" && Object.hasOwn(UPLOAD_SPECS, kind) ? UPLOAD_SPECS[kind]! : null;
+}
+
+/** The words of an uploaded Word or PowerPoint file, not a lecture transcript. */
+export function isDocumentText(source: { origin?: string | null; source_kind?: string | null }): boolean {
+  return source.origin === "upload_file" && source.source_kind === "transcript_json";
 }
 
 const UPLOAD_NAME_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.([a-z0-9]+)$/;

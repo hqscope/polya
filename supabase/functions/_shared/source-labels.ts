@@ -10,6 +10,17 @@ export function timeLabel(ms: number | null): string | null {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+/** The saved heading of a passage from one slide or section of a file. */
+export function sectionHeading(title: string, section: string): string {
+  return `${title} › ${section}`;
+}
+
+/** "Slide 4: Bayes rule" from a saved heading, or null when it names no section. */
+export function sectionOf(title: string | null, heading: string | null): string | null {
+  const prefix = sectionHeading(title ?? "", "");
+  return title && heading?.startsWith(prefix) ? heading.slice(prefix.length) || null : null;
+}
+
 // Honest fallback labels: only claim what we can actually open. An untimed
 // transcript is a "transcript passage", never a moment; a chunk is a passage.
 export const UNIT_TYPE_LABELS: Record<string, string> = {

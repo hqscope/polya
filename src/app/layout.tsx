@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Sans } from "next/font/google";
 
+import { themeColors } from "@/lib/appearance";
 import {
   defaultOpenGraph,
   OWNER_SITE_URL,
@@ -54,8 +55,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f7f8f8",
-  colorScheme: "light",
+  themeColor: themeColors("device"),
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({

@@ -68,3 +68,11 @@ test("a mastery block still precedes the lecture context", () => {
   });
   assert.ok(turn.indexOf("MASTERY CHECK") < turn.indexOf("<lecture_context>"));
 });
+
+test("a passage from a slide or heading is named that way to the tutor and the student", () => {
+  const slide = [retrievedUnit({ title: "Week 2", heading_path: "Week 2 › Slide 4: Bayes rule", page_start: null, page_end: null })];
+  const [source] = buildSources(slide);
+  assert.equal(source!.section, "Slide 4: Bayes rule");
+  assert.match(evidenceBlock([source!], slide), /Slide 4: Bayes rule/);
+  assert.equal(buildSources(units)[0]!.section, undefined);
+});

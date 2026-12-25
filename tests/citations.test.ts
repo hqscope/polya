@@ -50,6 +50,7 @@ test("sourceLocation only claims locations it can actually open", () => {
   // Timed transcript → time range; untimed content → honest "passage" labels.
   assert.equal(sourceLocation(source({ t_start_ms: 60_000, t_end_ms: 90_000 })), "1:00–1:30");
   assert.equal(sourceLocation(source({ page_start: 14 })), "p.14");
+  assert.equal(sourceLocation(source({ unit_type: "chunk", section: "Slide 4: Bayes rule" })), "Slide 4: Bayes rule");
   assert.equal(sourceLocation(source({ unit_type: "chunk" })), "passage");
   assert.equal(sourceLocation(source({ unit_type: "transcript_segment" })), "transcript passage");
   assert.equal(sourceLocation(source({ unit_type: "procedure" })), "method");

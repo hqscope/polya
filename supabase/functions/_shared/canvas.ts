@@ -220,7 +220,19 @@ export interface CanvasCourse {
   termName: string | null;
 }
 
-export interface CanvasPdfFile {
+interface FileKind {
+  isPdf: boolean;
+  isPicture: boolean;
+}
+
+function fileKind(name: string, contentType: string): FileKind {
+  return {
+    isPdf: /\.pdf$/i.test(name) || contentType.includes("pdf"),
+    isPicture: contentType.startsWith("image/") || /\.(png|jpe?g|gif|svg|webp|bmp|heic)$/i.test(name),
+  };
+}
+
+export interface CanvasFile extends FileKind {
   fileId: string;
   title: string;
   downloadUrl: string;
@@ -283,12 +295,11 @@ export interface CanvasTab {
 
 // File metadata resolved by id (for module- or page-discovered files whose flat
 // listing is blocked).
-export interface CanvasFileMeta {
+export interface CanvasFileMeta extends FileKind {
   fileId: string;
   title: string;
   downloadUrl: string;
   sizeBytes: number | null;
-  isPdf: boolean;
 }
 
 export class CanvasClient {
@@ -477,8 +488,9 @@ export class CanvasClient {
     }));
   }
 
-  // Folder map + PDF files (port of fetchCourseFilesForImport).
-  async listPdfFiles(courseId: string): Promise<CanvasPdfFile[]> {
+  // Folder map + files (port of fetchCourseFilesForImport). Only PDFs are
+  // imported; the rest are named to the student as not readable yet.
+  async listFiles(courseId: string): Promise<CanvasFile[]> {
     interface RawFolder {
       id: number | string;
       name?: string;
@@ -522,15 +534,11 @@ export class CanvasClient {
       `${this.baseUrl}/api/v1/courses/${courseId}/files?per_page=100`,
     );
 
-    const files: CanvasPdfFile[] = [];
-    for (const item of items) {
+    return items.map((item) => {
       const name = String(item.display_name || item.filename || "");
-      const ext = name.split(".").pop()?.toLowerCase();
       const contentType = String(item["content-type"] || item.content_type || "").toLowerCase();
-      const isPdf = ext === "pdf" || contentType.includes("pdf");
-      if (!isPdf) continue;
-
-      files.push({
+      return {
+        ...fileKind(name, contentType),
         fileId: String(item.id),
         title: name.replace(/\.pdf$/i, "").trim() || name,
         downloadUrl: `${this.baseUrl}/files/${item.id}/download?download_frd=1`,
@@ -538,9 +546,8 @@ export class CanvasClient {
         moduleName: moduleNameByFileId.get(String(item.id)) ?? null,
         sizeBytes: typeof item.size === "number" ? item.size : null,
         updatedAt: item.updated_at ?? item.modified_at ?? null,
-      });
-    }
-    return files;
+      };
+    });
   }
 
   // All items across all modules, normalized. Modules reflect exactly what a
@@ -623,13 +630,12 @@ export class CanvasClient {
         const file = await this.fetchJson<RawFile>(url);
         const name = String(file.display_name || file.filename || "").trim();
         const contentType = String(file["content-type"] || file.content_type || "").toLowerCase();
-        const ext = name.split(".").pop()?.toLowerCase();
         return {
+          ...fileKind(name, contentType),
           fileId,
           title: name.replace(/\.pdf$/i, "").trim() || name || `File ${fileId}`,
           downloadUrl: `${this.baseUrl}/files/${fileId}/download?download_frd=1`,
           sizeBytes: typeof file.size === "number" ? file.size : null,
-          isPdf: ext === "pdf" || contentType.includes("pdf"),
         };
       } catch (error) {
         // try the next URL shape

@@ -79,8 +79,9 @@ export default function ForInstructorsPage() {
             Grounded in what you assigned
           </h2>
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
-            Polya tutors from your course materials — the readings, slides,
-            pages, and lecture recordings — in the language and notation you
+            Polya tutors from your course materials (PDF readings and slides,
+            pages, and lecture recordings from Canvas, plus files students
+            add) in the language and notation you
             teach with. When you&apos;ve taught a method, Polya follows your
             method: a student who asks which statistical test to use gets
             walked through the decision procedure from your slides, not a

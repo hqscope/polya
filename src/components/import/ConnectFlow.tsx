@@ -20,6 +20,7 @@ import { detectStorageFull } from "@/lib/storage-full-client";
 import { AI_BUSY_POLYA_IMPORT_DETAIL } from "@/lib/ai-busy";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { track } from "@/lib/track";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { userMessage } from "@/lib/user-message";
 import { announceImportStarted } from "@/lib/import-events";
 import {
@@ -42,6 +43,14 @@ const STEPS = [
   { n: 2, label: "Choose courses" },
   { n: 3, label: "Study" },
 ];
+
+// A phone can't run the extension, so there the token comes first.
+const CANVAS_WAYS = [
+  { way: "extension", title: "Use the Scope extension",
+    detail: "Bring in a course from a Canvas tab in your desktop browser." },
+  { way: "token", title: "Paste a Canvas access token",
+    detail: "Connect your school directly. We’ll show you where to find the Canvas access token." },
+] as const;
 
 function StepIndicator({ current }: { current: number }) {
   return (
@@ -108,6 +117,7 @@ function TokenEntry({ onConnected }: { onConnected: (id: string, list: CanvasCou
 
 export default function ConnectFlow({ hint, method, library, userId }: Props) {
   const router = useRouter();
+  const phone = useMediaQuery("(max-width: 47.99rem)", false);
   const [stage, setStage] = useState<Stage>(method === "extension" ? "extension" : "checking");
   const [schools, setSchools] = useState<CanvasConnection[]>([]);
   const [connection, setConnection] = useState<CanvasConnection | null>(null);
@@ -325,20 +335,13 @@ export default function ConnectFlow({ hint, method, library, userId }: Props) {
               <h2 className="mt-2 text-[15.5px]">Other ways to connect</h2>
             </div>
           ) : null}
-          <button type="button" onClick={() => chooseMethod("extension")}
-            className="card flex flex-col gap-1 px-4 py-3.5 text-left hover:border-accent">
-            <span className="text-[13.5px] font-[650]">Use the Scope extension</span>
-            <span className="text-[12.5px] leading-[1.6] text-ink2">
-              Bring in a course from a Canvas tab in your desktop browser.
-            </span>
-          </button>
-          <button type="button" onClick={() => chooseMethod("token")}
-            className="card flex flex-col gap-1 px-4 py-3.5 text-left hover:border-accent">
-            <span className="text-[13.5px] font-[650]">Paste a Canvas access token</span>
-            <span className="text-[12.5px] leading-[1.6] text-ink2">
-              Connect your school directly. We’ll show you where to find the Canvas access token.
-            </span>
-          </button>
+          {(phone ? [...CANVAS_WAYS].reverse() : CANVAS_WAYS).map(({ way, title, detail }) => (
+            <button type="button" key={way} onClick={() => chooseMethod(way)}
+              className="card flex flex-col gap-1 px-4 py-3.5 text-left hover:border-accent">
+              <span className="text-[13.5px] font-[650]">{title}</span>
+              <span className="text-[12.5px] leading-[1.6] text-ink2">{detail}</span>
+            </button>
+          ))}
         </div>
       ) : null}
 

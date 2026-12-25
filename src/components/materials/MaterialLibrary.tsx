@@ -335,7 +335,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
             const statusColor = statusGroup(item.status) === "working" ? "text-ink2" : sourceStatusClass(item.status);
             const detail = sourceDetail(item);
             const badge = sourceKindBadge(item.source_kind, item.origin);
-            const Icon = badge === "photo" ? Photo : item.source_kind.startsWith("transcript") ? Headphones : FileText;
+            const Icon = badge === "photo" ? Photo : badge !== "document" && item.source_kind.startsWith("transcript") ? Headphones : FileText;
             return (
               <li key={item.id} data-material="" tabIndex={-1}
                 className="flex min-w-0 items-center gap-1 border-b border-line-soft pr-1.5 outline-offset-[-2px] last:border-0 hover:bg-rail focus-visible:outline-accent">

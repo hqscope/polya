@@ -12,7 +12,7 @@ const destinations = {
   },
   setup: {
     label: "Add a course",
-    detail: "Next, choose how to add your course from Canvas or a course website.",
+    detail: "Next, add your course from Canvas, a course website or your own files.",
   },
   canvas: {
     label: "Connect Canvas",
@@ -28,7 +28,7 @@ const destinations = {
   },
   files: {
     label: "Upload your own files",
-    detail: "Next, name your course and add your PDFs, photos of notes or lecture transcripts.",
+    detail: "Next, name your course and add your PDFs, Word or PowerPoint files, photos of notes or lecture transcripts.",
   },
   feedback: {
     label: "Send feedback",
@@ -110,7 +110,7 @@ export default function LoginFrame({ nextPath, email = false, outage, problem, c
               <p className="text-sm leading-relaxed text-ink2">
                 {context ? context.detail : email
                   ? "Use this option if you already have a Polya password. New to Polya? Start with Google."
-                  : "Open your saved courses and chats, or add your first course from Canvas or a course website."}
+                  : "Open your saved courses and chats, or add your first course from Canvas, a course website or your own files."}
               </p>
             )}
           </header>

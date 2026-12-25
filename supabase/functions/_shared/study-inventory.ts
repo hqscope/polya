@@ -6,6 +6,7 @@
 
 import { isAnswerKeyLike } from "./content-roles.ts";
 import { suggestExamFileKind } from "./study-files.ts";
+import { isDocumentText } from "./upload-checks.ts";
 
 export type InventoryKind =
   | "lecture"
@@ -121,7 +122,7 @@ export function classifySource(source: InventorySource, markedKind?: string | nu
   if (source.origin === "canvas_syllabus" || /\bsyllabus\b/.test(text)) return "syllabus";
   if (
     source.origin === "canvas_media" || source.origin === "upload_transcript" ||
-    String(source.source_kind ?? "").startsWith("transcript")
+    (String(source.source_kind ?? "").startsWith("transcript") && !isDocumentText(source))
   ) {
     return "recording";
   }

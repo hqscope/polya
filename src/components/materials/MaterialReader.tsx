@@ -365,7 +365,7 @@ export default function MaterialReader({ userId, courseId, canvasCourseId, sourc
         else close();
       }}
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
-      className={`m-auto h-dvh max-h-none w-full max-w-none overflow-hidden bg-surface p-0 text-ink backdrop:bg-ink/30 ${focusMode ? "" : "sm:h-[min(100dvh,clamp(480px,85dvh,800px))] sm:w-[min(720px,92vw)] sm:rounded-2xl sm:shadow-2xl"}`}
+      className={`m-auto h-dvh max-h-none w-full max-w-none overflow-hidden bg-surface p-0 text-ink backdrop:bg-black/30 ${focusMode ? "" : "sm:h-[min(100dvh,clamp(480px,85dvh,800px))] sm:w-[min(720px,92vw)] sm:rounded-2xl sm:shadow-2xl"}`}
     >
       <div className="flex h-full min-h-0 flex-col motion-safe:animate-fade-up">
         <header className={`flex shrink-0 items-center border-b border-line-soft px-2 sm:gap-1 sm:px-6 ${focusMode ? "py-1" : "py-2 [@media(max-height:400px)]:py-1"}`}>

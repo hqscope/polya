@@ -95,7 +95,7 @@ export default function PartField({ part, index, count, name, draft, onChange, d
               autoComplete="off"
               spellCheck={false}
               aria-label={`Answer${label ? ` to ${label}` : ""}`}
-              placeholder="A number or an expression, like C(10,3)*0.5^10"
+              placeholder="Like 0.25 or C(10,3)*0.5^10"
               className="w-full max-w-[340px] rounded-lg border border-line bg-surface px-3 py-[7px] font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-ink3 focus:border-accent disabled:bg-rail"
             />
             {graded ? null : <NumericPreview text={draft.numeric} />}

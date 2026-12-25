@@ -6,12 +6,13 @@ interface Props {
   onClick?: (n: number) => void;
 }
 
-// Inline [n] citation marker rendered as a small clickable chip.
+// Inline [n] citation marker: a small chip that opens the source, or plain text with nothing to open.
 export default function CitationPill({ n, active, onClick }: Props) {
+  if (!onClick) return <span className="text-[0.85em] font-semibold text-accent-ink">[{n}]</span>;
   return (
     <button
       type="button"
-      onClick={() => onClick?.(n)}
+      onClick={() => onClick(n)}
       className={`mx-0.5 inline-flex h-4 min-w-4 cursor-pointer items-center justify-center rounded px-1 align-[2px] text-[10.5px] font-bold transition-colors ${
         active
           ? "bg-accent text-on-accent"

@@ -31,7 +31,7 @@ const STEPS = [
   {
     num: "01",
     title: "Connect your course",
-    body: "Sign in with Google and connect your school’s Canvas. Pick a course, and Polya studies what the class actually covers — the readings, slides, pages, and lecture recordings.",
+    body: "Sign in with Google and connect your school’s Canvas. No Canvas? Upload your own PDFs, Word or PowerPoint files, photos of notes, or lecture transcripts. From Canvas, Polya reads PDFs, pages, and lecture recordings, but not Word or PowerPoint files yet, so add those yourself.",
   },
   {
     num: "02",
@@ -153,27 +153,32 @@ export default function LandingPage() {
             Understand it, don&apos;t just submit it.
           </h1>
           <p className="mt-5 max-w-[560px] text-[16.5px] leading-[1.65] text-pretty text-ink2">
-            Polya reads your actual course — the readings, the slides, the
-            lecture recordings — and works through problems with you the way a
-            good tutor would. Every answer shows exactly where in your course
+            Polya works from your actual course: PDF readings and slides,
+            pages and lecture recordings from Canvas, plus files you add. It
+            works through problems with you the way a good tutor would. Every answer shows exactly where in your course
             it came from.
           </p>
           <div className="mt-7 flex items-center gap-3">
             <Link href="/login" className="button-primary">
               Get started
             </Link>
-            <a href="#how-it-works" className="button-secondary">
-              See how it works
-            </a>
+            <Link href="/try" className="button-secondary">
+              Try a problem
+            </Link>
           </div>
           <p className="mt-4 text-[12.5px] text-ink3">
-            Works with your school&apos;s Canvas · You choose how much help
-            you get
+            No sign-in to try it · Works with your school&apos;s Canvas or
+            your own files
           </p>
         </section>
 
         <section className="mx-auto w-full max-w-[1120px] px-7 pt-14">
           <AppPreview />
+          <p className="m-0 mt-4 text-center text-[13.5px]">
+            <Link href="/try" className="font-semibold">
+              Try this problem yourself →
+            </Link>
+          </p>
         </section>
 
         <section

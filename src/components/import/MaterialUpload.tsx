@@ -1,6 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -12,6 +13,7 @@ import { detectStorageFull } from "@/lib/storage-full-client";
 import { POLYA_ERROR_SIGNED_OUT, userMessage } from "@/lib/user-message";
 import { announceImportStarted } from "@/lib/import-events";
 import { isImageFile, PhotoError, shrinkToJpeg } from "@/lib/photos";
+import { OfficeFileError } from "@/lib/office-zip";
 import { reviewMaterials, selectedMaterial, uploadSize, type MaterialChoice } from "@/lib/material-upload";
 import { PHOTOS_NEED_ACCOUNT_MESSAGE } from "../../../supabase/functions/_shared/chat-images.ts";
 import {
@@ -26,6 +28,15 @@ import {
 
 interface Props {
   courseId: string;
+  /** Files Polya has read and can talk about in this course's study mode. */
+  askable?: string[];
+}
+
+interface Added {
+  id: string;
+  title: string;
+  kind: string;
+  note?: string;
 }
 
 // Keep both the File references and any pending registration local to this
@@ -36,9 +47,9 @@ interface Batch {
   retry?: boolean;
 }
 
-const ACCEPT = ".pdf,.txt,.json,.vtt,.srt,image/*";
+const ACCEPT = ".pdf,.docx,.pptx,.txt,.json,.vtt,.srt,image/*";
 
-async function finishImport(courseId: string, added: { title: string; kind: string }[]) {
+async function finishImport(courseId: string, added: Added[]) {
   let done = false;
   if (added.length === 1 && added[0]!.kind !== "pdf") {
     try {
@@ -61,11 +72,11 @@ async function finishImport(courseId: string, added: { title: string; kind: stri
     : `Added ${what}. ${added.length === 1 ? "It's" : "They're"} being prepared for your library.`;
 }
 
-export default function MaterialUpload({ courseId }: Props) {
-  return <CourseUpload key={courseId} courseId={courseId} />;
+export default function MaterialUpload(props: Props) {
+  return <CourseUpload key={props.courseId} {...props} />;
 }
 
-function CourseUpload({ courseId }: Props) {
+function CourseUpload({ courseId, askable = [] }: Props) {
   const router = useRouter();
   const active = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -76,11 +87,13 @@ function CourseUpload({ courseId }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
   const [storageFull, setStorageFull] = useState<StorageFull | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [latest, setLatest] = useState<Added[]>([]);
 
   function reset() {
     setStorageFull(null);
     setProblem(null);
     setNote(null);
+    setLatest([]);
   }
 
   // The picker and review replace each other. Restore keyboard focus only
@@ -112,7 +125,7 @@ function CourseUpload({ courseId }: Props) {
     setBusy("Preparing files…");
     setBatch(null);
     const pending = new Map<number, MaterialChoice>(accepted.map((row) => [row.id, row]));
-    const added: { title: string; kind: string }[] = [];
+    const added: Added[] = [];
     try {
       const supabase = createBrowserSupabaseClient();
       const { data: { user } } = await supabase.auth.getUser();
@@ -129,6 +142,7 @@ function CourseUpload({ courseId }: Props) {
         setBusy(accepted.length > 1 ? `Adding ${i + 1} of ${accepted.length}…` : "Adding…");
         let uploading = false;
         let path = row.stored;
+        let left = row.note;
         try {
           if (path) {
             // A previous registration response may have been lost. Only the
@@ -138,7 +152,7 @@ function CourseUpload({ courseId }: Props) {
             if (error) throw error;
             if (data) {
               pending.delete(row.id);
-              added.push({ title, kind });
+              added.push({ id: data.id, title, kind, note: left });
               continue;
             }
           } else {
@@ -151,12 +165,18 @@ function CourseUpload({ courseId }: Props) {
               pending.set(row.id, { ...row, material: null, included: false, message: UPLOAD_NOT_PDF_MESSAGE });
               continue;
             }
-            const body = photo ? await shrinkToJpeg(file, MATERIAL_IMAGE_MAX_EDGE) : file;
+            let body: Blob = photo ? await shrinkToJpeg(file, MATERIAL_IMAGE_MAX_EDGE) : file;
+            if (kind === "document") {
+              const { leftOutNote, readOfficeFile } = await import("@/lib/office-text");
+              const text = await readOfficeFile(file);
+              left = leftOutNote(text);
+              body = new Blob([JSON.stringify({ sections: text.sections })], { type: "application/json" });
+            }
             if (photo && body.size > MAX_IMAGE_UPLOAD_BYTES) throw new PhotoError(IMAGE_TOO_LARGE_MESSAGE);
             const target = `${owner}/uploads/${crypto.randomUUID()}.${ext}`;
             uploading = true;
             const { error } = await supabase.storage.from("polya_documents").upload(target, body, {
-              contentType: photo ? "image/jpeg" : kind === "pdf" ? "application/pdf" : file.type || "text/plain",
+              contentType: photo ? "image/jpeg" : kind === "pdf" ? "application/pdf" : body.type || "text/plain",
             });
             if (error) throw error;
             uploading = false;
@@ -168,13 +188,13 @@ function CourseUpload({ courseId }: Props) {
           });
           if (!receipt.source_id) throw new Error("Missing receipt");
           pending.delete(row.id);
-          added.push({ title, kind });
+          added.push({ id: receipt.source_id, title, kind, note: left });
         } catch (err) {
-          if (err instanceof PhotoError) {
+          if (err instanceof PhotoError || err instanceof OfficeFileError) {
             pending.set(row.id, { ...row, material: null, included: false, message: err.message });
             continue;
           }
-          pending.set(row.id, { ...row, stored: path, message: path ? "Uploaded. Retry to finish adding it." : "Upload interrupted." });
+          pending.set(row.id, { ...row, stored: path, note: left, message: path ? "Uploaded. Retry to finish adding it." : "Upload interrupted." });
           const full = await detectStorageFull(err, { always: uploading });
           if (full) {
             setStorageFull(full);
@@ -193,11 +213,12 @@ function CourseUpload({ courseId }: Props) {
             continue;
           }
           const message = path ? `Uploaded. ${userMessage(err)}` : userMessage(err);
-          pending.set(row.id, { ...row, stored: path, message });
+          pending.set(row.id, { ...row, stored: path, note: left, message });
         }
       }
       if (added.length > 0) {
         setNote(await finishImport(courseId, added));
+        setLatest(added);
         router.refresh();
       }
     } catch (err) {
@@ -228,14 +249,25 @@ function CourseUpload({ courseId }: Props) {
     <section className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-col gap-0.5">
         <span className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink3">Add your own files</span>
-        <h2 className="text-[15.5px] tracking-[-0.015em]">Upload PDFs, photos, or transcripts</h2>
+        <h2 className="text-[15.5px] tracking-[-0.015em]">Upload PDFs, Word, PowerPoint, photos, or transcripts</h2>
       </div>
       <p className="m-0 text-[13px] leading-[1.65] text-ink2">
-        Choose PDFs up to {uploadSize(MAX_UPLOAD_BYTES)} and {MAX_UPLOAD_PAGES} pages, photos of notes or slides, or lecture transcripts
-        (.txt, .json, .vtt, .srt). One file uploads right away. You can review a group before adding it.
+        Choose PDFs up to {uploadSize(MAX_UPLOAD_BYTES)} and {MAX_UPLOAD_PAGES} pages, Word or PowerPoint
+        files (.docx, .pptx), photos of notes or slides, or lecture transcripts (.txt, .json, .vtt, .srt). From Word and PowerPoint,
+        Polya reads the text but not the pictures or equations. One file uploads right away. You can review a group before adding it.
       </p>
 
       <p role="status" className="m-0 text-[12.5px] text-accent-ink empty:hidden [overflow-wrap:anywhere]">{busy ?? note}</p>
+      {!busy && latest.map(({ id, title, note: left }) => (left || askable.includes(id)) && (
+        <div key={id} className="flex min-w-0 flex-col items-start gap-1 text-[12.5px] text-ink2 [overflow-wrap:anywhere]">
+          {left && <p className="m-0">{latest.length > 1 && <bdi className="font-medium text-ink">{title}: </bdi>}{left}</p>}
+          {askable.includes(id) && (
+            <Link href={`/app/courses/${courseId}?source=${id}`} prefetch={false} className="button-secondary min-h-11">
+              {latest.length > 1 ? <>Ask about “{title}”</> : "Ask about this file"}
+            </Link>
+          )}
+        </div>
+      ))}
       {storageFull && <StorageFullNotice state={storageFull} />}
       {problem && <p role="alert" className="m-0 text-[13px] text-ink2">{problem}</p>}
 
@@ -257,6 +289,7 @@ function CourseUpload({ courseId }: Props) {
                   <span className="text-ink2">
                     {uploadSize(row.file.size)}
                     {row.material?.kind === "image" && " · Photo resized before upload"}
+                    {row.material?.kind === "document" && " · Text only"}
                     {!row.included && " · Skipped"}
                     {row.included && !row.message && (batch.retry ? " · Waiting" : " · Selected")}
                   </span>

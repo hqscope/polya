@@ -40,9 +40,10 @@ function client(): CanvasClient {
   return new CanvasClient(BASE, "test-token");
 }
 
-test("listPdfFiles follows Link pagination and keeps only PDFs, with folder paths", async () => {
-  const files = await client().listPdfFiles(COURSE);
-  assert.deepEqual(files.map((f) => f.fileId).sort(), ["98765", "98767"]);
+test("listFiles follows Link pagination and marks the PDFs, with folder paths", async () => {
+  const files = await client().listFiles(COURSE);
+  assert.deepEqual(files.filter((f) => f.isPdf).map((f) => f.fileId).sort(), ["98765", "98767"]);
+  assert.ok(files.some((f) => !f.isPdf), "the rest are kept, to name them to the student");
   const lecture = files.find((f) => f.fileId === "98765")!;
   assert.equal(lecture.title, "lecture-7-respiration");
   assert.equal(lecture.folderPath, "Lectures");

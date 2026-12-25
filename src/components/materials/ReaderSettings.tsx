@@ -38,7 +38,7 @@ export function ReaderSettings({ value, onChange, className }: Props) {
       <dialog ref={dialog} aria-labelledby="reading-settings-title"
         onCancel={(event) => event.stopPropagation()}
         onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
-        className="m-auto max-h-[90dvh] w-[min(92vw,23rem)] overflow-auto overscroll-contain rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-ink/30">
+        className="m-auto max-h-[90dvh] w-[min(92vw,23rem)] overflow-auto overscroll-contain rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/30">
         <div className="flex flex-col gap-4 p-4">
           <div className="flex items-center justify-between gap-2">
             <h3 id="reading-settings-title" className="text-[17px]">Reading settings</h3>

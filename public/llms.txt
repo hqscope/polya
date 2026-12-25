@@ -1,8 +1,8 @@
 # Polya
 
 > Polya is a course-aware AI tutor for college students. It connects to the
-> student's school Canvas, studies the actual course materials — readings,
-> slides, pages, and lecture recordings — and tutors with hints, steps, and
+> student's school Canvas, reads the course's PDFs, pages, and lecture
+> recordings, and tutors with hints, steps, and
 > worked examples instead of handing over answers. Every answer cites the
 > exact page, slide, or lecture moment it came from. Students choose a study
 > mode for each course (Open, Guided, Practice, or Review) that sets how much
@@ -12,11 +12,15 @@ Polya is created, owned, and operated by Noel Sason, an individual developer
 and the founder of Scope (https://www.canvascope.org; personal site
 https://noelsason.com). It is named for George Pólya, whose book
 How to Solve It taught teaching-by-questions. It is free for students, who
-sign in with Google and connect their school's Canvas.
+sign in with Google, then connect their school's Canvas or upload their own files:
+PDFs, Word and PowerPoint files, photos of notes, or lecture transcripts. Word
+and PowerPoint files inside Canvas are listed but not read yet, so students
+upload those themselves.
 
 ## Pages
 
 - [Home](https://askpolya.com/): what Polya does, how it works, and answers to common questions
+- [Try a problem](https://askpolya.com/try): one sample biology problem with pre-written replies, no sign-in
 - [How Polya works](https://askpolya.com/how-it-works): the full student walkthrough — connecting a course, citations, and the help ladder
 - [For instructors](https://askpolya.com/for-instructors): the study modes students choose from, and how Polya uses course materials
 - [Use Polya in ChatGPT and Claude](https://askpolya.com/connect): how to connect Polya to the assistant you already use

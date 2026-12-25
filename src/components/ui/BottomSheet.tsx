@@ -54,7 +54,7 @@ export default function BottomSheet({
 
   return (
     <div className="fixed inset-0 z-40 lg:hidden">
-      <div aria-hidden="true" onClick={onClose} className="absolute inset-0 bg-ink/25" />
+      <div aria-hidden="true" onClick={onClose} className="absolute inset-0 bg-black/25" />
       <div
         ref={sheetRef}
         role="dialog"

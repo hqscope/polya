@@ -68,10 +68,15 @@ export default function HowItWorksPage() {
             shows you exactly where to find both.
           </p>
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
+            No Canvas? Name your course and upload your own files: PDFs,
+            Word or PowerPoint files, photos of notes, or lecture transcripts.
+          </p>
+          <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
             Pick the courses you want help with. Polya studies what each class
-            actually covers — the readings, slides, pages, and lecture
-            recordings — so its help always comes from what your course
-            actually teaches. Your materials stay yours: Polya only uses them
+            actually covers, so its help comes from what your course teaches.
+            From Canvas it reads PDFs, pages, and lecture recordings. It
+            can&apos;t read Word or PowerPoint files there yet, so it lists them
+            for you to download and upload yourself. Your materials stay yours: Polya only uses them
             to help you study.
           </p>
 
@@ -100,7 +105,7 @@ export default function HowItWorksPage() {
             full solution when that&apos;s what actually helps you learn.
           </p>
           <p className="m-0 mt-3.5 text-[14px] leading-[1.7] text-ink2">
-            There&apos;s an &quot;I&apos;m stuck — next step&quot; button for
+            There&apos;s an &quot;I&apos;m stuck&quot; button for
             exactly the moment it sounds like. You climb one rung at a time,
             and you decide when to climb.
           </p>

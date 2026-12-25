@@ -24,12 +24,14 @@ import {
   cleanCourseName,
   cleanUploadTitle,
   IMAGE_TOO_LARGE_MESSAGE,
+  isDocumentText,
   isValidUploadPath,
   MAX_IMAGE_UPLOAD_BYTES,
   MAX_UPLOAD_BYTES,
   UPLOAD_TOO_LARGE_MESSAGE,
   uploadSpecFor,
 } from "../_shared/upload-checks.ts";
+import { DOCUMENT_TOO_LONG_MESSAGE, MAX_DOCUMENT_BYTES } from "../_shared/document-text.ts";
 import { LARGE_PDF_BYTES } from "../_shared/ocr-pages.ts";
 import { diffSources, type EnumeratedSource, type ExistingSourceRow } from "../_shared/enumerate.ts";
 import {
@@ -159,6 +161,12 @@ interface CourseBody {
   action: "status";
   course_id: string;
 }
+// The Canvas files an import leaves out, by name, so the student can add the
+// ones that matter themselves. Read from Canvas each time, nothing is saved.
+interface UnreadFilesBody {
+  action: "unread_files";
+  course_id: string;
+}
 // Resume the background worker for the caller. Idempotent: no-ops if a worker
 // already holds the lease. Used after start and by the client indicator to
 // revive a stalled import.
@@ -182,7 +190,7 @@ interface UploadBody {
   course_id: string;
   storage_path: string;
   title: string;
-  // "pdf" or a transcript kind; checked against upload-checks.ts.
+  // "pdf", "image", "document" or a transcript kind; checked against upload-checks.ts.
   kind: string;
 }
 interface ProcessBody {
@@ -276,6 +284,7 @@ type Body =
   | StatusAllBody
   | PumpBody
   | CourseBody
+  | UnreadFilesBody
   | UploadBody
   | ProcessBody
   | RetryFailedBody
@@ -341,6 +350,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
         return await handleStatus(user.id, body.course_id);
       case "status_all":
         return await handleStatusAll(user.id);
+      case "unread_files":
+        return await handleUnreadFiles(user.id, body.course_id);
       case "add_upload":
         return await handleAddUpload(user.id, body, user.isAnonymous);
       case "process":
@@ -503,8 +514,8 @@ async function enumerateCourse(
   // Module items are included because some courses hide the flat /pages and
   // /files index APIs from students and push everything through Modules; the
   // per-enumerator catch logs (not swallows silently) so a lockout is visible.
-  const [pdfFiles, pages, assignments, syllabusText, moduleItems, mediaEntries] = await Promise.all([
-    client.listPdfFiles(courseId).catch((e) => warnEmpty("listPdfFiles", e)),
+  const [files, pages, assignments, syllabusText, moduleItems, mediaEntries] = await Promise.all([
+    client.listFiles(courseId).catch((e) => warnEmpty("listFiles", e)),
     client.listPages(courseId).catch((e) => warnEmpty("listPages", e)),
     client.listAssignments(courseId).catch((e) => warnEmpty("listAssignments", e)),
     client.getCourseSyllabusText(courseId).catch((e) => {
@@ -555,7 +566,8 @@ async function enumerateCourse(
     });
   }
 
-  for (const file of pdfFiles) {
+  for (const file of files) {
+    if (!file.isPdf) continue;
     addSource({
       origin: "canvas_file",
       source_kind: "pdf",
@@ -660,10 +672,10 @@ async function enumerateCourse(
       .filter((item) => item.type === "File" && item.fileId)
       .map((item) => [item.fileId as string, { title: item.title, moduleName: item.moduleName }]),
   );
-  const moduleFileIds = Array.from(moduleFileMeta.keys()).filter(
-    (id) => !seen.has(`canvas_file:${id}`),
-  );
-  for (const meta of await resolveModulePdfs(client, courseId, moduleFileIds)) {
+  const listed = new Set(files.map((file) => file.fileId));
+  const moduleFileIds = Array.from(moduleFileMeta.keys()).filter((id) => !listed.has(id));
+  for (const meta of await resolveModuleFiles(client, courseId, moduleFileIds)) {
+    if (!meta.isPdf) continue;
     const key = `canvas_file:${meta.fileId}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -689,7 +701,7 @@ async function enumerateCourse(
   console.log(
     `[polya-import] course ${courseId} enumerated:`,
     JSON.stringify({
-      flat_files: pdfFiles.length,
+      flat_files: files.length,
       flat_pages: pages.length,
       assignments: assignments.length,
       module_items: moduleItems.length,
@@ -1083,6 +1095,9 @@ async function handleAddUpload(userId: string, body: UploadBody, isAnonymous: bo
   if (sizeBytes > MAX_UPLOAD_BYTES) {
     return json({ error: UPLOAD_TOO_LARGE_MESSAGE, code: "too_large" }, 413);
   }
+  if (isDocumentText({ origin: spec.origin, source_kind: spec.sourceKind }) && sizeBytes > MAX_DOCUMENT_BYTES) {
+    return json({ error: DOCUMENT_TOO_LONG_MESSAGE, code: "too_large" }, 413);
+  }
   if (spec.sourceKind === "image" && sizeBytes > MAX_IMAGE_UPLOAD_BYTES) {
     return json({ error: IMAGE_TOO_LARGE_MESSAGE, code: "too_large" }, 413);
   }
@@ -1114,6 +1129,65 @@ async function handleAddUpload(userId: string, body: UploadBody, isAnonymous: bo
   }
   await kickPump(userId); // process the upload in the background
   return json({ source_id: data.id });
+}
+
+const UNREAD_FILES_MAX = 200;
+
+async function handleUnreadFiles(userId: string, courseId: string): Promise<Response> {
+  await assertCourseOwned(userId, courseId);
+  const { data: course, error } = await service
+    .from("polya_courses")
+    .select("connection_id, canvas_course_id")
+    .eq("id", courseId)
+    .eq("user_id", userId)
+    .single();
+  if (error) throw new Error(`course lookup failed: ${error.message}`);
+  // Without its own connection (an extension import), another school's token
+  // must not be tried on this course's id.
+  const connection = course.connection_id
+    ? await loadConnectionWithToken(userId, course.connection_id, {
+      source: SOURCE,
+      action: "query",
+      operation: "import_unread",
+    })
+    : null;
+  if (!connection) {
+    return json({ error: "Connect your Canvas first.", code: "no_connection" }, 404);
+  }
+  const canvasId = String(course.canvas_course_id);
+  const client = new CanvasClient(connection.base_url, connection.access_token, {
+    allowInsecure: ALLOW_INSECURE_CANVAS,
+  });
+  // Many schools hide one list or the other from students. Only when neither
+  // opens is there no answer.
+  const failed: unknown[] = [];
+  const [files, moduleItems] = await Promise.all([
+    client.listFiles(canvasId).catch((error) => (failed.push(error), [])),
+    client.listModuleItems(canvasId).catch((error) => (failed.push(error), [])),
+  ]);
+  if (failed.length === 2) throw failed[0];
+
+  const listed = new Set(files.map((file) => file.fileId));
+  const modules = new Map(moduleItems.flatMap((item) =>
+    item.type === "File" && item.fileId && !listed.has(item.fileId) ? [[item.fileId, item.moduleName]] : []));
+  const fromModules = await resolveModuleFiles(client, canvasId, [...modules.keys()]);
+  const unread = [
+    ...files,
+    ...fromModules.map((meta) => ({ ...meta, moduleName: modules.get(meta.fileId) ?? null })),
+  ].filter((file) => !file.isPdf);
+  // A course's Files hold the pictures from its pages. One placed in a module
+  // was put there to be opened, so it's named with the rest.
+  const named = unread.filter((file) => !file.isPicture || file.moduleName);
+  return json({
+    total: named.length,
+    pictures: unread.length - named.length,
+    files: named.slice(0, UNREAD_FILES_MAX).map((file) => ({
+      id: file.fileId,
+      title: file.title,
+      module_name: file.moduleName,
+      url: `${client.baseUrl}/courses/${canvasId}/files/${file.fileId}`,
+    })),
+  });
 }
 
 async function storedObjectSize(storagePath: string): Promise<number | null> {
@@ -1819,9 +1893,9 @@ async function enumerateMediaEntries(
   return entries.map((entry) => ({ ...entry, canvasUrl: galleryUrl }));
 }
 
-// Resolve module File ids → PDF metadata, bounded (cap + limited concurrency) so
-// enumeration stays fast. Non-PDF and inaccessible files are dropped.
-async function resolveModulePdfs(
+// Resolve module File ids → file metadata, bounded (cap + limited concurrency) so
+// enumeration stays fast. Inaccessible files are dropped.
+async function resolveModuleFiles(
   client: CanvasClient,
   courseId: string,
   fileIds: string[],
@@ -1835,7 +1909,7 @@ async function resolveModulePdfs(
       batch.map((id) => client.getFileMeta(courseId, id).catch(() => null)),
     );
     for (const meta of metas) {
-      if (meta && meta.isPdf) out.push(meta);
+      if (meta) out.push(meta);
     }
   }
   return out;

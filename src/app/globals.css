@@ -13,7 +13,7 @@
   --rail: #fafbfb;
   --ink: #191f1d;
   --ink2: #5c6562;
-  --ink3: #8a9290;
+  --ink3: #626b68;
   --line: rgba(25, 31, 29, 0.12);
   --line-soft: rgba(25, 31, 29, 0.055);
   --accent: #0d7263;
@@ -36,11 +36,10 @@
   --brand-soft: #fbeff5; /* the mark on plum or dark surfaces */
 }
 
-/* The study workspace owns its palette. Public pages keep their original
-   colors, even on a device using dark mode. Small labels need extra contrast. */
+/* The study workspace owns its palette, because a student can pick light or
+   dark there. Public pages follow the device. */
 [data-polya-appearance] {
   color-scheme: light;
-  --ink3: #626b68;
   --amber: #82590e;
 }
 
@@ -80,6 +79,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
+  :root:not(:has([data-polya-appearance])),
   [data-polya-appearance="device"] {
     @apply study-dark;
   }
@@ -90,8 +90,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-polya-appearance] :is(.animate-fade-up, .animate-caret-blink, .animate-dot-pulse, .animate-pulse) {
+  :is(.animate-fade-up, .animate-caret-blink, .animate-dot-pulse, .animate-pulse) {
     animation: none;
+  }
+
+  html {
+    scroll-behavior: auto;
   }
 }
 

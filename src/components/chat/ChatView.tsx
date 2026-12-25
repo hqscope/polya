@@ -9,6 +9,7 @@ import ConversationHistory from "@/components/chat/ConversationHistory";
 import FindInChat from "./FindInChat";
 import MaterialPrompts from "./MaterialPrompts";
 import QuestionStarter from "./QuestionStarter";
+import StarterLinks from "./StarterLinks";
 import RemoveReading from "./RemoveReading";
 import findStyles from "./FindInChat.module.css";
 import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
@@ -32,12 +33,15 @@ import {
 } from "@/components/chat/Photos";
 import FailedReply from "@/components/chat/FailedReply";
 import SendButton from "@/components/chat/SendButton";
+import { SketchButton } from "@/components/chat/SketchPad";
 import SourceRail from "@/components/chat/SourceRail";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import CourseHeader from "@/components/course/CourseHeader";
 import CourseReadiness from "@/components/app/CourseReadiness";
 import type { Readiness } from "@/lib/course-readiness";
+import type { MaterialStarter } from "@/lib/material-starters";
+import { allowsKeys } from "../../../supabase/functions/_shared/material-access.ts";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
 import type { RecentConversation } from "@/lib/conversations";
 import { describeChatFailure, type ChatFailure } from "@/lib/chat-failure";
@@ -50,6 +54,7 @@ interface Props {
   courseId: string;
   courseName: string;
   readiness?: Readiness | null;
+  starters?: MaterialStarter[];
   initialPolicyMode: string;
   initialConversationId?: string;
   initialAnswerId?: string;
@@ -93,6 +98,7 @@ export default function ChatView({
   materialUnavailable,
   courseName,
   readiness,
+  starters = [],
   initialPolicyMode,
   initialConversationId,
   initialAnswerId,
@@ -145,6 +151,7 @@ export default function ChatView({
   // Photos waiting in the question box.
   const photos = useChatPhotos();
   const { release: releasePhotos, restore: restorePhotos } = photos;
+  const hasPhotos = photos.items.length > 0 || photos.sketch.waiting;
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Off once the reader scrolls up, on again at the bottom.
@@ -490,7 +497,7 @@ export default function ChatView({
             </button>
           )}
           <ConversationHistory courseId={courseId} userId={userId} current={conversationId} disabled={busy}
-            saved={saved} keepDraft={!!input.trim() || !!boardText.trim() || answeringCheck || photos.items.length > 0 || !!failedTurn}
+            saved={saved} keepDraft={!!input.trim() || !!boardText.trim() || answeringCheck || hasPhotos || !!failedTurn}
             onResume={(target) => {
               if (busy || answeringCheck) return "Finish your current turn or check before opening a draft.";
               const status = draft.resumeStatus(target.key);
@@ -498,7 +505,7 @@ export default function ChatView({
                 requestAnimationFrame(() => inputRef.current?.focus());
                 return null;
               }
-              if (photos.items.length || boardText.trim() || failedTurn) {
+              if (hasPhotos || boardText.trim() || failedTurn) {
                 return "Finish your current question first. Photos, board notes and failed turns stay on this page.";
               }
               if (status === "unsaved") return "Your current question hasn’t been saved in this tab. Copy it somewhere safe or send it first.";
@@ -572,7 +579,7 @@ export default function ChatView({
                     </>
                   ) : readiness !== undefined ? (
                     <CourseReadiness courseId={courseId} courseName={courseName} counts={readiness}
-                      chat keepDraft={!!input.trim() || !!boardText.trim() || photos.items.length > 0 || !!failedTurn} />
+                      chat keepDraft={!!input.trim() || !!boardText.trim() || hasPhotos || !!failedTurn} />
                   ) : (
                     <>
                       <h2 className="mt-3 text-[19px]">What are you working on?</h2>
@@ -590,11 +597,14 @@ export default function ChatView({
                   )}
 
                   {readiness && readiness.ready > 0 && !conversationId && !practiceId && !initialMaterial &&
-                    !materialUnavailable && !lectureOpen && !boardText && !photos.items.length && !busy && !failedTurn && !answeringCheck && (
-                    <QuestionStarter occupied={input.length > 0} onCompose={(question) => {
-                      if (question && !input && !inputRef.current?.value) returnIfEmpty(question);
-                      inputRef.current?.focus();
-                    }} />
+                    !materialUnavailable && !lectureOpen && !boardText && !hasPhotos && !busy && !failedTurn && !answeringCheck && (
+                    <>
+                      {!input && <StarterLinks courseId={courseId} starters={starters} />}
+                      <QuestionStarter occupied={input.length > 0} onCompose={(question) => {
+                        if (question && !input && !inputRef.current?.value) returnIfEmpty(question);
+                        inputRef.current?.focus();
+                      }} />
+                    </>
                   )}
 
                   {!material && recentConversations.length > 0 ? (
@@ -704,6 +714,7 @@ export default function ChatView({
                       const url = new URL(window.location.href);
                       url.searchParams.delete("source");
                       url.searchParams.delete("unit");
+                      url.searchParams.delete("start");
                       window.history.replaceState(null, "", url);
                       inputRef.current?.focus();
                     }} />
@@ -717,12 +728,16 @@ export default function ChatView({
                   >
                     On the board
                   </label>
+                  <p id="board-help" className="m-0 text-[12px] leading-normal text-ink2">
+                    Polya explains using the example from class.
+                  </p>
                   <textarea
                     id="board-text"
+                    aria-describedby="board-help"
                     value={boardText}
                     onChange={(event) => { setBoardText(event.target.value); setBoardCut(false); }}
                     rows={2}
-                    placeholder="The example being worked right now — type it or paste it from a photo."
+                    placeholder="Type the example here"
                     className="max-h-[120px] resize-none border-none bg-transparent px-0.5 text-[12.5px] leading-normal outline-none placeholder:text-ink3"
                   />
                   {boardCut ? (
@@ -780,6 +795,7 @@ export default function ChatView({
               />
               <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <AddPhotoButton photos={photos} disabled={busy} />
+                <SketchButton photos={photos} disabled={busy} />
                 {answeringCheck ? (
                   <>
                     <span className="min-w-0 truncate text-[11px] font-semibold text-accent-ink">
@@ -795,40 +811,44 @@ export default function ChatView({
                   </>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      disabled={busy || messages.length === 0}
-                      onClick={() => void send("I'm stuck — can you give me the next step?", true)}
-                      className="h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
-                    >
-                      I&apos;m stuck — next step
-                    </button>
+                    {messages.length > 0 ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void send("I'm stuck. Can you give me the next step?", true)}
+                        className="h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
+                      >
+                        I&apos;m stuck
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => setLectureOpen((open) => !open)}
                       aria-pressed={lectureOpen}
-                      title="Answer from today's example, in your professor's own terms"
                       className={`h-[26px] shrink-0 cursor-pointer rounded-md border px-2.5 text-[12px] font-semibold ${
                         lectureOpen
                           ? "border-accent bg-accent-soft text-accent-ink"
                           : "border-line text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink"
                       }`}
                     >
-                      Lecture
+                      In class now
                     </button>
-                    <button
-                      type="button"
-                      disabled={busy || assistantTurns < 2}
-                      onClick={startMasteryCheck}
-                      title="Polya gives you a related question to solve on your own"
-                      className="h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
-                    >
-                      Check yourself
-                    </button>
-                    <span className="hidden min-w-0 flex-1 truncate text-[11px] text-ink2 sm:block">
-                      Hint → step → worked example. Polya won&apos;t just hand
-                      you the answer.
-                    </span>
+                    {assistantTurns >= 2 ? (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={startMasteryCheck}
+                        title="Polya gives you a related question to solve on your own"
+                        className="h-[26px] shrink-0 cursor-pointer rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink2 hover:border-accent hover:bg-accent-soft hover:text-accent-ink disabled:cursor-default disabled:opacity-40"
+                      >
+                        Check yourself
+                      </button>
+                    ) : null}
+                    {messages.length === 0 && !allowsKeys(policyMode) ? (
+                      <span className="hidden text-[11px] text-ink2 sm:block">
+                        Hints first. Polya won&apos;t just hand you the answer.
+                      </span>
+                    ) : null}
                   </>
                 )}
                 <SendButton

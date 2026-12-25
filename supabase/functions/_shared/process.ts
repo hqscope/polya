@@ -41,6 +41,7 @@ import {
   type KalturaSession,
 } from "./kaltura.ts";
 import { parseTranscript } from "./transcripts.ts";
+import { documentChunks, parseDocument } from "./document-text.ts";
 import { extractProcedures } from "./procedures.ts";
 import {
   beginRebuild,
@@ -59,6 +60,7 @@ import { newDriveReader } from "./drive-grant-store.ts";
 import { fetchSitePageText, fetchWebPdf, WEB_ORIGINS } from "./web-sources.ts";
 import {
   IMAGE_TOO_LARGE_MESSAGE,
+  isDocumentText,
   looksLikeJpeg,
   looksLikePdf,
   MAX_IMAGE_UPLOAD_BYTES,
@@ -414,6 +416,7 @@ async function advance(
   if (source.source_kind === "pdf") return await advancePdf(source, connection, ctx);
   if (source.source_kind === "image") return await advanceImage(source);
   if (source.source_kind === "html") return await advanceHtml(source, connection);
+  if (isDocumentText(source)) return await advanceDocument(source);
   if (source.source_kind.startsWith("transcript_")) return await advanceTranscript(source);
   await failSource(source, `Unsupported source kind: ${source.source_kind}`);
   return "failed";
@@ -957,6 +960,29 @@ async function advanceTranscript(source: SourceRow): Promise<string> {
   const start = source.chunks_embedded;
   const inserted = await embedAndInsertTranscript(source, segments, start);
   return await finishRebuild(source, start + inserted, { content_sha256: sha, needs_refresh: false });
+}
+
+const DOCUMENT_INSERT_BATCH = 96;
+
+// Word or PowerPoint: the browser already took the words out. Passages are
+// saved in batches, since one insert of a whole book's vectors is too large.
+async function advanceDocument(source: SourceRow): Promise<string> {
+  const bytes = source.storage_path ? await downloadFromStorage(source.storage_path) : new ArrayBuffer(0);
+  const sections = parseDocument(new TextDecoder().decode(bytes));
+  if (!sections) {
+    await failSource(source, "Couldn't read any text from that file.");
+    return "failed";
+  }
+  const chunks = documentChunks(source.title, sections);
+  await beginRebuild(source);
+  const start = source.chunks_embedded;
+  let inserted = 0;
+  while (inserted < chunks.length) {
+    const batch = chunks.slice(inserted, inserted + DOCUMENT_INSERT_BATCH);
+    inserted += await embedAndInsertChunks(source, batch, start + inserted);
+    await holdLease(source);
+  }
+  return await finishRebuild(source, start + inserted, { content_sha256: await sha256Hex(bytes), needs_refresh: false });
 }
 
 async function courseCanvasId(polyaCourseId: string): Promise<string> {

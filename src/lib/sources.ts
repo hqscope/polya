@@ -1,3 +1,5 @@
+import { isDocumentText } from "../../supabase/functions/_shared/upload-checks.ts";
+
 // Shared presentation mapping for polya_sources.status values.
 
 export function sourceStatusLabel(status: string): string {
@@ -40,6 +42,7 @@ export function sourceOpenLabel(origin: string | null | undefined): string {
 export function sourceKindBadge(kind: string, origin?: string): string {
   if (origin === "canvas_media") return "video";
   if (kind === "image") return "photo";
+  if (isDocumentText({ origin, source_kind: kind })) return "document";
   return kind.startsWith("transcript_")
     ? kind.slice("transcript_".length)
     : kind;

@@ -20,8 +20,15 @@ const methods = [
   {
     id: "website", label: "Website",
     steps: [
-      "Copy the public class page that links to your readings or slides.",
+      "Copy the public class page that links to your readings or PDF slides.",
       "Paste it under Add a course website. If you already added the Canvas course, pick it to keep the materials together.",
+    ],
+  },
+  {
+    id: "files", label: "Files",
+    steps: [
+      "Choose Upload your own files and name your course. You don’t need Canvas.",
+      "Add your PDFs, Word or PowerPoint files, photos of notes or lecture transcripts.",
     ],
   },
 ] as const;
@@ -49,7 +56,7 @@ export default function CoursePreview({ guide }: { guide: Guide }) {
   return (
     <fieldset className="min-w-0">
       <legend className="mb-2">Preview the steps for each option.</legend>
-      <div className="relative grid grid-cols-3 gap-x-1.5">
+      <div className="relative grid grid-cols-4 gap-x-1.5">
         {methods.map(({ id, label, steps }) => (
           <div key={id} className="contents">
             <input type="radio" id={"preview-" + id} name="course-preview" value={id}
@@ -57,7 +64,7 @@ export default function CoursePreview({ guide }: { guide: Guide }) {
             <label htmlFor={"preview-" + id} className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-line px-0.5 text-center text-[12px] wrap-anywhere hover:bg-rail peer-checked:border-accent peer-checked:bg-accent-soft peer-checked:font-semibold peer-checked:text-accent-ink peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
               {label}
             </label>
-            <ol id={"steps-" + id} className={stepsStyle + " order-last col-span-3 mt-3 hidden peer-checked:block"}>
+            <ol id={"steps-" + id} className={stepsStyle + " order-last col-span-4 mt-3 hidden peer-checked:block"}>
               {steps.map((step) => <li key={step}>{step}</li>)}
             </ol>
           </div>

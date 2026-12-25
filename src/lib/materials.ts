@@ -1,5 +1,6 @@
 import { CHUNK_OVERLAP_CHARS } from "../../supabase/functions/_shared/chunker.ts";
 import { classifySource, INVENTORY_KIND_LABEL } from "../../supabase/functions/_shared/study-inventory.ts";
+import { sectionOf } from "../../supabase/functions/_shared/source-labels.ts";
 import { canReadMaterial } from "../../supabase/functions/_shared/material-access.ts";
 import { courseMatches, courseWords } from "./course-search.ts";
 import type { ReadingHistory } from "./reading-history.ts";
@@ -203,12 +204,16 @@ function withoutOverlap(left: string, right: string): string {
   return right;
 }
 
+export function passageHeading(title: string, heading: string | null): string {
+  return sectionOf(title, heading) ?? (heading && heading !== title ? heading : "");
+}
+
 export function materialPassages(units: MaterialUnit[], title: string): Passage[] {
   const passages: Passage[] = [];
   for (const unit of units) {
     let text = unit.content.trim();
     if (!text) continue;
-    const heading = unit.heading_path && unit.heading_path !== title ? unit.heading_path : "";
+    const heading = passageHeading(title, unit.heading_path);
     const range = passageRange(unit);
     const location = rangeLabel(range);
     const prior = passages.at(-1);

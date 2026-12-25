@@ -12,7 +12,7 @@ function introduction(counts: Readiness | null) {
     "What are you working on?",
     counts.working
       ? "You can start with the materials that are ready while the rest import."
-      : "Ask about a topic below, or open a reading and choose a passage to discuss.",
+      : "Pick a place to start, or ask your own question.",
   ];
   if (counts.working) return [
     "Your materials are on the way",
@@ -60,7 +60,8 @@ export default function CourseReadiness({ courseId, courseName, counts, chat, ke
         className={`flex flex-wrap items-center gap-x-3 ${chat ? "mt-3 max-w-md justify-center" : ""}`}>
         {counts ? (
           <>
-            {counts.ready > 0 && link("?status=ready", `${counts.ready} ready`)}
+            {counts.ready > 0 && link("?status=ready",
+              chat ? `${counts.ready} ${counts.ready === 1 ? "reading" : "readings"} ready` : `${counts.ready} ready`)}
             {counts.working > 0 && link("?status=working", `${counts.working} in progress`, "text-ink2")}
             {counts.attention > 0 && link("?status=attention",
               `${counts.attention} ${counts.attention === 1 ? "needs" : "need"} attention`, "text-amber")}

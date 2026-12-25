@@ -5,6 +5,7 @@ import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import ChatView from "@/components/chat/ChatView";
 import { courseReadiness } from "@/lib/course-readiness";
+import { materialStarters, starterQuestion, type StarterFile } from "@/lib/material-starters";
 import type { ChatMessage } from "@/components/chat/MessageBubble";
 import { isRecordId, materialRoles, FOCUS_TYPES, type MaterialSelection } from "../../../../../supabase/functions/_shared/material-focus.ts";
 import { canReadMaterial } from "../../../../../supabase/functions/_shared/material-access.ts";
@@ -52,13 +53,15 @@ export default async function CoursePage({
     return redirectToLogin();
   }
   const { id } = await params;
-  const { c, practice, source, unit, answer } = await searchParams;
+  const { c, practice, source, unit, answer, start } = await searchParams;
   if (c !== undefined && !isRecordId(c)) redirect(`/app/courses/${id}`);
   const conversationId = isRecordId(c) ? c : undefined;
   const answerId = conversationId && isRecordId(answer) ? answer : undefined;
   const practiceId = isRecordId(practice) ? practice : undefined;
+  // Only the blank chat needs a starting point.
+  const blank = !conversationId && !practiceId && source === undefined;
 
-  const [{ data: course, error: courseError }, { data: policy, error: policyError }, { data: recentRows }, counts] = await Promise.all([
+  const [{ data: course, error: courseError }, { data: policy, error: policyError }, { data: recentRows }, counts, files] = await Promise.all([
     supabase
       .from("polya_courses")
       .select("name, code, term_name")
@@ -84,11 +87,16 @@ export default async function CoursePage({
           .not("last_message_at", "is", null)
           .order("last_message_at", { ascending: false })
           .limit(RECENT_CONVERSATION_LIMIT),
-    // Only the blank chat needs a starting point. No titles or file contents.
-    conversationId || practiceId || source !== undefined
-      ? null
-      : supabase.from("polya_course_source_counts")
-          .select("course_id, total, ready, in_progress").eq("course_id", id),
+    blank
+      ? supabase.from("polya_course_source_counts")
+          .select("course_id, total, ready, in_progress").eq("course_id", id)
+      : null,
+    blank
+      ? supabase.from("polya_sources")
+          .select("id, title, status, content_role, module_name, folder_path, origin, source_kind")
+          .eq("user_id", user.id).eq("course_id", id).eq("status", "ready")
+          .order("created_at", { ascending: false }).order("id").limit(60)
+      : null,
   ]);
 
   // Couldn't load it: the retry notice, not a bounce to the course list.
@@ -186,7 +194,7 @@ export default async function CoursePage({
         };
         if (!conversationId) initialInput = unit
           ? "Help me work through this passage. What should I notice first?"
-          : "What are the main ideas in this reading? Ask me one question to check my understanding.";
+          : starterQuestion(start);
       }
     }
   }
@@ -208,6 +216,7 @@ export default async function CoursePage({
       courseId={id}
       courseName={course.name}
       readiness={counts ? courseReadiness(counts)(id) : undefined}
+      starters={materialStarters((files?.data ?? []) as StarterFile[], mode)}
       initialPolicyMode={mode}
       initialConversationId={conversationId}
       initialAnswerId={answerId}
