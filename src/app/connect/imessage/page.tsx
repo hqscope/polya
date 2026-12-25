@@ -67,7 +67,7 @@ export default async function LinkPhonePage({
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-6 py-10">
+    <main className="flex min-h-dvh flex-col items-center justify-center px-6 py-10">
       <div className="flex w-full max-w-[380px] flex-col gap-5">
         <Logo />
         <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-7 shadow-[0_8px_24px_-16px_rgba(25,31,29,0.25)]">

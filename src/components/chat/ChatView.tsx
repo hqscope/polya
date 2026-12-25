@@ -158,8 +158,8 @@ export default function ChatView({
   const hasPhotos = photos.items.length > 0 || photos.sketch.waiting;
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  // Off once the reader scrolls up, on again at the bottom.
-  const following = useRef(true);
+  // Off in a new chat and once the reader scrolls up, on again at the bottom.
+  const following = useRef(initialMessages.length > 0);
   // An opened chat starts at its end; a reply that arrives now is held at its start.
   const replying = useRef(false);
   const mathReady = useMathReady();
@@ -441,6 +441,8 @@ export default function ChatView({
       router.push(`/app/courses/${courseId}`);
       return;
     }
+    following.current = false;
+    scrollRef.current?.scrollTo({ top: 0 });
     setMessages([]);
     setTarget(null);
     setStreaming("");

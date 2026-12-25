@@ -210,7 +210,7 @@
 
   body {
     font-family: var(--font-body);
-    min-height: 100vh;
+    min-height: 100dvh;
   }
 
   h1,
@@ -239,6 +239,12 @@
   textarea {
     font-family: inherit;
     color: inherit;
+  }
+
+  /* Safari on iPhone and iPad leaves padding out of these fields' width, so they stick out. */
+  input[type="date"],
+  input[type="time"] {
+    appearance: none;
   }
 }
 
@@ -370,7 +376,7 @@ select {
 /* Phones zoom the whole page when a text field under 16px gets focus. Below
    `md` (where the top bar replaces the sidebar), text fields render at 16px.
    Unlayered on purpose so it wins over the size utilities on each field. */
-@media (max-width: 47.99rem) {
+@media (max-width: 47.99rem), (pointer: coarse) and (max-height: 30rem) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   textarea,
   select {

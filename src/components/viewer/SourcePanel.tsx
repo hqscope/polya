@@ -8,6 +8,7 @@ import { openDatabase } from "@/lib/supabase/lazy";
 import { KEY_OPENS_IN, sourceLocation } from "@/lib/citations";
 import { sourceOpenLabel } from "@/lib/sources";
 import type { TutorSource } from "@/lib/sse";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { STAGED as REPLACING_FROM } from "../../../supabase/functions/_shared/staged-passages.ts";
 
 interface Props {
@@ -49,6 +50,8 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
   // An answer key the course's study mode keeps closed: what to call it instead.
   const [closed, setClosed] = useState<string | null>(source.closed ? source.title : null);
   const [attempt, setAttempt] = useState(0);
+  // Phones and tablets show only a PDF's first page inside a page, or nothing.
+  const framesPdf = !useMediaQuery("(pointer: coarse)", false);
   const { source_id: sourceId, unit_id: unitId, page_start: startPage } = source;
   const excerpt = source.n > 0 && unitId && typeof source.snippet === "string" ? source.snippet : "";
 
@@ -91,6 +94,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
         if (signed?.signedUrl) {
           const page = startPage ?? 1;
           setSignedUrl(`${signed.signedUrl}#page=${page}&view=FitH`);
+          if (unitId && !changing && unit?.content?.trim()) setBodyText(unit.content);
         } else {
           setError("Couldn't load the document.");
         }
@@ -133,6 +137,8 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, [storedPath]);
+
+  const passage = signedUrl && framesPdf ? null : bodyText;
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -196,7 +202,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
           </div>
         ) : null}
 
-        {!gone && (signedUrl || photoUrl) && excerpt.trim() ? (
+        {!gone && !passage && (signedUrl || photoUrl) && excerpt.trim() ? (
           <details className="mb-2 shrink-0 rounded-lg border border-line bg-surface px-3">
             <summary className="cursor-pointer py-2.5 text-[12px] font-medium text-accent-ink">Citation excerpt</summary>
             <p tabIndex={0} className="m-0 max-h-[16dvh] overflow-y-auto overscroll-contain pb-3 text-[13px] leading-relaxed whitespace-pre-wrap text-ink2 [overflow-wrap:anywhere]">
@@ -205,7 +211,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
           </details>
         ) : null}
 
-        {signedUrl ? (
+        {signedUrl && framesPdf ? (
           <iframe
             title={source.title}
             src={signedUrl}
@@ -220,8 +226,12 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
           </div>
         ) : null}
 
-        {bodyText ? (
-          <CitationPassage text={bodyText} snippet={excerpt} />
+        {signedUrl && !framesPdf && !passage && !gone ? (
+          <p className="m-0 px-1 text-[13px] leading-relaxed text-ink2">Open the PDF to read it.</p>
+        ) : null}
+
+        {passage ? (
+          <CitationPassage text={passage} snippet={excerpt} />
         ) : null}
 
         {!signedUrl && !photoUrl && !bodyText && !error && !gone && !closed ? (
@@ -229,8 +239,6 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
         ) : null}
       </div>
 
-      {/* Phone browsers don't show a PDF inside the page (or show only its
-          first page), so the PDF can always open on its own too. */}
       {signedUrl || photoUrl || meta?.canvas_url ? (
         <div className="flex shrink-0 flex-wrap gap-x-4 gap-y-1 border-t border-line-soft px-3.5 py-2.5">
           {signedUrl ? (
@@ -240,7 +248,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
               rel="noreferrer"
               className="text-[12px] font-semibold"
             >
-              Open the PDF ↗
+              Open the PDF{startPage ? ` (page ${startPage})` : ""} ↗
             </a>
           ) : null}
           {photoUrl ? (

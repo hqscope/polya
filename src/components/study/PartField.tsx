@@ -99,6 +99,8 @@ export default function PartField({ part, stem, index, count, name, draft, onCha
               disabled={disabled || graded}
               inputMode="text"
               autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
               spellCheck={false}
               aria-label={`Answer${label ? ` to ${label}` : ""}`}
               placeholder="Like 0.25 or C(10,3)*0.5^10"

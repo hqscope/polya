@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center">
       <Logo />
       <h1 className="text-[21px]">This page doesn&apos;t exist</h1>
       <p className="max-w-sm text-[13px] leading-relaxed text-ink2">
