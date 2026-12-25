@@ -9,6 +9,7 @@ import { materialStarters, starterQuestion, type StarterFile } from "@/lib/mater
 import type { ChatMessage } from "@/components/chat/MessageBubble";
 import { isRecordId, materialRoles, FOCUS_TYPES, type MaterialSelection } from "../../../../../supabase/functions/_shared/material-focus.ts";
 import { materialNoun } from "@/lib/materials";
+import { closeKeySources } from "../../../../../supabase/functions/_shared/closed-sources.ts";
 import { canReadMaterial } from "../../../../../supabase/functions/_shared/material-access.ts";
 import { imagesFromMeta } from "../../../../../supabase/functions/_shared/chat-images.ts";
 import { storedVisuals } from "../../../../../supabase/functions/_shared/visual-turn.ts";
@@ -128,13 +129,16 @@ export default async function CoursePage({
     redirect("/app");
   }
 
+  const mode = (policy?.mode as string) ?? "guided";
   let initialMessages: ChatMessage[] = [];
   if (thread && history) {
     if (thread.error) throw new Error("conversation-unavailable");
     if (!thread.data) redirect(`/app/courses/${id}`);
     if (thread.data.exam_id) redirect(`/app/courses/${id}/study/${thread.data.exam_id}${answerId ? `?answer=${answerId}` : ""}`);
     if (history.error) throw new Error("conversation-unavailable");
-    initialMessages = ((history.data ?? []) as Array<ChatMessage & { id: string; sources: unknown; meta: unknown }>).map((row) => {
+    const rows = (history.data ?? []) as Array<ChatMessage & { id: string; sources: unknown; meta: unknown }>;
+    const shown = await closeKeySources(supabase, mode, rows.map((row) => row.sources));
+    initialMessages = rows.map((row, i) => {
       const photos = imagesFromMeta(row.meta).map((path) => ({ path }));
       const visuals = row.role === "assistant" ? storedVisuals(row.meta) : [];
       return {
@@ -142,7 +146,7 @@ export default async function CoursePage({
         role: row.role,
         content: row.content,
         visuals: visuals.length > 0 ? visuals : undefined,
-        sources: Array.isArray(row.sources) && row.sources.length > 0 ? row.sources : undefined,
+        sources: shown[i]!.length > 0 ? shown[i] : undefined,
         photos: photos.length > 0 ? photos : undefined,
       };
     }) as ChatMessage[];
@@ -178,7 +182,6 @@ export default async function CoursePage({
     }
   }
 
-  const mode = (policy?.mode as string) ?? "guided";
   let material: MaterialSelection | undefined;
   const wantsMaterial = source !== undefined && !practiceId;
   if (wantsMaterial && isRecordId(source) && (unit === undefined || isRecordId(unit))) {

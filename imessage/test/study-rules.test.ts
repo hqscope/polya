@@ -45,7 +45,7 @@ describe("study rules", () => {
     assert.deepEqual(studyRulesFor("open").not_allowed, []);
   });
 
-  it("withholds answer keys only in practice", () => {
+  it("withholds answer keys from the assistant in Practice only", () => {
     assert.deepEqual(excludedRolesFor("practice"), ["solution_key"]);
     for (const mode of ["open", "guided", "review"] as const) assert.deepEqual(excludedRolesFor(mode), []);
   });

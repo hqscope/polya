@@ -84,7 +84,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
     const userClient = createUserClient(request);
     const units = await retrieve(userClient, body.course_id, body.query as string, body.exclude_roles ?? []);
-    return json({ results: buildSources(units) });
+    // Only the connector asks: it marks a key's passage for its assistant (src/lib/mcp).
+    return json({ results: buildSources(units, "open") });
   } catch (error) {
     if (error instanceof HttpError) {
       return json({ error: error.message, code: "unauthorized" }, error.status);

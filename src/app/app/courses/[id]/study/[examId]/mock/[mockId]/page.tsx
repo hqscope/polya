@@ -6,6 +6,7 @@ import CourseHeader from "@/components/course/CourseHeader";
 import MockRunner from "@/components/mock/MockRunner";
 import { minutesSince, type MockReport, type MockReview, type ReviewQuestion } from "@/lib/mock-exam";
 import type { MockRow } from "@/lib/study";
+import { closeKeySources } from "../../../../../../../../../supabase/functions/_shared/closed-sources.ts";
 
 export const metadata = { title: "Mock exam" };
 
@@ -26,18 +27,24 @@ interface MockPageRow {
 async function loadReview(
   supabase: Awaited<ReturnType<typeof getAuthenticatedAppUser>>["supabase"],
   mock: MockPageRow,
+  courseId: string,
 ): Promise<MockReview | null> {
   if (!mock.report || mock.question_ids.length === 0) return null;
-  const [questions, attempts, keys] = await Promise.all([
+  const [questions, attempts, keys, policy] = await Promise.all([
     supabase.from("polya_practice_questions").select("id, topic_id, topic_ids, stem, parts, sources, status").in("id", mock.question_ids),
     supabase
       .from("polya_practice_attempts")
       .select("id, question_id, responses, results, score, all_correct")
       .eq("mock_id", mock.id),
     supabase.from("polya_practice_keys").select("question_id, answers, explanation").in("question_id", mock.question_ids),
+    supabase.from("polya_course_policies").select("mode").eq("course_id", courseId).maybeSingle(),
   ]);
   if (questions.error || attempts.error || keys.error) return null;
-  const questionBy = new Map(((questions.data ?? []) as Omit<ReviewQuestion, "attempt" | "key">[]).map((q) => [q.id, q]));
+  const rows = (questions.data ?? []) as Omit<ReviewQuestion, "attempt" | "key">[];
+  // An unread study mode keeps keys closed too.
+  const mode = policy.error ? "practice" : (policy.data?.mode as string | undefined) ?? "guided";
+  const shown = await closeKeySources(supabase, mode, rows.map((q) => q.sources));
+  const questionBy = new Map(rows.map((q, i) => [q.id, { ...q, sources: shown[i] }]));
   const attemptBy = new Map(((attempts.data ?? []) as NonNullable<ReviewQuestion["attempt"]>[]).map((a) => [a.question_id, a]));
   const keyBy = new Map(((keys.data ?? []) as NonNullable<ReviewQuestion["key"]>[]).map((k) => [k.question_id, k]));
   return {
@@ -79,7 +86,7 @@ export default async function MockPage({ params }: { params: Promise<{ id: strin
   if (!mock.data) redirect(`/app/courses/${id}/study/${examId}`);
 
   const row = mock.data as MockPageRow;
-  const review = row.status === "submitted" ? await loadReview(supabase, row) : null;
+  const review = row.status === "submitted" ? await loadReview(supabase, row, id) : null;
 
   return (
     <div className="flex h-full min-h-0 flex-col">

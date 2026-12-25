@@ -12,6 +12,7 @@ import type { BuildState } from "@/lib/mock-client";
 import type { CoachBlock, CoachMessage, StudyPlan } from "@/lib/coach";
 import type { CoachStatus } from "@/lib/coach-stream";
 import type { TutorSource } from "@/lib/sse";
+import { sourceToCheck } from "@/lib/citations";
 import type { GradedAttempt, MockRow, PartResponse } from "@/lib/study";
 import type { CoachQuestion } from "../../../supabase/functions/_shared/coach-blocks.ts";
 
@@ -195,7 +196,7 @@ const CoachTurn = memo(function CoachTurn({
         <div className="-mt-2 -ml-1.5 flex flex-wrap items-center">
           <AnswerCheck latest={latest} busy={shared.busy} onAsk={shared.onAsk}
             text={message.segments.flatMap((segment) => segment.type === "text" ? [segment.text] : []).join(" ")}
-            onSource={message.sources[0] ? () => shared.onCite(message.localId, message.sources[0]!.n) : undefined} />
+            onSource={message.sources.length > 0 ? () => shared.onCite(message.localId, sourceToCheck(message.sources)!.n) : undefined} />
         </div>
       ) : null}
     </div>

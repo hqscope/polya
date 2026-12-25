@@ -3,6 +3,7 @@
 // tutor's MODE_RULES in prompts.ts: keep the two in step when a mode changes.
 //
 // Pure: imported by Node tests and by the Next.js /mcp route.
+import { assistantReadsKeys } from "./material-access.ts";
 import type { PolicyMode } from "./prompts.ts";
 
 export interface StudyRules {
@@ -56,6 +57,7 @@ const RULES: Record<PolicyMode, Omit<StudyRules, "mode">> = {
     how_to_help: [
       "On a problem, start with a guiding question or a hint that points at the right concept, and climb one step at a time as the student engages.",
       "Once the student has shown their own attempt at a part, you may walk through that part fully.",
+      "Use an answer key only to check the student's attempt and get answers right. Before they've shown an attempt at that problem, don't quote it, state its answers or walk through it. If they ask for the key, say that one exists and that it opens in Open and Review mode.",
       EACH_PART,
       EXPLAIN_EVERY_TIME,
       RECHECK,
@@ -112,7 +114,7 @@ export function rulesReminder(mode: PolicyMode): string {
   return `${rules.label} mode (current as of this search; the student can change it): ${rules.summary}${partRule} Explain the reasoning and cite passages by [n]; never give a bare answer.`;
 }
 
-/** Content roles withheld from retrieval under a mode (practice hides solution keys). */
+/** Content roles no assistant gets under a mode. keyIsWithheld (material-access.ts) also goes by the file's name. */
 export function excludedRolesFor(mode: PolicyMode): string[] {
-  return mode === "practice" ? ["solution_key"] : [];
+  return assistantReadsKeys(mode) ? [] : ["solution_key"];
 }

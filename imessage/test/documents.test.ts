@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { PDFDocument } from "pdf-lib";
 
-import { attachmentName, extractPage, isSendOutput, pickDocument, queryTerms, scoreTitle, type DocumentMatch } from "../agent/lib/documents.ts";
+import { attachmentName, chooseDocument, extractPage, isSendOutput, pickDocument, queryTerms, scoreTitle, type DocumentMatch, type StudentPdf } from "../agent/lib/documents.ts";
 
 const doc = (id: string, title: string): DocumentMatch => ({ id, title, storage_path: `u/${id}.pdf`, page_count: 30, course_id: "c" });
 const rows = [doc("a", "Lecture-04-Wed-Sept-2.pdf"), doc("b", "Lecture-14-Fri-Oct-2.pdf"), doc("c", "Week 2 Lab 1 Handout.pdf")];
@@ -33,6 +33,52 @@ describe("send_document matching", () => {
   it("names the attachment", () => {
     assert.equal(attachmentName("Lecture-04-Wed-Sept-2.pdf", 7), "Lecture-04-Wed-Sept-2-p7.pdf");
     assert.equal(attachmentName("Week 2 Lab 1 Handout.pdf", null), "Week-2-Lab-1-Handout.pdf");
+  });
+});
+
+describe("answer keys by text", () => {
+  const pdf = (id: string, title: string, mode: StudentPdf["mode"], extra: Partial<StudentPdf> = {}): StudentPdf => ({
+    ...doc(id, title), mode, content_role: "material", module_name: null, folder_path: null, ...extra,
+  });
+  const key = { content_role: "solution_key" };
+
+  it("never sends one in Guided or Practice, however it's asked for", () => {
+    for (const mode of ["guided", "practice"] as const) {
+      for (const course of [
+        [pdf("k", "PS4 key.pdf", mode, key)],
+        [pdf("k", "ps4_solutions.pdf", mode)],
+        [pdf("k", "ps4.pdf", mode, { folder_path: "Files/Solutions" })],
+      ]) {
+        for (const ask of ["ps4", "k"]) {
+          const result = chooseDocument(course, ask);
+          assert.equal("status" in result && result.status, "withheld", `${mode} ${course[0]!.title} ${ask}`);
+          assert.ok(!JSON.stringify(result).includes(course[0]!.title));
+        }
+      }
+    }
+  });
+
+  it("sends it in Open and Review, like the course library", () => {
+    for (const mode of ["open", "review"] as const) {
+      assert.equal((chooseDocument([pdf("k", "ps4_solutions.pdf", mode, key)], "ps4 solutions") as StudentPdf).id, "k");
+    }
+  });
+
+  it("doesn't list one among several matches", () => {
+    const course = [pdf("a", "Midterm 1 Red.pdf", "guided"), pdf("b", "Midterm 1 Blue.pdf", "guided"), pdf("k", "Midterm 1 Red key.pdf", "guided", key)];
+    const result = chooseDocument(course, "midterm 1");
+    assert.deepEqual("status" in result && result.candidates?.map((c) => c.source_id), ["a", "b"]);
+    assert.equal((chooseDocument([course[0]!, course[2]!], "midterm 1") as StudentPdf).id, "a");
+  });
+
+  it("goes by each course's own mode", () => {
+    const course = [pdf("g", "Exam solutions.pdf", "guided", key), pdf("o", "Quiz solutions.pdf", "open", key)];
+    assert.equal((chooseDocument(course, "quiz solutions") as StudentPdf).id, "o");
+    assert.equal((chooseDocument(course, "exam solutions") as { status: string }).status, "withheld");
+  });
+
+  it("says when the page doesn't exist", () => {
+    assert.equal((chooseDocument([pdf("a", "Lecture 4.pdf", "guided")], "lecture 4", 99) as { status: string }).status, "no_page");
   });
 });
 

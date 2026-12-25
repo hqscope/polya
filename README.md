@@ -63,7 +63,7 @@ Students already use AI for coursework. A general chatbot doesn't know what thei
   </tr>
   <tr>
     <td valign="top"><b>3. Help that teaches.</b> For a problem, Polya climbs one rung per turn: diagnose, hint, one guided step, a worked example of a similar problem, then the full explanation. <i>I'm stuck</i> asks for the next rung. When a course's slides teach a numbered method, Polya walks through those steps, not a generic one.</td>
-    <td valign="top"><b>4. Choose how much help.</b> Each course has a study mode. <i>Open</i> gives full answers. <i>Guided</i>, the default, holds back full solutions until the student has had a go. <i>Practice</i> never reveals an answer before the student commits one, and answer keys are withheld from the tutor. <i>Review</i> gives full worked solutions after a deadline.</td>
+    <td valign="top"><b>4. Choose how much help.</b> Each course has a study mode. <i>Open</i> gives full answers. <i>Guided</i>, the default, holds back full solutions until the student has had a go; the tutor can check work against an answer key, but the key itself stays closed. <i>Practice</i> never reveals an answer before the student commits one, and answer keys are withheld from the tutor. <i>Review</i> gives full worked solutions after a deadline.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/media/study.png" alt="Study tab: Prepare for an exam, a Midterm 2 entry in 10 days with 4 topics, and a form for a new exam with what it covers and example questions."></td>
@@ -71,7 +71,7 @@ Students already use AI for coursework. A general chatbot doesn't know what thei
   </tr>
   <tr>
     <td valign="top"><b>5. Prepare for an exam.</b> Add an exam and what it covers. Polya maps its topics from the course, writes practice questions in the instructor's style, and shows a worked solution with its sources after the student answers. Topics the student is shaky on come back, and the student can take a timed mock exam.</td>
-    <td valign="top"><b>6. Use it from Claude or ChatGPT.</b> Polya is also a connector. After the student allows access, the assistant can list their courses, read each course's study rules, and search their materials. The connector is read-only, and Practice mode still withholds answer keys.</td>
+    <td valign="top"><b>6. Use it from Claude or ChatGPT.</b> Polya is also a connector. After the student allows access, the assistant can list their courses, read each course's study rules, and search their materials. The connector is read-only, and Practice mode still withholds answer keys. In Guided, a passage from a key is marked for the assistant as for checking only.</td>
   </tr>
 </table>
 

@@ -9,6 +9,7 @@ import {
   excludedRolesFor,
   normalizeMode,
 } from "../../../supabase/functions/_shared/study-rules.ts";
+import { allowsKeys, assistantReadsKeys, canReadMaterial, keyIsClosed } from "../../../supabase/functions/_shared/material-access.ts";
 import type { PolicyMode } from "../../../supabase/functions/_shared/prompts.ts";
 import { searchFailureMessage } from "./format.ts";
 
@@ -98,14 +99,45 @@ export async function searchCourse(
   return body.results ?? [];
 }
 
-/** Longer passages than the search snippet, read under the student's RLS. */
+interface UnitRow {
+  id: string;
+  content: string;
+  source: { status: string; title: string; module_name: string | null; folder_path: string | null; content_role: string } | null;
+}
+
+/**
+ * The hits this mode lets an assistant read, with longer passages than the search snippet for the
+ * first few, and which of them come from answer keys the student can't open. Read under the
+ * student's RLS. A read that fails stops the tool: an answer key can't be told apart without it.
+ */
 export async function passagesFor(
   db: SupabaseClient,
   hits: SearchHit[],
-): Promise<Map<string, string>> {
-  const ids = hits.slice(0, PASSAGES_MAX).map((hit) => hit.unit_id);
-  if (ids.length === 0) return new Map();
-  const { data } = await db.from("polya_content_units").select("id, content").in("id", ids);
-  const rows = (data ?? []) as Array<{ id: string; content: string }>;
-  return new Map(rows.map((row) => [row.id, row.content.slice(0, PASSAGE_MAX_CHARS)]));
+  mode: PolicyMode,
+): Promise<{ open: SearchHit[]; passages: Map<string, string>; closedKeys: Set<string> }> {
+  if (hits.length === 0) return { open: [], passages: new Map(), closedKeys: new Set() };
+  const { data, error } = await db
+    .from("polya_content_units")
+    .select("id, content, source:polya_sources(status, title, module_name, folder_path, content_role)")
+    .in("id", hits.map((hit) => hit.unit_id));
+  if (error) {
+    console.error("[polya-mcp] passage read failed:", error);
+    throw new ToolError("Couldn't read those passages. Try again in a moment.");
+  }
+  const units = new Map((data as unknown as UnitRow[]).map((row) => [row.id, row]));
+  const open = hits.filter((hit) => {
+    if (allowsKeys(mode)) return true;
+    const source = units.get(hit.unit_id)?.source;
+    return source != null && (assistantReadsKeys(mode) || canReadMaterial(source, mode));
+  });
+  return {
+    open,
+    closedKeys: new Set(open.filter((hit) => keyIsClosed(units.get(hit.unit_id)?.source ?? {}, mode)).map((hit) => hit.unit_id)),
+    passages: new Map(
+      open.slice(0, PASSAGES_MAX).flatMap((hit) => {
+        const unit = units.get(hit.unit_id);
+        return unit ? [[hit.unit_id, unit.content.slice(0, PASSAGE_MAX_CHARS)] as const] : [];
+      }),
+    ),
+  };
 }

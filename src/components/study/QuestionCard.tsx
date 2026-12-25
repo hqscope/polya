@@ -178,7 +178,7 @@ export default function QuestionCard({
   }
 
   const settled = Boolean(graded) && open.length === 0;
-  const reading = graded?.sources[0];
+  const reading = graded?.sources.find((source) => !source.closed);
   const solved = (i: number) => {
     const result = graded?.results[i];
     return fixed.includes(i) || Boolean(result?.ok && result.correct);

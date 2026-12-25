@@ -48,6 +48,7 @@ import {
 } from "../_shared/ai-budget.ts";
 import { retrieve } from "../_shared/retrieval.ts";
 import { isRecordId } from "../_shared/material-focus.ts";
+import { excludedRolesFor } from "../_shared/study-rules.ts";
 import {
   CHAT_IMAGE_INPUT_CHARS,
   CHAT_IMAGES_MAX,
@@ -64,7 +65,7 @@ import {
   photoSearchInputChars,
   transcribePhotosForSearch,
 } from "../_shared/image-query.ts";
-import { buildSources, evidenceBlock, type EvidenceSource, type PolicyMode } from "../_shared/prompts.ts";
+import { buildSources, evidenceBlock, studentSources, type EvidenceSource, type PolicyMode } from "../_shared/prompts.ts";
 import { historyFetchLimit, historyWindowSize, withHistoryBreakpoint } from "../_shared/history-cache.ts";
 import { addUsage, ZERO_USAGE, type StreamUsage } from "../_shared/anthropic-stream.ts";
 import { modelChain, providerFor, teachingConfig } from "../_shared/teaching-model.ts";
@@ -331,9 +332,9 @@ async function handleTurn(request: Request, userId: string, body: CoachBody, isA
     return aiBusyResponse({ headers: corsHeaders });
   }
   const userClient = createUserClient(request);
-  const excludeRoles = context.mode === "practice" ? ["solution_key"] : [];
+  const excludeRoles = excludedRolesFor(context.mode);
   const units = await retrieve(userClient, exam.course_id, retrievalQuery, excludeRoles);
-  const sources: EvidenceSource[] = buildSources(units);
+  const sources: EvidenceSource[] = buildSources(units, context.mode);
 
   const systemBlocks = buildCoachSystemBlocks(context.courseName, context.mode, context.studyNote, {
     visuals: TEACHING.visuals ? { allowHtml: TEACHING.visualsHtml } : null,
@@ -861,7 +862,7 @@ function streamTurn(args: TurnArgs): Response {
         send("block", { block });
       };
 
-      send("sources", { sources, conversation_id: args.conversationId, policy_mode: args.mode });
+      send("sources", { sources: studentSources(sources, args.mode), conversation_id: args.conversationId, policy_mode: args.mode });
 
       const toolCtx = (): ToolContext => ({
         topics: args.context.topics.map((t, i) => ({ n: i + 1, id: t.id, title: t.title })),
@@ -1106,9 +1107,9 @@ async function execute(input: ToolInput, args: TurnArgs, sources: EvidenceSource
       const fresh = units.filter((u) => !seen.has(u.unit_id));
       if (fresh.length === 0) return { ok: true, content: "No further course passages matched." };
       const offset = sources.length;
-      const added = buildSources(fresh).map((s) => ({ ...s, n: s.n + offset }));
+      const added = buildSources(fresh, args.mode).map((s) => ({ ...s, n: s.n + offset }));
       sources.push(...added);
-      hooks.send("sources", { sources, conversation_id: args.conversationId, policy_mode: args.mode });
+      hooks.send("sources", { sources: studentSources(sources, args.mode), conversation_id: args.conversationId, policy_mode: args.mode });
       return { ok: true, content: evidenceBlock(added, fresh) };
     }
 
@@ -1132,7 +1133,7 @@ async function execute(input: ToolInput, args: TurnArgs, sources: EvidenceSource
           conversation_id: args.conversationId,
           stem: question.stem,
           parts: question.parts,
-          sources,
+          sources: studentSources(sources, args.mode),
           model: hooks.model,
         })
         .select("id")
@@ -1286,7 +1287,7 @@ async function persist(
         role: "assistant",
         content,
         blocks: segments,
-        sources,
+        sources: studentSources(sources, args.mode),
         policy_mode: args.mode,
         model,
         usage,

@@ -17,4 +17,6 @@ export interface RetrievedUnit {
   title: string | null;
   content: string;
   score: number;
+  /** From an answer key, by its tag or its file's name. Set by expand (retrieval.ts). */
+  is_key?: boolean;
 }

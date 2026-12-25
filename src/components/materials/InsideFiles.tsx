@@ -4,15 +4,24 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
-import { searchOtherCourses, searchPassages, type CourseFileHit, type PassageHit } from "@/lib/material-data";
+import type { CourseFileHit, PassageHit } from "@/lib/material-data";
 import { canReadMaterial, type Material } from "@/lib/materials";
-import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
+
+async function findInFiles<T>(courseId: string, search: { query: string; other?: boolean }, signal: AbortSignal): Promise<T> {
+  const response = await fetch(`/app/courses/${courseId}/materials/find`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(search),
+    signal,
+  });
+  if (!response.ok) throw new Error("search-unavailable");
+  return (await response.json()) as T;
+}
 
 const rowStyle = "flex w-full min-w-0 items-center gap-3 px-3 py-3 text-left hover:bg-rail sm:px-4";
 
 /** Passages that mention what was searched for, across the files the student can open. */
-export default function InsideFiles({ userId, courseId, query, allowed, open }: {
-  userId: string;
+export default function InsideFiles({ courseId, query, allowed, open }: {
   courseId: string;
   query: string;
   /** Files the library's other filters leave in. */
@@ -25,7 +34,7 @@ export default function InsideFiles({ userId, courseId, query, allowed, open }: 
   useEffect(() => {
     const abort = new AbortController();
     const timer = setTimeout(() => {
-      searchPassages(createBrowserSupabaseClient(), { userId, courseId, query, signal: abort.signal }).then(
+      findInFiles<{ mode: string; hits: PassageHit[] }>(courseId, { query }, abort.signal).then(
         (result) => { if (!abort.signal.aborted) setFound({ query, version, ...result }); },
         () => { if (!abort.signal.aborted) setFound({ query, version, mode: "", hits: null }); },
       );
@@ -34,7 +43,7 @@ export default function InsideFiles({ userId, courseId, query, allowed, open }: 
       clearTimeout(timer);
       abort.abort();
     };
-  }, [userId, courseId, query, version]);
+  }, [courseId, query, version]);
 
   const current = found?.query === query && found.version === version ? found : null;
   const hits = current?.hits?.filter((hit) => {
@@ -78,7 +87,7 @@ export default function InsideFiles({ userId, courseId, query, allowed, open }: 
 }
 
 /** Files in the student's other courses that match, by name or by what's in them. */
-export function OtherCourseFiles({ userId, courseId, query }: { userId: string; courseId: string; query: string }) {
+export function OtherCourseFiles({ courseId, query }: { courseId: string; query: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [version, setVersion] = useState(0);
   const [found, setFound] = useState<{ query: string; version: number; hits: CourseFileHit[] | null } | null>(null);
@@ -87,7 +96,7 @@ export function OtherCourseFiles({ userId, courseId, query }: { userId: string; 
     const abort = new AbortController();
     // Later than this course's own results: it asks once for every other course.
     const timer = setTimeout(() => {
-      searchOtherCourses(createBrowserSupabaseClient(), { userId, courseId, query, signal: abort.signal }).then(
+      findInFiles<CourseFileHit[]>(courseId, { query, other: true }, abort.signal).then(
         (hits) => { if (!abort.signal.aborted) setFound({ query, version, hits }); },
         () => { if (!abort.signal.aborted) setFound({ query, version, hits: null }); },
       );
@@ -96,7 +105,7 @@ export function OtherCourseFiles({ userId, courseId, query }: { userId: string; 
       clearTimeout(timer);
       abort.abort();
     };
-  }, [userId, courseId, query, version]);
+  }, [courseId, query, version]);
 
   const current = found?.query === query ? found : null;
   const retrying = current?.version !== version;

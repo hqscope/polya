@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import QuestionCard from "@/components/study/QuestionCard";
+import { questionSources } from "@/components/study/question-sources";
 import { gradedFromRows, type AttemptForCard } from "@/lib/coach";
 import type { PracticeItem } from "@/lib/practice-set";
 import type { TutorSource } from "@/lib/sse";
@@ -24,15 +25,15 @@ export default function PastAttempt({ courseId, item, onOpenSource }: {
     const abort = new AbortController();
     async function load(): Promise<Card> {
       const db = createBrowserSupabaseClient();
-      const [attempts, keys, question] = await Promise.all([
+      const [attempts, keys, sources] = await Promise.all([
         db.from("polya_practice_attempts").select("question_id, responses, results, score, all_correct, created_at")
           .eq("question_id", item.id).order("created_at", { ascending: false }).limit(1).abortSignal(abort.signal),
         db.from("polya_practice_keys").select("question_id, answers, explanation").eq("question_id", item.id).abortSignal(abort.signal),
-        db.from("polya_practice_questions").select("sources").eq("id", item.id).abortSignal(abort.signal).maybeSingle(),
+        questionSources(item.id),
       ]);
-      if (attempts.error || keys.error || question.error) throw new Error("attempt-unavailable");
+      if (attempts.error || keys.error || !sources) throw new Error("attempt-unavailable");
       const found = gradedFromRows(attempts.data as AttemptForCard[], keys.data,
-        () => (question.data?.sources ?? []) as TutorSource[]).get(item.id);
+        () => sources).get(item.id);
       if (!found) throw new Error("attempt-unavailable");
       return found;
     }

@@ -4,6 +4,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
+import { assistantReadsKeys } from "../../../supabase/functions/_shared/material-access.ts";
 import {
   getCourse,
   getMode,
@@ -14,6 +15,7 @@ import {
   userClient,
 } from "./data";
 import {
+  courseLine,
   rulesText,
   searchText,
   toCourseSummary,
@@ -88,11 +90,10 @@ export function buildServer(accessToken: string): McpServer {
     },
     async () => {
       try {
-        const courses = (await listCourses(db)).map(toCourseSummary);
+        const rows = await listCourses(db);
+        const courses = rows.map(toCourseSummary);
         const text = courses.length
-          ? courses
-              .map((c) => `${c.name}${c.term ? ` (${c.term})` : ""}${c.ready ? "" : " - still loading"}: ${c.course}`)
-              .join("\n")
+          ? rows.map(courseLine).join("\n")
           : "No courses yet. The student can add one at askpolya.com.";
         return { content: [{ type: "text", text }], structuredContent: { courses } };
       } catch (error) {
@@ -127,7 +128,7 @@ export function buildServer(accessToken: string): McpServer {
     {
       title: "Search course materials",
       description:
-        "Searches one of the student's courses (readings, slides, pages, lecture transcripts) and returns numbered passages, each with where it came from. The course's study mode is applied: in Practice mode, answer keys are never returned.",
+        "Searches one of the student's courses (readings, slides, pages, lecture transcripts) and returns numbered passages, each with where it came from. The course's study mode is applied: in Practice mode, answer keys are never returned; in Guided mode, a passage from an answer key is marked for checking the student's work only, and must not be quoted or walked through before they've tried.",
       inputSchema: {
         course: courseInput,
         query: z.string().min(1).max(2000).describe("What to look for, in a few words or a question."),
@@ -147,8 +148,9 @@ export function buildServer(accessToken: string): McpServer {
         const row = await getCourse(db, course);
         const mode = await getMode(db, row.id);
         const hits = await searchCourse(accessToken, row.id, query, mode);
-        const result = toSearchResult(row, mode, hits, await passagesFor(db, hits));
-        return { content: [{ type: "text", text: searchText(result) }], structuredContent: { ...result } };
+        const { open, passages, closedKeys } = await passagesFor(db, hits, mode);
+        const result = toSearchResult(row, mode, open, passages, closedKeys);
+        return { content: [{ type: "text", text: searchText(result, row.import_status, !assistantReadsKeys(mode)) }], structuredContent: { ...result } };
       } catch (error) {
         return toolError(error);
       }

@@ -5,7 +5,10 @@ import { randomBytes } from "node:crypto";
 import { after, beforeEach, describe, it } from "node:test";
 
 import { clearGradescopeCache } from "../agent/lib/gradescope/store.ts";
-import { loadStudentAssignments, loadStudentReminderData } from "../agent/lib/reminders-db.ts";
+import { clearDueReminders } from "../agent/lib/check-ins-db.ts";
+import { selectCheckIns } from "../agent/lib/check-ins.ts";
+import { loadStudentAssignments, loadStudentReminderData, clearSnooze, saveMarks } from "../agent/lib/reminders-db.ts";
+import { checkInLink } from "./check-in-link.ts";
 import { seal } from "../agent/lib/secret-box.ts";
 
 process.env.POLYA_SUPABASE_URL = "https://db.test";
@@ -69,6 +72,11 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     for (const row of found()) Object.assign(row, patch);
     return new Response(null, { status: 204 });
   }
+  if (req.method === "DELETE") {
+    const gone = new Set(found());
+    tables.set(table, rows.filter((row) => !gone.has(row)));
+    return new Response(null, { status: 204 });
+  }
   if (req.method === "POST") {
     for (const row of [(await req.json()) as Row | Row[]].flat()) {
       if (!rows.some((r) => r.user_id === row.user_id && r.item_key === row.item_key && r.kind === row.kind)) {
@@ -112,6 +120,50 @@ async function run(): Promise<string[]> {
     .map((a) => `${a.score ? "graded" : "new"} ${a.title}`)
     .sort();
 }
+
+describe("a reminder the student asked for", () => {
+  const HOUR = 3_600_000;
+  const link = checkInLink({ userId: STUDENT, threadId: "imessage:thread", quietStart: 0, quietEnd: 0 });
+  async function texted(now: Date): Promise<string[]> {
+    const { assignments, sent } = await loadStudentReminderData(STUDENT, now);
+    return (selectCheckIns({ links: [link], assignments, sent, now })[0]?.items ?? []).map((item) => `${item.title} ${item.kind}`);
+  }
+  const hw8 = (due: string) => {
+    tables.set("polya_gradescope_connections", []);
+    tables.set("polya_sources", [
+      { id: HW8, user_id: STUDENT, course_id: COURSE, origin: "canvas_assignment", title: "Homework 8", due_at: due, created_at: inDays(-20) },
+    ]);
+  };
+
+  it("comes for work due next week", async () => {
+    hw8(inDays(7));
+    const until = new Date(Date.now() + 2 * HOUR);
+    await saveMarks(STUDENT, [`canvas:${HW8}`], "snoozed", until);
+    assert.deepEqual(await texted(new Date(until.getTime() - HOUR)), []);
+    assert.deepEqual(await texted(new Date(until.getTime() + 60_000)), ["Homework 8 due_soon"]);
+  });
+
+  it("doesn't come once it's cancelled, and a finished mark stays", async () => {
+    hw8(inDays(7));
+    const until = new Date(Date.now() + HOUR);
+    await saveMarks(STUDENT, [`canvas:${HW8}`], "snoozed", until);
+    await saveMarks(STUDENT, ["canvas:done"], "done", null);
+    await clearSnooze(STUDENT, [`canvas:${HW8}`, "canvas:done"]);
+    assert.deepEqual(await texted(new Date(until.getTime() + 60_000)), []);
+    assert.deepEqual(tables.get("polya_imessage_assignment_marks")?.map((r) => r.item_key), ["canvas:done"]);
+  });
+
+  it("comes again after the same kind of text already went out, and leaves other rows alone", async () => {
+    hw8(inDays(1.5));
+    const row = (id: number, item_key: string, kind: string) => ({ id, user_id: STUDENT, item_key, kind, sent_at: new Date(Date.now() - HOUR).toISOString() });
+    tables.set("polya_imessage_reminders", [row(1, `canvas:${HW8}`, "due_soon"), row(2, `canvas:${HW8}`, "new_assignment"), row(3, "canvas:other", "due_soon")]);
+    const until = new Date(Date.now() + HOUR);
+    await saveMarks(STUDENT, [`canvas:${HW8}`], "snoozed", until);
+    await clearDueReminders(STUDENT, [`canvas:${HW8}`]);
+    assert.deepEqual(tables.get("polya_imessage_reminders")?.map((r) => r.id), [2, 3]);
+    assert.deepEqual(await texted(new Date(until.getTime() + 60_000)), ["Homework 8 due_soon"]);
+  });
+});
 
 describe("Gradescope baseline, course by course", () => {
   it("gives a course that failed on the first run its baseline when it loads", async () => {

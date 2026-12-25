@@ -89,12 +89,12 @@ describe("planReconnectNotices", () => {
     assert.deepEqual(plan({ canvas: "broken" }), { send: ["canvas"], clear: [] });
   });
 
-  it("waits 24 hours between texts while it stays broken", () => {
-    assert.deepEqual(plan({ gradescope: "broken" }, [{ service: "gradescope", textedAt: hoursAgo(23.9) }]).send, []);
-    assert.deepEqual(plan({ gradescope: "broken" }, [{ service: "gradescope", textedAt: hoursAgo(24) }]).send, ["gradescope"]);
+  it("waits a week between texts while it stays broken", () => {
+    assert.deepEqual(plan({ gradescope: "broken" }, [{ service: "gradescope", textedAt: hoursAgo(7 * 24 - 0.1) }]).send, []);
+    assert.deepEqual(plan({ gradescope: "broken" }, [{ service: "gradescope", textedAt: hoursAgo(7 * 24) }]).send, ["gradescope"]);
   });
 
-  it("keeps each service's 24 hours separate", () => {
+  it("keeps each service's week separate", () => {
     const notices: ReconnectNotice[] = [{ service: "gradescope", textedAt: hoursAgo(2) }];
     assert.deepEqual(plan({ gradescope: "broken", canvas: "broken" }, notices).send, ["canvas"]);
   });
@@ -195,7 +195,7 @@ describe("processReconnectNotices", () => {
     assert.match(f.sent[0]?.message ?? "", /Gradescope[\s\S]+Canvas/);
   });
 
-  it("doesn't text again within 24 hours, and claims a stale notice as an update", async () => {
+  it("doesn't text again within a week, and claims a stale notice as an update", async () => {
     const recent = fake({
       health: { [STUDENT]: { gradescope: "broken" } },
       notices: { [STUDENT]: [{ service: "gradescope", textedAt: hoursAgo(5) }] },
@@ -206,7 +206,7 @@ describe("processReconnectNotices", () => {
 
     const stale = fake({
       health: { [STUDENT]: { gradescope: "broken" } },
-      notices: { [STUDENT]: [{ service: "gradescope", textedAt: hoursAgo(25) }] },
+      notices: { [STUDENT]: [{ service: "gradescope", textedAt: hoursAgo(7 * 24 + 1) }] },
     });
     await processReconnectNotices(stale.deps, NOW, APP);
     assert.deepEqual(stale.claims, [{ userId: STUDENT, service: "gradescope", hadNotice: true }]);

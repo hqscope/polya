@@ -12,7 +12,18 @@ import {
   isDirectThreadId,
   linkMessage,
   linkPendingMessage,
-  shouldIssueCode,
+  linkReply,
+  conversationLostMessage,
+  helpLinkedMessage,
+  helpUnlinkedMessage,
+  mayTextFirst,
+  newlyLinkedContext,
+  stopFailedMessage,
+  stoppedMessage,
+  stoppedUnlinkedMessage,
+  textCommand,
+  turnFailedMessage,
+  writingQuestionMessage,
   unavailableMessage,
 } from "../agent/lib/inbound.ts";
 import { MAX_OPEN_CODES_PER_HANDLE } from "../agent/lib/link.ts";
@@ -79,11 +90,34 @@ describe("decideLink", () => {
   });
 });
 
-describe("shouldIssueCode", () => {
+describe("linkReply", () => {
+  const NOW = new Date("2026-12-24T07:00:00Z");
+  const ago = (seconds: number) => new Date(NOW.getTime() - seconds * 1000);
+
   it("stops minting codes once a handle holds enough live ones", () => {
-    assert.equal(shouldIssueCode(0), true);
-    assert.equal(shouldIssueCode(MAX_OPEN_CODES_PER_HANDLE - 1), true);
-    assert.equal(shouldIssueCode(MAX_OPEN_CODES_PER_HANDLE), false);
+    const open = (count: number) => Array.from({ length: count }, () => ago(300));
+    assert.equal(linkReply([], NOW), "send");
+    assert.equal(linkReply(open(MAX_OPEN_CODES_PER_HANDLE - 1), NOW), "send");
+    assert.equal(linkReply(open(MAX_OPEN_CODES_PER_HANDLE), NOW), "pending");
+  });
+
+  it("sends one link for several texts in a row", () => {
+    assert.equal(linkReply([ago(5)], NOW), "quiet");
+    assert.equal(linkReply([ago(300), ago(59)], NOW), "quiet");
+    assert.equal(linkReply([ago(61)], NOW), "send");
+  });
+});
+
+describe("textCommand", () => {
+  it("reads STOP and HELP sent on their own", () => {
+    for (const text of ["STOP", " stop. ", "Stop all", "UNSUBSCRIBE", "CANCEL", "End", "quit", "REVOKE", "OPT-OUT", "\"STOP\"", "“Stop”", "STOP 🛑", "please stop", "stop texting me!!"]) assert.equal(textCommand(text), "stop", text);
+    for (const text of ["HELP", "help!", "Info"]) assert.equal(textCommand(text), "help", text);
+  });
+
+  it("leaves sentences to the tutor", () => {
+    for (const text of ["stop giving me hints", "help me with 3b", "when does the reaction stop?", "stop?", "cancel the reminder for hw 7", "end of chapter 3", "stop codon", "quit rate law", "help me", "", undefined]) {
+      assert.equal(textCommand(text), null, text);
+    }
   });
 });
 
@@ -116,7 +150,8 @@ describe("fixed replies", () => {
 
   it("puts the link in the link message and keeps all copy plain", () => {
     const url = "https://askpolya.com/connect/imessage?code=abc";
-    const messages = [linkMessage(url), linkPendingMessage(), capReachedMessage(5, "askpolya.com"), unavailableMessage()];
+    const messages = [linkMessage(url), linkPendingMessage(), capReachedMessage(5, "askpolya.com"), unavailableMessage(),
+      stoppedMessage(), stoppedUnlinkedMessage(), helpUnlinkedMessage("askpolya.com"), helpLinkedMessage("askpolya.com"), stopFailedMessage(), turnFailedMessage(), conversationLostMessage(), writingQuestionMessage()];
     assert.ok(messages[0]?.includes(url));
     assert.ok(messages[0]?.includes("15 minutes"));
     for (const message of messages) {
@@ -134,4 +169,23 @@ describe("fixed replies", () => {
     assert.equal(hostOf("https://askpolya.com/"), "askpolya.com");
     assert.equal(hostOf("http://localhost:3000"), "localhost:3000");
   });
+});
+
+describe("mayTextFirst", () => {
+  const link = (over: object = {}) => ({ thread_id: "any;-;a", check_ins_enabled: true, ...over });
+
+  it("holds a reminder already on its way once they stop, unlink or move numbers", () => {
+    assert.equal(mayTextFirst(link(), "any;-;a", "polya-check-ins"), true);
+    assert.equal(mayTextFirst(link({ check_ins_enabled: false }), "any;-;a", "polya-check-ins"), false);
+    assert.equal(mayTextFirst(null, "any;-;a", "polya-check-ins"), false);
+    assert.equal(mayTextFirst(link({ thread_id: null }), "any;-;a", "polya-exams"), false);
+    assert.equal(mayTextFirst(link({ thread_id: "any;-;b" }), "any;-;a", "polya-plans"), false);
+  });
+
+  it("lets the team's own fix texts through without check-ins, never to another thread", () => {
+    assert.equal(mayTextFirst(link({ check_ins_enabled: false }), "any;-;a", "polya-fixes"), true);
+    assert.equal(mayTextFirst(null, "any;-;a", "polya-fixes"), false);
+  });
+
+  it("tells the model not to use what came before a number was connected", () => assert.match(newlyLinkedContext(), /different person/));
 });

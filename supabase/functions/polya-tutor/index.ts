@@ -49,9 +49,11 @@ import {
 import { expand, searchCourse, type RetrievedUnit } from "../_shared/retrieval.ts";
 import { retrieveMaterial } from "../_shared/focused-retrieval.ts";
 import { parseFocus } from "../_shared/material-focus.ts";
+import { excludedRolesFor } from "../_shared/study-rules.ts";
 import { historyFetchLimit, historyWindowSize, withHistoryBreakpoint } from "../_shared/history-cache.ts";
 import {
   buildSources,
+  studentSources,
   buildSystemBlocks,
   buildUserTurn,
   classifyIntent,
@@ -317,11 +319,11 @@ Deno.serve(async (request: Request): Promise<Response> => {
     })),
   );
 
-  // Intent + retrieval (practice mode hides solution keys). A mastery-answer
+  // Intent + retrieval (without solution keys in Practice). A mastery-answer
   // turn retrieves on the check question — that's what the evidence must judge
   // the attempt against. A photo's text joins the typed message for both.
   const intent = classifyIntent(message || transcript, body.attempt);
-  const excludeRoles = mode === "practice" ? ["solution_key"] : [];
+  const excludeRoles = excludedRolesFor(mode);
   // A photo with no text that couldn't be read still needs something to search on.
   const retrievalQuery = mastery?.phase === "answer" ? mastery.question : searchText(message, transcript) || courseName;
   // A new conversation is created only once there is something to answer from.
@@ -340,7 +342,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       503,
     );
   }
-  const sources = buildSources(units);
+  const sources = buildSources(units, mode);
 
   // Prompt assembly.
   const systemBlocks = buildSystemBlocks(courseName, mode, studyNote, {
@@ -482,7 +484,7 @@ function streamTutor(args: StreamArgs): Response {
     async start(controller) {
       controller.enqueue(
         sse("sources", {
-          sources: args.sources,
+          sources: studentSources(args.sources, args.mode),
           conversation_id: args.conversationId,
           policy_mode: args.mode,
           // Shape only. The window itself is a recording of a room and is never
@@ -691,7 +693,7 @@ async function persistMastery(
           conversation_id: args.conversationId,
           concept: args.mastery.concept,
           question: displayText,
-          sources: args.sources,
+          sources: studentSources(args.sources, args.mode),
           status: "asked",
         })
         .select("id")
@@ -742,7 +744,7 @@ async function persist(
         conversation_id: args.conversationId,
         role: "assistant",
         content: assistantText,
-        sources: args.sources,
+        sources: studentSources(args.sources, args.mode),
         policy_mode: args.mode,
         model: answeredBy,
         usage,

@@ -40,7 +40,7 @@ export async function loadReconnectNotices(userId: string): Promise<ReconnectNot
 /**
  * Claims a notice before it's sent. With no earlier row, inserts one (a unique violation means an
  * overlapping run won). With an earlier row, moves texted_at to now only while it's still at least
- * 24 hours old, so of two overlapping runs only one updates it.
+ * a week old, so of two overlapping runs only one updates it.
  */
 export async function claimReconnectNotice(
   userId: string,

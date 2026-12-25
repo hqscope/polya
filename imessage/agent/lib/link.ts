@@ -14,6 +14,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export const LINK_CODE_TTL_MS = 15 * 60 * 1000;
 /** Fresh codes one handle may hold at once. Past this, the sender is pointed at the last link. */
 export const MAX_OPEN_CODES_PER_HANDLE = 3;
+/** Texts this soon after a link was sent are the same hello, not a request for another link. */
+export const LINK_BURST_MS = 60 * 1000;
 
 const CODE_BYTES = 24; // 192 bits -> 32 base64url characters
 
@@ -114,16 +116,16 @@ export async function deleteLink(db: SupabaseClient, userId: string): Promise<bo
   return Array.isArray(data) && data.length > 0;
 }
 
-/** Codes for this handle that are still unused and unexpired. */
-export async function countOpenCodes(db: SupabaseClient, handle: string, now: Date): Promise<number> {
-  const { count, error } = await db
+/** When each of this handle's still unused and unexpired codes was made. */
+export async function openCodeTimes(db: SupabaseClient, handle: string, now: Date): Promise<Date[]> {
+  const { data, error } = await db
     .from("polya_imessage_link_codes")
-    .select("code_hash", { count: "exact", head: true })
+    .select("created_at")
     .eq("handle", handle)
     .is("used_at", null)
     .gt("expires_at", now.toISOString());
-  if (error) throw new Error(`code count failed: ${error.message}`);
-  return count ?? 0;
+  if (error) throw new Error(`open code lookup failed: ${error.message}`);
+  return (data ?? []).map((row) => new Date(row.created_at as string));
 }
 
 /**

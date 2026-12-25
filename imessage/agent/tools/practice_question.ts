@@ -16,7 +16,7 @@ import {
   type UpcomingExam,
 } from "../lib/exams-db.ts";
 import { findLinkByUser } from "../lib/link.ts";
-import { matchTopics, questionView, type PracticeQuestion, type PublicPart } from "../lib/practice.ts";
+import { matchTopics, questionView, type PracticeQuestion, type PublicPart, WRITING_QUESTION } from "../lib/practice.ts";
 import { callStudy, StudyApiError } from "../lib/study-api.ts";
 import { pickNext } from "../lib/study-progress.ts";
 import { requireStudentId } from "../lib/student.ts";
@@ -43,51 +43,58 @@ export default defineTool({
       .describe("question_ids already shown in this conversation that the student skipped or wants to move past."),
   }),
   label: { start: () => "Finding a practice question" },
-  async execute({ exam_id, topic, skip_question_ids }, ctx) {
+  async *execute({ exam_id, topic, skip_question_ids }, ctx) {
     const userId = requireStudentId(ctx.session.auth);
     const now = new Date();
 
     let exam: UpcomingExam | null;
     if (exam_id) {
       exam = await findStudentExam(userId, exam_id);
-      if (!exam) return { question: null, reason: "That exam isn't in the student's Polya account. Call exam_prep to list their exams." };
+      if (!exam) {
+        yield { question: null, reason: "That exam isn't in the student's Polya account. Call exam_prep to list their exams." };
+        return;
+      }
     } else {
       const link = await findLinkByUser(serviceDb(), userId);
       const upcoming = await loadUpcomingExams(userId, now, safeTimeZone(link?.timezone));
       if (upcoming.length === 0) {
-        return {
+        yield {
           question: null,
           reason: "The student has no upcoming exams in Study. They can add one on askpolya.com (open a course, then Study).",
         };
+        return;
       }
       if (upcoming.length > 1) {
-        return {
+        yield {
           question: null,
           reason: "The student has several upcoming exams. Ask which one, then call again with its exam_id.",
           exams: upcoming.slice(0, 5).map((e) => ({ exam_id: e.examId, exam: e.title, course: e.courseName, date: e.examDate })),
         };
+        return;
       }
       exam = upcoming[0]!;
     }
 
     const topics = await loadExamTopics(userId, exam.examId);
     if (topics.length === 0) {
-      return {
+      yield {
         question: null,
         reason: "This exam has no topics yet. The student can have Polya suggest them on the exam's study page.",
         study_page: studyPage(exam),
       };
+      return;
     }
 
     let topicId: string | null = null;
     if (topic?.trim()) {
       const matches = matchTopics(topics, topic);
       if (matches.length !== 1) {
-        return {
+        yield {
           question: null,
           reason: matches.length === 0 ? "No topic on this exam matches. Ask which of these they meant." : "Several topics match. Ask which one.",
           topics: (matches.length === 0 ? topics : matches).map((t) => t.title),
         };
+        return;
       }
       topicId = matches[0]!.id;
     }
@@ -100,13 +107,17 @@ export default defineTool({
     // Questions waiting in an unfinished mock exam are never served early.
     const skip = new Set([...reserved, ...(skip_question_ids ?? [])]);
     const step = pickNext({ topics, questions, attempts, now: now.getTime(), topicId, skip });
-    if (step.kind === "none") return { question: null, reason: "There's nothing to practice on that topic yet." };
+    if (step.kind === "none") {
+      yield { question: null, reason: "There's nothing to practice on that topic yet." };
+      return;
+    }
 
     let question: PracticeQuestion | null = null;
     let servedTopicId: string = step.topicId;
     if (step.kind === "question") {
       question = await loadPracticeQuestion(userId, step.questionId);
     } else {
+      yield WRITING_QUESTION;
       try {
         const written = await callStudy<{ questions: WrittenQuestion[] }>(userId, {
           action: "generate_questions",
@@ -120,18 +131,20 @@ export default defineTool({
         }
       } catch (error) {
         if (!(error instanceof StudyApiError)) throw error;
-        return { question: null, reason: writeFailureReason(error) };
+        yield { question: null, reason: writeFailureReason(error) };
+        return;
       }
     }
     if (!question) {
-      return {
+      yield {
         question: null,
         reason: "Polya couldn't write a question it was sure of for this topic. Offer another topic, or try again later.",
       };
+      return;
     }
 
     const topicTitle = topics.find((t) => t.id === servedTopicId)?.title ?? null;
-    return { exam_id: exam.examId, exam: exam.title, ...questionView(question, topicTitle) };
+    yield { exam_id: exam.examId, exam: exam.title, ...questionView(question, topicTitle) };
   },
 });
 

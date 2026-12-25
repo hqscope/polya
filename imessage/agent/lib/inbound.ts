@@ -1,6 +1,6 @@
 // What the iMessage channel does with one inbound message, as pure decisions plus the few
 // fixed replies it sends without the model. channels/photon.ts does the I/O around these.
-import { MAX_OPEN_CODES_PER_HANDLE, type LinkRow } from "./link.ts";
+import { LINK_BURST_MS, MAX_OPEN_CODES_PER_HANDLE, type LinkRow } from "./link.ts";
 import { normalizeHandle } from "./handles.ts";
 
 export const DEFAULT_DAILY_REPLY_CAP = 60;
@@ -55,9 +55,39 @@ export function decideLink(link: Pick<LinkRow, "user_id" | "thread_id" | "timezo
   };
 }
 
-/** A new code unless the handle already holds enough live ones (stops a texting loop from minting codes). */
-export function shouldIssueCode(openCodes: number): boolean {
-  return openCodes < MAX_OPEN_CODES_PER_HANDLE;
+export type LinkReply = "send" | "quiet" | "pending";
+
+/**
+ * What an unlinked sender gets, from when their live codes were made. Several texts in a row
+ * ("hi", "you there?") get one link, and a texting loop can't keep minting codes.
+ */
+export function linkReply(openedAt: readonly Date[], now: Date): LinkReply {
+  if (openedAt.some((at) => now.getTime() - at.getTime() < LINK_BURST_MS)) return "quiet";
+  return openedAt.length < MAX_OPEN_CODES_PER_HANDLE ? "send" : "pending";
+}
+
+export type TextCommand = "stop" | "help";
+
+/** The opt-out words US carriers require (CTIA), and the ways people really say it. */
+const STOP_WORDS = new Set([
+  "stop", "stop all", "stopall", "unsubscribe", "cancel", "end", "quit", "revoke", "optout", "opt out",
+  "please stop", "stop please", "stop texting", "stop texting me", "stop messaging me", "please stop texting me", "stop reminders", "stop the reminders",
+]);
+
+/** The words phones and carriers teach people to text, sent on their own. */
+export function textCommand(text: string | undefined): TextCommand | null {
+  const word = (text ?? "").toLowerCase().replace(/[^\p{L}\p{N}?]+/gu, " ").trim();
+  if (STOP_WORDS.has(word)) return "stop";
+  return word === "help" || word === "info" ? "help" : null;
+}
+
+/**
+ * Whether a text Polya started may still go out. The loop picks its students up to a few minutes
+ * before the text is written, and a STOP, an unlink or a new number can come in between. Texts to
+ * Scope's own team about fixes (channels/fixes.ts) don't follow the check-in setting.
+ */
+export function mayTextFirst(link: Pick<LinkRow, "thread_id" | "check_ins_enabled"> | null, threadId: string, authenticator: string | undefined): boolean {
+  return link?.thread_id === threadId && (link.check_ins_enabled || authenticator === "polya-fixes");
 }
 
 /** POLYA_IMESSAGE_DAILY_REPLY_CAP as a positive integer, else the default. */
@@ -86,11 +116,50 @@ export function capDecision(total: number | null, cap: number): CapDecision {
 // ---------------------------------------------------------------------------
 
 export function linkMessage(url: string): string {
-  return `Hi, I'm Polya, an AI tutor for your courses. To get started, connect this number to your Polya account: ${url}\n\nThe link works for 15 minutes.`;
+  return `Hi, I'm Polya, an AI tutor for your courses. To get started, connect this number to your Polya account: ${url}\n\nThe link works for 15 minutes. Once you're connected, send your question here.`;
 }
 
 export function linkPendingMessage(): string {
-  return "I just sent you a link to connect this number to Polya. Open it to finish, or text me again in 15 minutes for a new one.";
+  return "Use the newest link above to connect this number to Polya. If it has expired, text me again in 15 minutes for a new one.";
+}
+
+export function stoppedMessage(): string {
+  return 'Okay, I won\'t text you first anymore. You can still text me any time and I\'ll answer. To get reminders again, text "turn check-ins back on".';
+}
+
+export function stopFailedMessage(): string {
+  return "I couldn't turn off my texts just now. Text STOP again in a few minutes.";
+}
+
+export function helpLinkedMessage(appHost: string): string {
+  return `I'm Polya, an AI tutor for your courses. Text me a question, a photo of a problem, or "what's due this week". Text STOP and I won't text you first anymore. There's more at ${appHost}.`;
+}
+
+/** Told to the model on the first text after a number is connected, in case it was someone else's. */
+export function newlyLinkedContext(): string {
+  return "This number was just connected to this Polya account. Anything earlier in this conversation may be from a different person: don't use it, mention it, or repeat it, and look up courses and assignments again.";
+}
+
+export function stoppedUnlinkedMessage(): string {
+  return "Okay. This number isn't connected to Polya, so you won't get texts from me unless you text first.";
+}
+
+export function helpUnlinkedMessage(appHost: string): string {
+  return `I'm Polya, an AI tutor for your courses. Text me anything else and I'll send a link to connect this number to your Polya account. I only text people who text me first or connect their number. There's more at ${appHost}.`;
+}
+
+/** The reply to the student's own message failed, and the conversation can go on. */
+export function turnFailedMessage(): string {
+  return "Something went wrong and I couldn't answer that. Send it again in a minute.";
+}
+
+/** The conversation itself ended; the next text starts a new one with no memory of this one. */
+export function conversationLostMessage(): string {
+  return "Something went wrong and I lost my place in our conversation. Text me again and tell me what you're working on, with the problem if there is one.";
+}
+
+export function writingQuestionMessage(): string {
+  return "Writing you a new question. This can take a minute or two.";
 }
 
 export function capReachedMessage(hoursUntilReset: number, appHost: string): string {

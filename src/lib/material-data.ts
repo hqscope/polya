@@ -139,7 +139,7 @@ type FoundUnit = Omit<MaterialUnit, "id"> & {
 
 /**
  * Best matches first, under the study mode set now: it can have changed on this
- * page or in another tab. The caller still leaves out files that mode hides.
+ * page or in another tab. Files that mode closes are left out here, by name as well as by tag.
  */
 export async function searchPassages(db: SupabaseClient, { userId, courseId, query, signal }: {
   userId: string; courseId: string; query: string; signal: AbortSignal;
@@ -148,7 +148,13 @@ export async function searchPassages(db: SupabaseClient, { userId, courseId, que
     .eq("course_id", courseId).eq("user_id", userId).abortSignal(signal).maybeSingle();
   if (policy.error) throw new Error("search-unavailable");
   const mode: string = policy.data?.mode ?? "guided";
-  return { mode, hits: await passagesUnder(db, mode, { courseId, query, signal }) };
+  const hits = await passagesUnder(db, mode, { courseId, query, signal });
+  const files = await Promise.all(batches([...new Set(hits.map((hit) => hit.sourceId))]).map((ids) =>
+    db.from("polya_sources").select(FIELDS).eq("course_id", courseId).eq("user_id", userId).in("id", ids).abortSignal(signal)));
+  if (files.some((read) => read.error)) throw new Error("search-unavailable");
+  const open = new Set(files.flatMap((read) => (read.data ?? []) as unknown as Material[])
+    .filter((file) => canReadMaterial(file, mode)).map((file) => file.id));
+  return { mode, hits: hits.filter((hit) => open.has(hit.sourceId)) };
 }
 
 async function passagesUnder(db: SupabaseClient, mode: string, { courseId, query, signal }: {

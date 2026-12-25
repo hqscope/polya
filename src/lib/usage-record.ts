@@ -84,7 +84,7 @@ export function recordTurns(rows: readonly MessageRow[]): RecordTurn[] {
         segmentCitations(text).flatMap((piece) => piece.kind === "cite" ? [piece.n] : [])));
       const sources = (Array.isArray(row.sources) ? row.sources as TutorSource[] : [])
         .filter(({ n }) => cited.has(n))
-        .map((source) => ({ n: source.n, label: `${source.title}, ${sourceLocation(source)}` }));
+        .map((source) => ({ n: source.n, label: source.closed ? source.title : `${source.title}, ${sourceLocation(source)}` }));
       return [{ id, by: "polya", mode: row.policy_mode, parts, sources }];
     }
     const event = parseEventMeta(row.meta);

@@ -9,6 +9,8 @@ import {
   hoursUntilUtcMidnight,
   isValidTimeZone,
   localDateKey,
+  localToInstant,
+  formatLocalDateTimeZone,
   localTimeContext,
   safeTimeZone,
 } from "../agent/lib/dates.ts";
@@ -94,5 +96,30 @@ describe("times from the model", () => {
       assert.equal(hasUtcOffset(ok), true, ok);
     }
     for (const bad of ["2026-10-16T09:00:00", "2026-10-16T09:00", "2026-10-16", "tomorrow"]) assert.equal(hasUtcOffset(bad), false, bad);
+  });
+});
+
+describe("a time on the student's own clock", () => {
+  const utc = (local: string, zone = LA) => localToInstant(local, zone)?.toISOString() ?? null;
+
+  it("follows daylight saving on both sides of a change", () => {
+    assert.equal(utc("2026-10-31T20:00"), "2026-11-01T03:00:00.000Z");
+    assert.equal(utc("2026-11-01T20:00"), "2026-11-02T04:00:00.000Z");
+    assert.equal(utc("2027-03-13T20:00"), "2027-03-14T04:00:00.000Z");
+    assert.equal(utc("2027-03-14T08:00"), "2027-03-14T15:00:00.000Z");
+  });
+
+  it("takes the first of a repeated hour and moves a skipped one forward", () => {
+    assert.equal(utc("2026-11-01T01:30"), "2026-11-01T08:30:00.000Z");
+    assert.equal(utc("2027-03-14T02:30"), "2027-03-14T10:30:00.000Z");
+  });
+
+  it("works east of UTC and refuses what isn't a time", () => {
+    assert.equal(utc("2026-10-16T08:00", "Asia/Kolkata"), "2026-10-16T02:30:00.000Z");
+    for (const bad of ["2026-10-16", "8 PM", "2026-10-16T25:00", "2026-10-16T20:00Z"]) assert.equal(utc(bad), null, bad);
+  });
+
+  it("names the zone it used", () => {
+    assert.equal(formatLocalDateTimeZone(new Date("2026-10-16T03:00:00Z"), LA), "Thu, Oct 15, 8:00 PM PDT");
   });
 });

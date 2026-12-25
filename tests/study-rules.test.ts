@@ -7,6 +7,7 @@ import {
   rulesReminder,
   studyRulesFor,
 } from "../supabase/functions/_shared/study-rules.ts";
+import { ANSWER_KEYS } from "./helpers/answer-key-table.ts";
 
 test("normalizeMode falls back to guided", () => {
   assert.equal(normalizeMode("practice"), "practice");
@@ -14,11 +15,11 @@ test("normalizeMode falls back to guided", () => {
   assert.equal(normalizeMode("anything"), "guided");
 });
 
-test("only practice withholds solution keys", () => {
-  assert.deepEqual(excludedRolesFor("practice"), ["solution_key"]);
-  for (const mode of ["open", "guided", "review"] as const) {
-    assert.deepEqual(excludedRolesFor(mode), []);
+test("only Practice withholds solution keys from the assistants", () => {
+  for (const mode of ["open", "guided", "practice", "review"] as const) {
+    assert.deepEqual(excludedRolesFor(mode), ANSWER_KEYS[mode].read ? [] : ["solution_key"]);
   }
+  assert.ok(studyRulesFor("guided").how_to_help.some((line) => /answer key only to check/.test(line) && /don't quote it/.test(line) && /opens in Open and Review/.test(line)));
 });
 
 test("every mode has a label and summary; restrictive modes say what is off limits", () => {

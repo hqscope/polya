@@ -1,6 +1,6 @@
 "use client";
 
-import { sourceLocation } from "@/lib/citations";
+import { KEY_OPENS_IN, sourceLocation } from "@/lib/citations";
 import { UNIT_TYPE_LABELS } from "../../../supabase/functions/_shared/source-labels.ts";
 import type { TutorSource as Source } from "@/lib/sse";
 
@@ -43,11 +43,11 @@ export default function SourceRail({ sources, activeCitation, onSelect }: Props)
             </span>
           </span>
           {/* "passage" says nothing the card doesn't: only a page, time or section is worth a line. */}
-          {sourceLocation(source) !== UNIT_TYPE_LABELS.chunk ? (
+          {!source.closed && sourceLocation(source) !== UNIT_TYPE_LABELS.chunk ? (
             <span className="font-mono text-[10.5px] text-ink3">{sourceLocation(source)}</span>
           ) : null}
           <span className="line-clamp-2 text-[11.5px] leading-[1.55] text-ink2">
-            {source.snippet}
+            {source.closed ? KEY_OPENS_IN : source.snippet}
           </span>
         </button>
       ))}

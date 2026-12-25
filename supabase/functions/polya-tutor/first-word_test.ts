@@ -136,6 +136,19 @@ Deno.test("a course search that fails leaves no empty chat behind", async () => 
   assertEquals(calls.filter((call) => call.name === "POST polya_conversations"), []);
 });
 
+for (const [mode, shown] of [["guided", false], ["practice", false], ["open", true], ["review", true]] as const) {
+  Deno.test(`a file named as a key is ${shown ? "shown" : "never shown"} in ${mode} mode, even one tagged as ordinary material`, async () => {
+    const calls = backend({
+      "GET polya_course_policies": () => jsonResponse([{ mode, instructor_note: null }]),
+      "GET polya_sources": () => jsonResponse([{ id: hit.source_id, title: "ps4_solutions.pdf", module_name: null, folder_path: null, content_role: "material" }]),
+    });
+    const wire = await (await send()).text();
+    assert(wire.includes("event: done"), wire);
+    assertEquals(wire.includes(hit.unit_id), shown);
+    assert(calls.length > 0);
+  });
+}
+
 Deno.test("an unread study mode is still treated as practice, so answer keys stay out of the search", async () => {
   backend({ "GET polya_course_policies": () => jsonResponse({ message: "down" }, 500) });
   const response = await send();

@@ -27,9 +27,16 @@ export function segmentCitations(text: string): Segment[] {
   return segments;
 }
 
+export const KEY_OPENS_IN = "Answer keys open in Open and Review mode.";
+
 /** The first three files behind an answer, once each at the best passage. */
 export function foundReadings(sources: readonly TutorSource[]): TutorSource[] {
-  return sources.filter((source, i) => sources.findIndex((s) => s.source_id === source.source_id) === i).slice(0, 3);
+  return sources.filter((source, i) => !source.closed && sources.findIndex((s) => s.source_id === source.source_id) === i).slice(0, 3);
+}
+
+/** The source to check an answer against: one the student can open, when there is one. */
+export function sourceToCheck(sources: readonly TutorSource[] = []): TutorSource | undefined {
+  return sources.find((source) => !source.closed) ?? sources[0];
 }
 
 // Short human label for a source's location (page range or transcript time).

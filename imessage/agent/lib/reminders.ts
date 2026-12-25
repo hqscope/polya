@@ -18,7 +18,7 @@
 // assignment already in it as a baseline (gradescopeBaseline), so connecting Gradescope or joining
 // another course never floods the student.
 import type { CheckInAssignment, SentCheckIn } from "./check-ins.ts";
-import { describeDue as describeLocalDue } from "./dates.ts";
+import { describeDue as describeLocalDue, hasUtcOffset, localToInstant } from "./dates.ts";
 import type { GsAssignment, GsAssignmentStatus } from "./gradescope/types.ts";
 
 /** A polya_sources row with origin 'canvas_assignment', joined to its course. */
@@ -235,6 +235,43 @@ export function isMarkedAway(item: Pick<ReminderItem, "keys">, marks: readonly A
   });
 }
 
+export interface ReminderAsk {
+  /** Wall-clock time where the student is, or a time with its own offset. */
+  readonly at?: string | undefined;
+  readonly minutes?: number | undefined;
+  readonly hours?: number | undefined;
+}
+
+const MAX_ASK_MS = 14 * 24 * HOUR_MS;
+
+/** When the student asked to be reminded, or what to tell them when that can't be a reminder. */
+export function reminderTime(ask: ReminderAsk, now: Date, timeZone: string): Date | { readonly reason: string } {
+  let at: Date | null;
+  if (ask.at !== undefined) at = hasUtcOffset(ask.at) ? new Date(ask.at) : localToInstant(ask.at, timeZone);
+  else at = new Date(now.getTime() + (ask.minutes ?? 0) * 60_000 + (ask.hours ?? 0) * HOUR_MS);
+  if (!at || !Number.isFinite(at.getTime())) return { reason: "That isn't a time. Pass the student's local date and time like 2026-10-16T20:00." };
+  if (at <= now) return { reason: "That time has already passed. Use the next one if it's clear what they meant (tomorrow at that time, or PM instead of AM), otherwise ask." };
+  if (at.getTime() - now.getTime() > MAX_ASK_MS) return { reason: "Reminders can be set at most 14 days ahead. Say so and ask for an earlier time." };
+  return at;
+}
+
+/** How long after the time the student asked for a reminder is still worth sending. */
+export const ASKED_REMINDER_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * True when a reminder the student asked for ("remind me at 8") has come due and nothing about the
+ * item has gone out since. `sentAt` holds the item's earlier sends.
+ */
+export function isReminderDue(item: Pick<ReminderItem, "keys">, marks: readonly AssignmentMark[], sentAt: readonly string[], now: Date): boolean {
+  const keys = new Set(item.keys);
+  return marks.some((mark) => {
+    if (!keys.has(mark.itemKey) || mark.status !== "snoozed") return false;
+    const until = Date.parse(mark.until ?? "");
+    const late = now.getTime() - until;
+    return late >= 0 && late <= ASKED_REMINDER_WINDOW_MS && !sentAt.some((at) => Date.parse(at) >= until);
+  });
+}
+
 /** The status fact the check-in hand-off carries for an item. */
 export function statusFact(status: GsAssignmentStatus | null): string {
   switch (status) {
@@ -301,6 +338,9 @@ export function prepareCheckIns({ userId, mode, items, gradescope = null, marks,
       status: statusFact(item.gradescopeStatus),
       itemKey: item.itemKey,
       ...(isNew ? { isNew } : {}),
+      ...(mode === "reminders" && isReminderDue(item, marks, sent.filter((row) => item.keys.includes(row.sourceId)).map((row) => row.sentAt), now)
+        ? { asked: true }
+        : {}),
     });
   }
   const gradedKeys = new Set<string>();

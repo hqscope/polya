@@ -21,6 +21,7 @@ import { useQuestionDraft, type DraftNotice } from "./useQuestionDraft";
 import { useSavedAnswers, type SavedAnswers } from "./useSavedAnswers";
 import { answerIndex, messageIndex } from "@/lib/saved-answers";
 import { streamTutor, type MasteryVerdict, type TutorSource } from "@/lib/sse";
+import { sourceToCheck } from "@/lib/citations";
 import { follow, keepsFollowing } from "@/lib/follow-scroll";
 import { photosLeft } from "@/lib/photos";
 import { track } from "@/lib/track";
@@ -687,7 +688,7 @@ export default function ChatView({
                     <div className="flex flex-wrap items-center gap-x-1 text-xs">
                       <SaveAnswer id={message.id} saved={saved} />
                       <AnswerCheck text={message.content} latest={i === messages.length - 1} busy={busy || answeringCheck}
-                        onSource={message.sources?.[0] ? () => openCitation(i, message.sources![0]!.n) : undefined}
+                        onSource={sourceToCheck(message.sources) ? () => openCitation(i, sourceToCheck(message.sources)!.n) : undefined}
                         onAsk={(question) => void send(question)} />
                     </div>
                   ) : null}

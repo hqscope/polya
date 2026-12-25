@@ -7,6 +7,8 @@
 // Parts are labelled a, b, c in order. Choices are numbered from 1, and a texted "B" or "2" both
 // mean the second choice.
 
+import { phoneText } from "./phone-text.ts";
+
 export type PublicPart =
   | { readonly kind: "numeric"; readonly prompt: string }
   | { readonly kind: "mc"; readonly prompt: string; readonly options: readonly string[] }
@@ -48,6 +50,14 @@ export interface GradedReply {
   readonly sources?: readonly { readonly n?: number; readonly title?: string; readonly page_start?: number | null }[];
 }
 
+export const PRACTICE_QUESTION_TOOL = "practice_question";
+/** What practice_question reports while a new question is being written. */
+export const WRITING_QUESTION = { status: "writing" } as const;
+
+export function isWritingQuestion(output: unknown): boolean {
+  return (output as { status?: unknown } | null)?.status === WRITING_QUESTION.status;
+}
+
 const MAX_ANSWER_CHARS = 300;
 const MAX_WRITTEN_CHARS = 3_000;
 
@@ -67,13 +77,13 @@ export function questionView(question: PracticeQuestion, topic: string | null) {
   return {
     question_id: question.id,
     topic: question.hideTopic ? null : topic,
-    stem: question.stem,
+    stem: phoneText(question.stem),
     parts: question.parts.map((part, i) => ({
       part: partLabel(i),
-      prompt: part.prompt,
+      prompt: phoneText(part.prompt),
       how_to_answer: HOW_TO_ANSWER[part.kind],
       ...(part.kind === "mc" || part.kind === "select_all"
-        ? { choices: part.options.map((text, n) => ({ number: n + 1, text })) }
+        ? { choices: part.options.map((text, n) => ({ number: n + 1, text: phoneText(text) })) }
         : {}),
     })),
   };
@@ -187,10 +197,10 @@ export function gradedView(question: PracticeQuestion, responses: readonly PartR
         ...(part.kind === "free_response" && typeof result.awarded === "number"
           ? { points: `${result.awarded} of ${outOf ?? "?"}` }
           : {}),
-        ...(result.feedback ? { feedback: result.feedback } : {}),
+        ...(result.feedback ? { feedback: phoneText(result.feedback) } : {}),
       };
     }),
-    worked_solution: reply.explanation,
+    worked_solution: phoneText(reply.explanation),
     sources: (reply.sources ?? []).slice(0, 4).map((source) => ({
       n: source.n ?? null,
       title: source.title ?? "Course material",
@@ -205,16 +215,16 @@ function describeResponse(part: PublicPart, response: PartResponse | undefined):
   if (response.kind === "free_response") return response.text;
   const options = part.kind === "mc" || part.kind === "select_all" ? part.options : [];
   const picked = response.kind === "mc" ? [response.choice] : response.choices;
-  return picked.map((i) => `${i + 1}. ${options[i] ?? ""}`.trim()).join("; ");
+  return picked.map((i) => `${i + 1}. ${phoneText(options[i] ?? "")}`.trim()).join("; ");
 }
 
 function describeKey(part: PublicPart, key: GradedReply["answers"][number] | undefined): string {
   if (!key) return "";
   if (key.kind === "numeric") return `${key.expr} (about ${roundForText(key.value)})`;
-  if (key.kind === "free_response") return key.model_answer;
+  if (key.kind === "free_response") return phoneText(key.model_answer);
   const options = part.kind === "mc" || part.kind === "select_all" ? part.options : [];
   const correct = key.kind === "mc" ? [key.correct] : [...key.correct];
-  return correct.map((i) => `${i + 1}. ${options[i] ?? ""}`.trim()).join("; ");
+  return correct.map((i) => `${i + 1}. ${phoneText(options[i] ?? "")}`.trim()).join("; ");
 }
 
 function roundForText(value: number): string {

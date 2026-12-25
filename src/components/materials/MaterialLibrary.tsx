@@ -429,9 +429,9 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
             </button>
           </nav>
         ) : null}
-        {inside && allowed.size ? <InsideFiles userId={userId} courseId={courseId} query={inside} allowed={allowed} open={open} /> : null}
+        {inside && allowed.size ? <InsideFiles courseId={courseId} query={inside} allowed={allowed} open={open} /> : null}
         {inside && filters.status === "all" && !filters.group && !filters.kind && filters.activity === "all"
-          ? <OtherCourseFiles userId={userId} courseId={courseId} query={inside} /> : null}
+          ? <OtherCourseFiles courseId={courseId} query={inside} /> : null}
       </div>
       {source ? (
         <MaterialReader key={source.id} source={source} userId={userId} courseId={courseId} canvasCourseId={canvasCourseId}

@@ -18,7 +18,7 @@ const base = {
   intent: classifyIntent("how do I solve part b"),
   mode: "guided" as const,
   masteryBlock: "",
-  sources: buildSources(units),
+  sources: buildSources(units, "guided"),
   units,
   message: "how do I solve part b",
 };
@@ -71,8 +71,8 @@ test("a mastery block still precedes the lecture context", () => {
 
 test("a passage from a slide or heading is named that way to the tutor and the student", () => {
   const slide = [retrievedUnit({ title: "Week 2", heading_path: "Week 2 › Slide 4: Bayes rule", page_start: null, page_end: null })];
-  const [source] = buildSources(slide);
+  const [source] = buildSources(slide, "guided");
   assert.equal(source!.section, "Slide 4: Bayes rule");
   assert.match(evidenceBlock([source!], slide), /Slide 4: Bayes rule/);
-  assert.equal(buildSources(units)[0]!.section, undefined);
+  assert.equal(buildSources(units, "guided")[0]!.section, undefined);
 });

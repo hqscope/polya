@@ -41,7 +41,7 @@ import { service } from "../_shared/service.ts";
 import { downloadFromStorage } from "../_shared/ingest.ts";
 import { retrieve } from "../_shared/retrieval.ts";
 import { isRecordId } from "../_shared/material-focus.ts";
-import { buildSources, evidenceBlock, type EvidenceSource } from "../_shared/prompts.ts";
+import { buildSources, evidenceBlock, studentSources, type EvidenceSource, type PolicyMode } from "../_shared/prompts.ts";
 import { trackServer } from "../_shared/events.ts";
 import { claimRateLimit, rateLimitedResponse, withinDailyCap } from "../_shared/rate-limit.ts";
 import {
@@ -113,6 +113,8 @@ import {
   type BankQuestion,
 } from "../_shared/study-mock.ts";
 import { changePlan } from "../_shared/plan-store.ts";
+import { closeKeySources } from "../_shared/closed-sources.ts";
+import { excludedRolesFor, normalizeMode } from "../_shared/study-rules.ts";
 
 // The tutor's model. It has a row in ai-budget.ts MODEL_PRICES, so budget
 // estimates are exact without touching that shared file.
@@ -336,6 +338,18 @@ async function examContext(userId: string, exam: ExamRow): Promise<ExamContext> 
     scopeNote: exam.scope_note,
     examplesNote: exam.examples_note,
   };
+}
+
+/** Not knowing the student's mode means the strictest one, as in the tutor and coach. */
+async function courseMode(userId: string, courseId: string): Promise<PolicyMode> {
+  const { data, error } = await service
+    .from("polya_course_policies")
+    .select("mode")
+    .eq("course_id", courseId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) console.error("[polya-study] study mode lookup failed:", error.message);
+  return error ? "practice" : normalizeMode((data as { mode?: string } | null)?.mode);
 }
 
 /** The files the student marked for this exam, by kind; only readable ones. */
@@ -649,7 +663,7 @@ async function writeVerifiedBatch(
 ): Promise<BatchOutcome> {
   const { each } = options;
   each?.onStage("reading");
-  const context = await examContext(userId, exam);
+  const [context, mode] = await Promise.all([examContext(userId, exam), courseMode(userId, exam.course_id)]);
 
   // Course evidence for the topic (the same retrieval as the tutor). Its
   // query embedding is metered on the shared Gemini budget. The iMessage
@@ -659,9 +673,9 @@ async function writeVerifiedBatch(
     return { ok: false, response: aiBusyResponse({ headers: corsHeaders }) };
   }
   const units = options.serviceCaller
-    ? await retrieve(service, exam.course_id, query, [], userId)
-    : await retrieve(createUserClient(request), exam.course_id, query, []);
-  const sources: EvidenceSource[] = buildSources(units);
+    ? await retrieve(service, exam.course_id, query, excludedRolesFor(mode), userId)
+    : await retrieve(createUserClient(request), exam.course_id, query, excludedRolesFor(mode));
+  const sources: EvidenceSource[] = buildSources(units, mode);
   const evidence = evidenceBlock(sources, units);
 
   const { sheets, pastExams } = await markedFiles(userId, exam.id);
@@ -714,7 +728,7 @@ async function writeVerifiedBatch(
         topic_id: topic.id,
         stem: question.stem,
         parts: question.parts,
-        sources,
+        sources: studentSources(sources, mode),
         model: STUDY_MODEL,
       })
       .select("id, topic_id, stem, parts, sources, status, created_at")
@@ -1005,6 +1019,12 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
     score: graded.grade.score,
     written_parts: written.get(0)?.size ?? 0,
   });
+  const [shownSources] = await closeKeySources(
+    service,
+    await courseMode(userId, question.course_id as string),
+    [question.sources],
+    userId,
+  );
   return json({
     attempt_id: (attempt as { id: string } | null)?.id ?? null,
     created_at: (attempt as { created_at: string } | null)?.created_at ?? new Date().toISOString(),
@@ -1014,7 +1034,7 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
     all_correct: graded.grade.allCorrect,
     answers: keys,
     explanation: key.explanation,
-    sources: question.sources,
+    sources: shownSources,
   });
 }
 
@@ -1225,6 +1245,7 @@ async function submitMock(userId: string, mockId: string, rawAnswers: unknown): 
   const mock = await loadMock(userId, mockId);
   const questions = await mockQuestions(userId, mock.question_ids);
   const review = async (report: unknown) => {
+    const shown = await closeKeySources(service, await courseMode(userId, mock.course_id), questions.map((q) => q.sources), userId);
     const { data: attempts } = await service
       .from("polya_practice_attempts")
       .select("id, question_id, responses, results, score, all_correct")
@@ -1239,7 +1260,7 @@ async function submitMock(userId: string, mockId: string, rawAnswers: unknown): 
     const attemptBy = new Map(((attempts ?? []) as { question_id: string }[]).map((a) => [a.question_id, a]));
     return json({
       report,
-      questions: questions.map((q) => ({ ...q, attempt: attemptBy.get(q.id) ?? null, key: keyBy.get(q.id) ?? null })),
+      questions: questions.map((q, i) => ({ ...q, sources: shown[i], attempt: attemptBy.get(q.id) ?? null, key: keyBy.get(q.id) ?? null })),
     });
   };
   if (mock.status === "submitted") return await review(mock.report);

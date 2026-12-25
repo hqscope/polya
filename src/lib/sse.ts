@@ -18,6 +18,8 @@ export interface TutorSource {
   snippet: string;
   /** The slide or heading of a Word or PowerPoint passage. */
   section?: string;
+  /** An answer key this course's study mode keeps closed: no passage, page or link. */
+  closed?: true;
 }
 
 export type MasteryVerdict = "pass" | "partial" | "fail";

@@ -5,7 +5,12 @@
 export const STUDENT_ATTRIBUTE = "polyaUserId";
 
 interface AuthLike {
-  readonly current?: { readonly attributes?: Readonly<Record<string, unknown>> } | null;
+  readonly current?: { readonly attributes?: Readonly<Record<string, unknown>>; readonly authenticator?: string } | null;
+}
+
+/** True when Polya's own loop started this turn (lib/run-check-ins.ts), so the student isn't waiting on it. */
+export function isLoopTurn(auth: AuthLike | null | undefined): boolean {
+  return auth?.current?.authenticator?.startsWith("polya-") ?? false;
 }
 
 /** The linked student's Polya user id, or undefined when the sender isn't linked. */

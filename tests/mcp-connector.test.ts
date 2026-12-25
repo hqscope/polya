@@ -8,6 +8,7 @@ import {
   authorizationServerMetadataUrl,
 } from "../src/lib/mcp/config.ts";
 import {
+  courseLine,
   locationOf,
   searchFailureMessage,
   toRulesResult,
@@ -85,4 +86,18 @@ test("search failures: busy is matched on the code and uses the shared search co
   assert.match(searchFailureMessage(429, { code: "rate_limited" }), /search limit/);
   assert.match(searchFailureMessage(400, { code: "bad_request" }), /2,000 characters/);
   assert.equal(searchFailureMessage(500, null), "Search failed. Try again in a moment.");
+});
+
+test("an unfinished course says why, instead of loading forever", () => {
+  assert.equal(courseLine(course), `Data 100 (Fall 2026): ${course.id}`);
+  assert.match(courseLine({ ...course, import_status: "importing" }), /still loading/);
+  assert.match(courseLine({ ...course, import_status: "failed" }), /didn't load/);
+  assert.match(courseLine({ ...course, import_status: "idle" }), /no materials loaded yet/);
+});
+
+test("a search with no results says what to try next", () => {
+  const empty = toSearchResult(course, "guided", [], new Map());
+  assert.match(searchText(empty), /Nothing in Data 100 matched that search\. Different words may find it/);
+  assert.match(searchText(empty, "importing"), /still loading/);
+  assert.match(searchText(empty, "complete", true), /Answer keys are left out/);
 });

@@ -1,8 +1,8 @@
 // Reconnect notices: when a student's Gradescope sign-in or Canvas connection stops working, the
-// check-in loop texts them a link to fix it, at most once a day while it stays broken. The student
+// check-in loop texts them a link to fix it, at most once a week while it stays broken. The student
 // can also ask for the link any time (tools/reconnect_link.ts).
 //
-// The top half is pure (tests import it): links, health classification, the 24-hour rule, and the
+// The top half is pure (tests import it): links, health classification, the one-week rule, and the
 // hand-off message. processReconnectNotices runs one pass with its I/O injected, the same way
 // check-ins-runner.ts does; reconnect-db.ts and run-check-ins.ts wire the real database and
 // iMessage hand-off. A notice is claimed in polya_imessage_reconnect_notices before it's sent, so
@@ -30,7 +30,7 @@ export interface ReconnectNotice {
 export const RECONNECT_PREFIX = "[polya reconnect]";
 
 /** While a service stays broken, at most one text about it per this long. */
-export const RECONNECT_NOTICE_GAP_MS = 24 * 60 * 60 * 1000;
+export const RECONNECT_NOTICE_GAP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Gradescope failures only the student can fix by signing in again. */
 export const GRADESCOPE_RECONNECT_CODES: ReadonlySet<GradescopeErrorCode> = new Set([
@@ -94,7 +94,7 @@ export function gradescopeHealth(state: GradescopeState): ServiceHealth {
 }
 
 export interface ReconnectPlan {
-  /** Broken, and not texted about in the last 24 hours. */
+  /** Broken, and not texted about in the last week. */
   readonly send: ReconnectService[];
   /** Working again (or no longer connected) with a notice row left over. */
   readonly clear: ReconnectService[];
@@ -153,7 +153,7 @@ export interface ReconnectDeps {
   confirmBroken(userId: string, service: ReconnectService): Promise<boolean>;
   /**
    * Records the notice before it's sent: inserts the row when `hadNotice` is false, else moves
-   * texted_at forward only if it's still older than 24 hours. "lost" when another run got there first.
+   * texted_at forward only if it's still older than a week. "lost" when another run got there first.
    */
   claim(userId: string, service: ReconnectService, hadNotice: boolean, now: Date): Promise<ReconnectClaim>;
   /** Deletes notice rows (a fixed service, or claims whose message failed to send). */

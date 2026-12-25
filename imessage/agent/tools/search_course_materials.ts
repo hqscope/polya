@@ -11,7 +11,7 @@ import { requireStudentId } from "../lib/student.ts";
 
 export default defineTool({
   description:
-    "Searches one of the student's courses in Polya (readings, slides, pages, lecture transcripts) and returns up to 6 numbered passages, each with its title, where it came from, and a link when one exists. The course's study mode is applied: in Practice mode, answer keys are never returned. Search before explaining anything from a course, and ground the explanation in the passages.",
+    "Searches one of the student's courses in Polya (readings, slides, pages, lecture transcripts) and returns up to 6 numbered passages, each with its title, where it came from, and a link when one exists. The course's study mode is applied: in Practice mode, answer keys are never returned; in Guided mode, a passage from an answer key is marked for checking the student's work only and has no link. Search before explaining anything from a course, and ground the explanation in the passages.",
   inputSchema: z.object({
     course: z
       .string()

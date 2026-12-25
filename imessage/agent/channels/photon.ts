@@ -1,6 +1,7 @@
 // Polya's iMessage channel (Photon). Every inbound text goes through onMessage first:
 //
 // - Group chats, our own echoes, bots and empty events are dropped.
+// - "STOP" and "HELP" on their own are answered right here, with or without a linked account.
 // - An unlinked sender gets a one-time link to connect their Polya account. That reply is posted
 //   straight to the thread from here, so no model turn runs for people Polya doesn't know.
 // - A linked student's message counts against a per-student daily cap (the shared usage_daily
@@ -17,26 +18,41 @@ import {
   capDecision,
   capReachedMessage,
   checkSender,
+  conversationLostMessage,
   dailyReplyCap,
   DAILY_REPLY_BUCKET,
   decideLink,
+  helpLinkedMessage,
+  helpUnlinkedMessage,
   hostOf,
   isDirectThreadId,
   linkMessage,
   linkPendingMessage,
-  shouldIssueCode,
+  linkReply,
+  mayTextFirst,
+  newlyLinkedContext,
+  stopFailedMessage,
+  stoppedMessage,
+  stoppedUnlinkedMessage,
+  textCommand,
+  turnFailedMessage,
   unavailableMessage,
+  writingQuestionMessage,
   type InboundAuthor,
 } from "../lib/inbound.ts";
 import {
   appUrl,
-  countOpenCodes,
   createLinkCode,
   findLinkByHandle,
+  findLinkByUser,
   linkUrl,
+  openCodeTimes,
   saveThreadId,
+  updateLinkSettings,
 } from "../lib/link.ts";
-import { STUDENT_ATTRIBUTE } from "../lib/student.ts";
+import { textBubbles } from "../lib/phone-text.ts";
+import { isWritingQuestion, PRACTICE_QUESTION_TOOL } from "../lib/practice.ts";
+import { isLoopTurn, requireStudentId, STUDENT_ATTRIBUTE } from "../lib/student.ts";
 import { extractPage, isSendOutput, MAX_ATTACHMENT_BYTES, SEND_DOCUMENT_TOOL } from "../lib/documents.ts";
 
 // The parts of the Chat SDK thread and message this file uses. eve types them with the optional
@@ -90,13 +106,18 @@ async function countReply(userId: string): Promise<number | null> {
 async function sendLink(thread: ReplyThread, handle: string): Promise<void> {
   const db = serviceDb();
   const now = new Date();
-  if (!shouldIssueCode(await countOpenCodes(db, handle, now))) {
+  const next = linkReply(await openCodeTimes(db, handle, now), now);
+  if (next === "quiet") return;
+  if (next === "pending") {
     await reply(thread, linkPendingMessage());
     return;
   }
   const code = await createLinkCode(db, handle, now);
   await reply(thread, linkMessage(linkUrl(appUrl(), code)));
 }
+
+type FailureState = { failureHandled?: boolean };
+type AnnounceState = { announcedCall?: string };
 
 export default photonIMessageChannel({
   // Read at first use, not at import, so builds and tests don't need the secrets.
@@ -112,6 +133,40 @@ export default photonIMessageChannel({
   userName: "Polya",
 
   events: {
+    // Posted as plain strings: iMessage draws no LaTeX, and Markdown rendering drops the stars in "2*x*y".
+    async "message.completed"(event, channel, ctx) {
+      if (event.finishReason === "tool-calls" || !event.message || !channel.thread) return;
+      const { auth } = ctx.session;
+      if (isLoopTurn(auth) && !mayTextFirst(await findLinkByUser(serviceDb(), requireStudentId(auth)), channel.thread.id, auth.current?.authenticator)) {
+        console.info(`${LOG} dropped a text: the student stopped them or unlinked`);
+        return;
+      }
+      for (const bubble of textBubbles(event.message)) await channel.thread.post(bubble);
+    },
+
+    async "action.partial"(event, channel) {
+      const { result } = event;
+      if (result.toolName !== PRACTICE_QUESTION_TOOL || !isWritingQuestion(result.output) || !channel.thread) return;
+      const state = channel.state as AnnounceState;
+      if (state.announcedCall === result.callId) return;
+      state.announcedCall = result.callId;
+      await reply(channel.thread, writingQuestionMessage());
+    },
+
+    // A check-in that failed says nothing: the student didn't ask for it. Handled here even when the
+    // conversation ends with it, because session.failed can't tell whose turn it was.
+    async "turn.failed"(event, channel, ctx) {
+      console.error(`${LOG} turn failed:`, event.code, event.terminal ? "(ended the conversation)" : "");
+      if (event.terminal) (channel.state as FailureState).failureHandled = true;
+      if (!channel.thread || isLoopTurn(ctx.session.auth)) return;
+      await reply(channel.thread, event.terminal ? conversationLostMessage() : turnFailedMessage());
+    },
+    async "session.failed"(event, channel) {
+      if ((channel.state as FailureState).failureHandled || !channel.thread) return;
+      console.error(`${LOG} conversation failed:`, event.code);
+      await reply(channel.thread, conversationLostMessage());
+    },
+
     // send_document returns a short-lived link to the student's own PDF; post it (or one page of it) as
     // an attachment. Event handlers run at least once, so each tool call is sent only once per thread.
     async "action.result"(event, channel) {
@@ -156,12 +211,28 @@ export default photonIMessageChannel({
       return null;
     }
 
+    const command = message.attachments?.length ? null : textCommand(message.text);
     try {
       const link = await findLinkByHandle(serviceDb(), sender.handle);
       const decision = decideLink(link, thread.id);
 
       if (decision.kind === "needs-link") {
-        await sendLink(thread, sender.handle);
+        if (command === "stop") await reply(thread, stoppedUnlinkedMessage());
+        else if (command === "help") await reply(thread, helpUnlinkedMessage(hostOf(appUrl())));
+        else await sendLink(thread, sender.handle);
+        return null;
+      }
+
+      // Before the daily cap and without the model, so it works however the day is going.
+      if (command === "help") {
+        await reply(thread, helpLinkedMessage(hostOf(appUrl())));
+        return null;
+      }
+      if (command === "stop") {
+        // Confirmed once: a repeated STOP gets no more texts.
+        if (!link?.check_ins_enabled) return null;
+        await updateLinkSettings(serviceDb(), decision.userId, { check_ins_enabled: false });
+        await reply(thread, stoppedMessage());
         return null;
       }
 
@@ -189,11 +260,11 @@ export default photonIMessageChannel({
       const auth = defaultPhotonAuth(rawMessage);
       return {
         auth: { ...auth, attributes: { ...auth.attributes, [STUDENT_ATTRIBUTE]: decision.userId } },
-        context: [localTimeContext(now, safeTimeZone(decision.timezone))],
+        context: [localTimeContext(now, safeTimeZone(decision.timezone)), ...(decision.saveThreadId ? [newlyLinkedContext()] : [])],
       };
     } catch (error) {
       console.error(`${LOG} inbound handling failed:`, error instanceof Error ? error.message : error);
-      await reply(thread, unavailableMessage());
+      await reply(thread, command === "stop" ? stopFailedMessage() : unavailableMessage());
       return null;
     }
   },

@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 
 import CitationPassage from "@/components/viewer/CitationPassage";
+import { citedSource } from "@/lib/cited-source";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
-import { sourceLocation } from "@/lib/citations";
+import { KEY_OPENS_IN, sourceLocation } from "@/lib/citations";
 import { sourceOpenLabel } from "@/lib/sources";
 import type { TutorSource } from "@/lib/sse";
 import { STAGED as REPLACING_FROM } from "../../../supabase/functions/_shared/staged-passages.ts";
@@ -45,35 +46,30 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
   const [error, setError] = useState<string | null>(null);
   // The file was removed, or read again since this answer, so the cited passage is gone.
   const [gone, setGone] = useState<"file" | "passage" | null>(null);
+  // An answer key the course's study mode keeps closed: what to call it instead.
+  const [closed, setClosed] = useState<string | null>(source.closed ? source.title : null);
   const [attempt, setAttempt] = useState(0);
   const { source_id: sourceId, unit_id: unitId, page_start: startPage } = source;
   const excerpt = source.n > 0 && unitId && typeof source.snippet === "string" ? source.snippet : "";
 
   useEffect(() => {
+    if (source.closed) return;
     const controller = new AbortController();
     const { signal } = controller;
     (async () => {
       const supabase = createBrowserSupabaseClient();
 
-      // A whole file opened from a list (no cited passage) starts at its top.
-      const units = supabase.from("polya_content_units").select("content").eq("source_id", sourceId);
-      const [{ data: row, error: failed }, { data: unit, error: unread }] = await Promise.all([
-        supabase
-          .from("polya_sources")
-          .select("origin, source_kind, storage_path, canvas_url, status, chunks_embedded")
-          .eq("id", sourceId)
-          .abortSignal(signal)
-          .maybeSingle(),
-        (unitId ? units.eq("id", unitId) : units.order("ordinal", { ascending: true }).limit(1))
-          .abortSignal(signal)
-          .maybeSingle(),
-      ]);
+      const cited = await citedSource(supabase, { sourceId, unitId, signal });
       if (signal.aborted) return;
-      if (failed) throw failed;
-      if (!row) {
+      if (cited.state === "gone") {
         setGone("file");
         return;
       }
+      if (cited.state === "closed") {
+        setClosed(cited.label);
+        return;
+      }
+      const { row, unit, unread } = cited;
       setMeta(row as SourceMeta);
       // The file can be the new one a moment before its old passages go.
       const changing = row.status === "embedding" && row.chunks_embedded >= REPLACING_FROM;
@@ -110,7 +106,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
       if (!signal.aborted) setError("Couldn’t open that source.");
     });
     return () => controller.abort();
-  }, [sourceId, startPage, unitId, attempt]);
+  }, [source.closed, sourceId, startPage, unitId, attempt]);
 
   const storedPath = signedUrl || photoUrl ? meta?.storage_path : null;
   useEffect(() => {
@@ -157,13 +153,15 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
               {source.n}
             </span>
           ) : null}
-          <span className="truncate text-[13px] font-semibold" title={source.title}>
-            {source.title}
+          <span className="truncate text-[13px] font-semibold" title={closed ?? source.title}>
+            {closed ?? source.title}
           </span>
         </div>
-        <span className="font-mono text-[10.5px] text-ink3">
-          {sourceLocation(source)}
-        </span>
+        {closed ? null : (
+          <span className="font-mono text-[10.5px] text-ink3">
+            {sourceLocation(source)}
+          </span>
+        )}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col p-3">
@@ -176,6 +174,8 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
             </button>
           </p>
         ) : null}
+
+        {closed ? <p role="status" className="m-0 px-1 text-[13px] leading-relaxed text-ink2">{KEY_OPENS_IN}</p> : null}
 
         {gone ? (
           <div role="status" className={`mb-2 flex min-h-0 flex-col gap-2 rounded-lg border border-line bg-surface p-3 text-[13px] leading-relaxed ${signedUrl || photoUrl ? "max-h-[40%] shrink-0" : ""}`}>
@@ -224,7 +224,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
           <CitationPassage text={bodyText} snippet={excerpt} />
         ) : null}
 
-        {!signedUrl && !photoUrl && !bodyText && !error && !gone ? (
+        {!signedUrl && !photoUrl && !bodyText && !error && !gone && !closed ? (
           <p className="m-0 px-1 text-[12.5px] text-ink3">Opening…</p>
         ) : null}
       </div>

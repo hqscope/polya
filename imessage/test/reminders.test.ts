@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { formatCheckInMessage, selectCheckIns, type CheckInLink, type SentCheckIn } from "../agent/lib/check-ins.ts";
+import { firstTextTime, formatCheckInMessage, selectCheckIns, type CheckInLink, type SentCheckIn } from "../agent/lib/check-ins.ts";
 import type { GsAssignment } from "../agent/lib/gradescope/types.ts";
 import {
   BASELINE_SENT_AT,
@@ -13,6 +13,7 @@ import {
   pickAssignment,
   pickMiss,
   prepareCheckIns,
+  reminderTime,
   titleScore,
   titleTokens,
   type AssignmentMark,
@@ -267,6 +268,68 @@ describe("submission-aware reminders", () => {
     assert.equal(plan({ items })?.items.length, 2);
     // Thu 10:30 PM PDT.
     assert.equal(plan({ items, now: new Date("2026-10-16T05:30:00Z") }), undefined);
+  });
+});
+
+describe("reminders the student asked for", () => {
+  const items = (due: string) => mergeAssignments(STUDENT, [canvas(HW7, "HW 7", due)], []);
+  const at = (until: string): AssignmentMark[] => [{ itemKey: `canvas:${HW7}`, status: "snoozed", until }];
+  const NINE = "2026-10-15T16:00:00Z";
+  const soon = "2026-10-16T17:00:00Z"; // Fri 10 AM: no reminder of its own at Thu 9 AM
+
+  it("goes out at the time they chose, even when nothing else would", () => {
+    assert.deepEqual(picked({ items: items(soon.replace("17", "15")) }), []);
+    assert.deepEqual(picked({ items: items(soon.replace("17", "15")), marks: at(NINE) }), [[`canvas:${HW7}`, "due_soon"]]);
+    assert.deepEqual(picked({ items: items(MON_1159PM_LA), marks: at(NINE) }), [[`canvas:${HW7}`, "due_soon"]]);
+    assert.match(message(plan({ items: items(MON_1159PM_LA), marks: at(NINE) })), /type: reminder they asked for/);
+  });
+
+  it("isn't held back by the daily limit or an earlier text about it", () => {
+    const sent: SentCheckIn[] = [1, 2, 3, 4].map((n) => ({ userId: STUDENT, sourceId: n === 1 ? `canvas:${HW7}` : `canvas:other-${n}`, kind: "new_assignment", sentAt: "2026-10-15T15:30:00Z" }));
+    assert.deepEqual(picked({ items: items(FRI_1159PM_LA), sent }), []);
+    assert.deepEqual(picked({ items: items(FRI_1159PM_LA), sent, marks: at(NINE) }), [[`canvas:${HW7}`, "due_soon"]]);
+  });
+
+  it("goes out once, waits for quiet hours to end, and gives up after a day", () => {
+    const sent: SentCheckIn[] = [{ userId: STUDENT, sourceId: `canvas:${HW7}`, kind: "due_soon", sentAt: "2026-10-15T16:01:00Z" }];
+    const later = new Date("2026-10-15T16:30:00Z");
+    assert.deepEqual(picked({ items: items(MON_1159PM_LA), marks: at(NINE), sent, now: later }), []);
+    const twoAm = "2026-10-15T09:00:00Z";
+    assert.deepEqual(picked({ items: items(MON_1159PM_LA), marks: at(twoAm), now: new Date(twoAm) }), []);
+    assert.equal(picked({ items: items(MON_1159PM_LA), marks: at(twoAm) }).length, 1);
+    assert.deepEqual(picked({ items: items(MON_1159PM_LA), marks: at("2026-10-14T15:00:00Z") }), []);
+  });
+
+  it("doesn't come after the deadline or once it's submitted", () => {
+    assert.deepEqual(picked({ items: items("2026-10-15T15:59:00Z"), marks: at(NINE) }), []);
+    const done = mergeAssignments(STUDENT, [canvas(HW7, "HW 7", MON_1159PM_LA)], [gs("1007", "Homework 7", MON_1159PM_LA, "submitted")]);
+    assert.deepEqual(picked({ items: done, marks: at(NINE) }), []);
+  });
+
+  it("says when a text can really go out", () => {
+    const quiet = { timezone: "America/Los_Angeles", quietStart: 22, quietEnd: 8 };
+    assert.equal(firstTextTime(quiet, new Date(NINE)).toISOString(), "2026-10-15T16:00:00.000Z");
+    assert.equal(firstTextTime(quiet, new Date("2026-10-15T09:00:00Z")).toISOString(), "2026-10-15T15:00:00.000Z");
+    // Between runs: the next half hour, and past 10 PM the next morning.
+    assert.equal(firstTextTime(quiet, new Date("2026-10-15T16:10:00Z")).toISOString(), "2026-10-15T16:30:00.000Z");
+    assert.equal(firstTextTime(quiet, new Date("2026-10-16T04:45:00Z")).toISOString(), "2026-10-16T15:00:00.000Z");
+  });
+
+  it("reads the time they gave on their own clock", () => {
+    const now = new Date("2026-10-15T22:00:00Z"); // Thu 3 PM in Los Angeles, 6 PM in New York
+    const at = (ask: Parameters<typeof reminderTime>[0], zone = "America/Los_Angeles") => {
+      const result = reminderTime(ask, now, zone);
+      return result instanceof Date ? result.toISOString() : result.reason;
+    };
+    assert.equal(at({ at: "2026-10-15T20:00" }), "2026-10-16T03:00:00.000Z");
+    assert.equal(at({ at: "2026-10-15T20:00:00" }, "America/New_York"), "2026-10-16T00:00:00.000Z");
+    assert.equal(at({ at: "2026-10-16T08:00" }), "2026-10-16T15:00:00.000Z");
+    assert.equal(at({ at: "2026-10-15T20:00-04:00" }), "2026-10-16T00:00:00.000Z");
+    assert.equal(at({ minutes: 20 }), "2026-10-15T22:20:00.000Z");
+    assert.equal(at({ hours: 2 }), "2026-10-16T00:00:00.000Z");
+    assert.match(at({ at: "2026-10-15T08:00" }), /already passed/);
+    assert.match(at({ at: "2026-11-15T08:00" }), /14 days/);
+    assert.match(at({ at: "tonight" }), /isn't a time/);
   });
 });
 

@@ -7,6 +7,7 @@
 //   - result shape:      polya/src/lib/mcp/format.ts (toSearchResult, searchText)
 // The mode reminder comes from study-rules.ts (this agent's checked copy of Polya's).
 import type { StudentCourse } from "./courses.ts";
+import { assistantReadsKeys, keyIsClosed, keyNote } from "./material-access.ts";
 import type { RetrievedUnit } from "./search-rank.ts";
 import { rulesReminder, type PolicyMode } from "./study-rules.ts";
 
@@ -24,6 +25,9 @@ export interface SourceMeta {
   canvas_url: string | null;
   /** Signed link to the student's own PDF, when Polya stored one. */
   doc_url?: string | null;
+  module_name?: string | null;
+  folder_path?: string | null;
+  content_role?: string | null;
 }
 
 export interface Passage {
@@ -31,6 +35,8 @@ export interface Passage {
   title: string;
   where: string;
   text: string;
+  /** An answer key the student can't open in this mode: no link, and a note beside the passage. */
+  closed_key: boolean;
   /** Where the student can open the source (Canvas), when Polya has one. */
   link: string | null;
   /** The source this passage came from; the model text prints each source's link once. */
@@ -199,12 +205,14 @@ export function toSearchFound(
     still_loading: course.import_status !== "complete",
     passages: units.slice(0, PASSAGES_MAX).map((unit, i) => {
       const source = sources.get(unit.source_id);
+      const closed = keyIsClosed({ title: unit.title, ...source, content_role: source?.content_role ?? unit.content_role }, mode);
       return {
         n: i + 1,
         title: source?.title ?? unit.title ?? unit.heading_path ?? "Course material",
         where: locationLabel(unit),
         text: cleanPassage(unit.content),
-        link: docLink(source?.doc_url, unit.page_start) ?? safeLink(source?.canvas_url),
+        closed_key: closed,
+        link: closed ? null : docLink(source?.doc_url, unit.page_start) ?? safeLink(source?.canvas_url),
         source_id: unit.source_id,
       };
     }),
@@ -226,10 +234,13 @@ export function searchResultText(result: SearchToolResult): string {
 
   const lines = [result.rules_summary, `Course: ${result.course_name}`];
   if (result.still_loading) {
-    lines.push("This course's materials are still loading, so some may be missing.");
+    lines.push("This course's materials haven't all been added yet, so some may be missing. Tell the student if that matters here.");
   }
   if (result.passages.length === 0) {
-    lines.push(`No matching material was found in ${result.course_name}.`);
+    lines.push(
+      `Nothing in ${result.course_name} matched. Tell the student that, help from general knowledge under the same rules, and don't cite the course for it.`,
+    );
+    if (!assistantReadsKeys(result.mode)) lines.push("Answer keys are left out in this mode. If the student was after one, say so.");
     return lines.join("\n");
   }
 
@@ -239,7 +250,7 @@ export function searchResultText(result: SearchToolResult): string {
   );
   const linked = new Set<string>();
   const blocks = result.passages.map((p) => {
-    const parts = [`[${p.n}] ${p.title} (${p.where})`, p.text];
+    const parts = [`[${p.n}] ${p.title} (${p.where})`, ...(p.closed_key ? [keyNote(result.mode)] : []), p.text];
     if (p.link && !linked.has(p.source_id)) {
       linked.add(p.source_id);
       parts.push(`Link: ${p.link}`);

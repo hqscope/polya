@@ -41,6 +41,8 @@ export interface CheckInAssignment {
    * `graded` check-in (reminders.ts adds one per graded Gradescope assignment).
    */
   readonly score?: string;
+  /** The student asked for a reminder and its time has come (reminders.ts decides). */
+  readonly asked?: boolean;
   /** Just posted (reminders.ts decides): it gets `new_assignment` while due more than 48 hours out. */
   readonly isNew?: boolean;
 }
@@ -62,6 +64,7 @@ export interface CheckInItem {
   readonly status?: string;
   readonly itemKey?: string;
   readonly score?: string;
+  readonly asked?: boolean;
 }
 
 /** One message to one student: up to two assignments, most urgent kind first (compareCheckInItems). */
@@ -141,8 +144,8 @@ export function selectCheckIns({ links, assignments, sent, now }: SelectCheckIns
       const at = new Date(row.sentAt);
       return Number.isFinite(at.getTime()) && localClock(at, timezone).day === local.day;
     }).length;
-    const budget = Math.min(CHECK_IN_RULES.maxPerRun, CHECK_IN_RULES.maxPerLocalDay - sentToday);
-    if (budget <= 0) continue;
+    // A reminder the student asked for isn't held back by the daily limit or the gap between texts.
+    const unasked = Math.max(0, CHECK_IN_RULES.maxPerLocalDay - sentToday);
 
     const alreadySent = new Set(sentForStudent.map((row) => sentKey(row.sourceId, row.kind)));
     const lastSentMs = new Map<string, number>();
@@ -159,7 +162,7 @@ export function selectCheckIns({ links, assignments, sent, now }: SelectCheckIns
       const kind = classifyAssignment(assignment, dueAt, now, timezone);
       if (!kind || alreadySent.has(sentKey(assignment.sourceId, kind))) continue;
       // A check-in about this same assignment went out within the last few hours: wait.
-      if (nowMs - (lastSentMs.get(assignment.sourceId) ?? -Infinity) < CHECK_IN_RULES.sameItemGapMs) continue;
+      if (!assignment.asked && nowMs - (lastSentMs.get(assignment.sourceId) ?? -Infinity) < CHECK_IN_RULES.sameItemGapMs) continue;
       seen.add(assignment.sourceId);
       candidates.push({
         sourceId: assignment.sourceId,
@@ -170,11 +173,14 @@ export function selectCheckIns({ links, assignments, sent, now }: SelectCheckIns
         ...(assignment.status ? { status: assignment.status } : {}),
         ...(assignment.itemKey ? { itemKey: assignment.itemKey } : {}),
         ...(kind === "graded" && assignment.score ? { score: assignment.score } : {}),
+        ...(assignment.asked ? { asked: true } : {}),
       });
     }
     candidates.sort(compareCheckInItems);
 
-    const items = candidates.slice(0, budget);
+    const asked = candidates.filter((item) => item.asked);
+    const others = candidates.filter((item) => !item.asked).slice(0, unasked);
+    const items = [...asked, ...others].slice(0, CHECK_IN_RULES.maxPerRun);
     if (items.length === 0) continue;
     plans.push({
       userId: link.userId,
@@ -223,12 +229,25 @@ function classifyAssignment(
   const kind = classifyDue(dueAt, now, timezone);
   if (kind) return kind;
   const lead = dueAt.getTime() - now.getTime();
+  // classifyDue leaves gaps (the last half hour, 6 to 24 hours out, over two days out).
+  if (assignment.asked && lead > 0) return lead < CHECK_IN_RULES.lastCallMinLeadMs ? "last_call" : "due_soon";
   return assignment.isNew && lead > CHECK_IN_RULES.newAssignmentMinLeadMs ? "new_assignment" : null;
 }
 
 /** True when it's the student's quiet hours right now, in their own time zone. */
 export function inQuietHours(link: Pick<CheckInLink, "timezone" | "quietStart" | "quietEnd">, now: Date): boolean {
   return isQuietHour(localClock(now, resolveTimeZone(link.timezone)).hour, link.quietStart, link.quietEnd);
+}
+
+/** How often the loop runs, on the hour and half hour (the cron in schedules/check-ins.ts). */
+const LOOP_MS = HOUR_MS / 2;
+
+/** The first loop run from `from` on that may text: when a reminder asked for then really comes. */
+export function firstTextTime(link: Pick<CheckInLink, "timezone" | "quietStart" | "quietEnd">, from: Date): Date {
+  let at = Math.ceil(from.getTime() / LOOP_MS) * LOOP_MS;
+  // Quiet hours last at most 23 hours, so a day always has a run that may text.
+  while (inQuietHours(link, new Date(at))) at += LOOP_MS;
+  return new Date(at);
 }
 
 /**
@@ -252,14 +271,14 @@ export function isQuietHour(hour: number, start: number, end: number): boolean {
 export function formatCheckInMessage(items: readonly CheckInItem[], timezone: string, now: Date): string {
   const zone = resolveTimeZone(timezone);
   const blocks = items.map((item) => {
-    const lines = [`type: ${KIND_LABEL[item.kind]}`, `assignment: ${cleanText(item.title) || "Untitled assignment"}`];
+    const lines = [`type: ${item.asked ? "reminder they asked for" : KIND_LABEL[item.kind]}`, `assignment: ${cleanText(item.title) || "Untitled assignment"}`];
     const course = item.courseName ? cleanText(item.courseName) : "";
     if (course) lines.push(`course: ${course}`);
     if (item.kind === "graded") {
       if (item.score) lines.push(`score: ${cleanText(item.score)}`);
     } else {
       lines.push(`due: ${describeDue(item.dueAt, now, zone)}`);
-      if (item.kind === "last_call") lines.push(`time left: ${describeTimeLeft(item.dueAt, now)}`);
+      if (item.kind === "last_call" || (item.asked && item.kind === "due_today")) lines.push(`time left: ${describeTimeLeft(item.dueAt, now)}`);
       if (item.status && item.kind !== "new_assignment") lines.push(`status: ${cleanText(item.status)}`);
     }
     if (item.itemKey) lines.push(`item_key: ${cleanText(item.itemKey)}`);

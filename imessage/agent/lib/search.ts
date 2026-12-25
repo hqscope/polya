@@ -17,6 +17,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getCourseMode } from "./courses.ts";
 import { appUrl as polyaUrl } from "./link.ts";
+import { allowsKeys, keyIsClosed, keyIsWithheld } from "./material-access.ts";
 import {
   courseChoices,
   matchCourse,
@@ -42,7 +43,7 @@ import {
   withoutRoles,
   type RetrievedUnit,
 } from "./search-rank.ts";
-import { excludedRolesFor } from "./study-rules.ts";
+import { excludedRolesFor, type PolicyMode } from "./study-rules.ts";
 
 // The same per-student windows as polya-search, so texting and the web app share one allowance.
 const SEARCH_HOURLY_LIMIT = 120;
@@ -127,7 +128,13 @@ export async function searchCourseMaterials(
   const excludeRoles = excludedRolesFor(mode);
   const found = await retrieve(db, studentId, course.id, query.trim(), excludeRoles, signal);
   const units = withoutRoles(found, excludeRoles);
-  return toSearchFound(course, mode, units, await sourceMeta(db, studentId, course.id, units), appUrl);
+  const sources = await sourceMeta(db, studentId, course.id, units, mode);
+  // Older imports can hold a key saved as ordinary material; its name still gives it away.
+  const open = units.filter((unit) => {
+    const source = sources.get(unit.source_id);
+    return source ? !keyIsWithheld(source, mode) : allowsKeys(mode);
+  });
+  return toSearchFound(course, mode, open, sources, appUrl);
 }
 
 async function studentCourses(db: SupabaseClient, studentId: string): Promise<CourseRow[]> {
@@ -258,18 +265,21 @@ async function sourceMeta(
   studentId: string,
   courseId: string,
   units: readonly RetrievedUnit[],
+  mode: PolicyMode,
 ): Promise<Map<string, SourceMeta>> {
   const ids = Array.from(new Set(units.map((unit) => unit.source_id)));
   if (ids.length === 0) return new Map();
   const { data, error } = await db
     .from("polya_sources")
-    .select("id, title, canvas_url, storage_path, source_kind")
+    .select("id, title, canvas_url, storage_path, source_kind, module_name, folder_path, content_role")
     .eq("user_id", studentId)
     .eq("course_id", courseId)
     .in("id", ids);
   if (error) {
-    // Passages still carry titles from the search rows; only links are lost.
     console.error(`[search] source details failed (${errorCode(error)})`);
+    // With keys closed the search has to stop, because this is what tells a key apart. Otherwise
+    // passages still carry titles from the search rows, and only links are lost.
+    if (!allowsKeys(mode)) throw new Error(SEARCH_FAILED);
     return new Map();
   }
   const sources = rows<{
@@ -278,9 +288,12 @@ async function sourceMeta(
     canvas_url: string | null;
     storage_path: string | null;
     source_kind: string;
+    module_name: string | null;
+    folder_path: string | null;
+    content_role: string | null;
   }>(data);
   // Only the student's own objects: these paths come from rows already filtered by user_id.
-  const pdfPaths = sources.filter((r) => r.source_kind === "pdf" && r.storage_path).map((r) => r.storage_path as string);
+  const pdfPaths = sources.filter((r) => r.source_kind === "pdf" && r.storage_path && !keyIsClosed(r, mode)).map((r) => r.storage_path as string);
   const signed = new Map<string, string>();
   if (pdfPaths.length > 0) {
     const { data: urls, error: signError } = await db.storage
@@ -294,7 +307,10 @@ async function sourceMeta(
       row.id,
       {
         title: row.title,
-        canvas_url: row.canvas_url,
+        canvas_url: keyIsClosed(row, mode) ? null : row.canvas_url,
+        module_name: row.module_name,
+        folder_path: row.folder_path,
+        content_role: row.content_role,
         doc_url: row.storage_path ? (signed.get(row.storage_path) ?? null) : null,
       },
     ]),

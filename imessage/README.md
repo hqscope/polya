@@ -71,8 +71,13 @@ Every inbound iMessage goes through `onMessage` in `agent/channels/photon.ts` be
 1. Drop empty events, our own echoes, bots, and **group chats**. A link code posted in a group could be claimed by anyone in it, and one shared session would mix several students' courses.
 2. Normalize the sender (`lib/handles.ts`) and look up `polya_imessage_links` by handle.
 3. **Not linked:** post a one-time link straight to the thread with the Chat SDK thread's `post()` and return `null`, so no model turn runs. See [Linking](#linking).
-4. **Linked:** save the thread id when the link has none (or a different one). The check-in sender needs it.
+   "STOP" and "HELP" from an unlinked number get a short fixed reply instead of a link, and several texts within a minute get one link.
+4. **Linked:** "STOP" (or another carrier word, `textCommand`) turns check-ins off and "HELP" gets a fixed reply, before the cap and without the model. STOP is confirmed once; repeats get nothing. The first text after a number is connected carries a note telling the model not to use what came before. Otherwise save the thread id when the link has none (or a different one). The check-in sender needs it.
 5. Count the message against the daily cap. Under the cap, dispatch with `defaultPhotonAuth(message)` plus the `polyaUserId` attribute, and a context line with the student's local time. Over the cap, post one notice, then stay quiet until the reset.
+
+Replies are posted by the channel's own `message.completed` handler: `lib/phone-text.ts` rewrites LaTeX and Markdown as text a student would type, and splits a long reply into bubbles of at most 900 characters. Four bubbles at most: past that each one gets longer. A split never falls inside a formula, code or a link. A failed turn gets a short plain message; a failed check-in turn says nothing. A text Polya started is dropped if the student stopped them, unlinked or moved numbers while it was being written (`mayTextFirst`).
+
+Answer keys follow the course library's rule. `lib/content-roles.ts` and `lib/material-access.ts` are the same files as in `supabase/functions/_shared` (this folder deploys alone, so it can't import them); a test fails when they differ. In Practice, search never returns them. In Guided, search returns their passages with no link and a note that they are for checking only. `send_document` sends them in neither.
 
 Tools resolve the student with `requireStudentId(ctx.session.auth)` and filter every query by that `user_id`. The model never supplies a user id. Course ids from the model only resolve if they belong to that student (`lib/courses.ts`).
 
@@ -94,13 +99,17 @@ Each dispatched message calls the shared `increment_usage_daily(user_id, 'polya-
 
 The local Polya Supabase stack doesn't include that shared migration, so against a local database every linked message is refused until the function exists there.
 
+## Reminders students ask for
+
+"Remind me tomorrow at 9" (`snooze_reminder`) keeps check-ins about that assignment quiet until then, forgets the due reminders already sent about it, and has the first run after that time text it, even past the daily limit. `at` is the student's own clock time and is converted here, so daylight saving can't shift it. An assignment holds one reminder: a new one replaces it, and `cancel` drops it. The tool returns when the text will really come (the next run, on the hour or half hour, outside quiet hours), or that none will: check-ins off, already turned in on Gradescope, or due first. A time missed by more than 24 hours is dropped.
+
 ## Reconnect links
 
 When a student's Gradescope sign-in or Canvas connection stops working, the check-in run texts them a link to fix it (`lib/reconnect.ts`):
 
 - Gradescope is broken when reading it fails with `session_expired`, `invalid_credentials`, or `sso_required`; the failure is saved as `<code>: <message>` in `polya_gradescope_connections.last_error`. Canvas is broken when the student's connections include an `invalid` one and no `active` one (read through `canvas_connections`, the name Polya's edge functions use).
 - Links: `${POLYA_APP_URL}/connect/gradescope` and `${POLYA_APP_URL}/app/connect`. The hand-off starts with `[polya reconnect]` (`instructions/check-ins.md`).
-- At most one text per service per 24 hours while it stays broken, same students and quiet hours as check-ins. `polya_imessage_reconnect_notices` records each text and is claimed before sending; a row is deleted once the service works again or the student reconnects.
+- At most one text per service per week while it stays broken, same students and quiet hours as check-ins. `polya_imessage_reconnect_notices` records each text and is claimed before sending; a row is deleted once the service works again or the student reconnects.
 - Students can ask for the link any time (`reconnect_link`).
 - The web page signs students in through `POST /polya/gradescope/connect` (`lib/gradescope/connect.ts` documents the request and response shapes). A successful connect clears the notice and hands `[polya reconnect]` with `status: reconnected` to the student's thread.
 

@@ -7,6 +7,7 @@ import { siteUrl } from "../seo.ts";
 import { AI_BUSY_POLYA_SEARCH, isAiBusy } from "../ai-busy.ts";
 import { time } from "../materials.ts";
 import { rulesReminder, studyRulesFor } from "../../../supabase/functions/_shared/study-rules.ts";
+import { keyNote } from "../../../supabase/functions/_shared/material-access.ts";
 import type { PolicyMode } from "../../../supabase/functions/_shared/prompts.ts";
 import type { CourseRow, SearchHit } from "./data.ts";
 
@@ -58,6 +59,18 @@ export function toCourseSummary(row: CourseRow): CourseSummary {
   };
 }
 
+/** Why some of a course's materials may be missing, or null once they're all in. */
+function missingNote(importStatus: string): string | null {
+  if (importStatus === "complete") return null;
+  if (importStatus === "importing") return "materials still loading";
+  return importStatus === "failed" ? "some materials didn't load, check the course on askpolya.com" : "no materials loaded yet";
+}
+
+export function courseLine(row: CourseRow): string {
+  const note = missingNote(row.import_status);
+  return `${row.name}${row.term_name ? ` (${row.term_name})` : ""}${note ? ` - ${note}` : ""}: ${row.id}`;
+}
+
 export function toRulesResult(course: CourseRow, mode: PolicyMode): RulesResult {
   const rules = studyRulesFor(mode);
   return {
@@ -93,6 +106,7 @@ export function toSearchResult(
   mode: PolicyMode,
   hits: SearchHit[],
   passages: Map<string, string>,
+  closedKeys: ReadonlySet<string> = new Set(),
 ): SearchResult {
   return {
     course_name: course.name,
@@ -101,7 +115,7 @@ export function toSearchResult(
       n: hit.n,
       title: hit.title,
       location: locationOf(hit),
-      text: passages.get(hit.unit_id) ?? hit.snippet,
+      text: (closedKeys.has(hit.unit_id) ? `${keyNote(mode)}\n` : "") + (passages.get(hit.unit_id) ?? hit.snippet),
     })),
     open_in_polya: courseUrl(course.id),
   };
@@ -116,9 +130,14 @@ export function rulesText(result: RulesResult): string {
   return lines.join("\n");
 }
 
-export function searchText(result: SearchResult): string {
+export function searchText(result: SearchResult, importStatus = "complete", keysWithheld = false): string {
   if (result.passages.length === 0) {
-    return `${result.rules_summary}\nNo matching material was found in ${result.course_name}.`;
+    const note = missingNote(importStatus);
+    const next = note
+      ? `Not everything is in this course yet (${note}).`
+      : `Different words may find it. The student can see what's in the course at ${result.open_in_polya}.`;
+    const keys = keysWithheld ? " Answer keys are left out in this course's study mode." : "";
+    return `${result.rules_summary}\nNothing in ${result.course_name} matched that search. ${next}${keys}`;
   }
   const body = result.passages
     .map((p) => `[${p.n}] ${p.title} (${p.location})\n${p.text}`)

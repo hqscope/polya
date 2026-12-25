@@ -272,8 +272,8 @@ describe("search result", () => {
   it("says when nothing matched and when materials are still loading", () => {
     const loading = course(ID_A, "Linear Algebra", { import_status: "importing" });
     const text = searchResultText(toSearchFound(loading, "open", [], sources, "https://askpolya.com"));
-    assert.match(text, /still loading/);
-    assert.match(text, /No matching material was found in Linear Algebra\./);
+    assert.match(text, /haven't all been added yet/);
+    assert.match(text, /Nothing in Linear Algebra matched\./);
   });
 
   it("lists course choices for the model when the course is unclear", () => {

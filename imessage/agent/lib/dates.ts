@@ -53,11 +53,31 @@ export function zoneOffsetMs(instant: number, timeZone: string): number {
   return asUtc - Math.floor(instant / 1000) * 1000;
 }
 
+/**
+ * The instant a wall-clock time ("2026-10-16T20:00") names in a timezone, or null when it isn't
+ * one. A time skipped when clocks go forward lands an hour later; one that happens twice when they
+ * go back is the first.
+ */
+export function localToInstant(local: string, timeZone: string): Date | null {
+  const match = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(local.trim());
+  const wall = match ? Date.parse(`${match[1]}T${match[2]}:00Z`) : Number.NaN;
+  if (!Number.isFinite(wall)) return null;
+  const [before, after] = [wall - 86_400_000, wall + 86_400_000].map((near) => wall - zoneOffsetMs(near, timeZone)) as [number, number];
+  const names = (instant: number) => instant + zoneOffsetMs(instant, timeZone) === wall;
+  return new Date(!names(before) && names(after) ? after : before);
+}
+
 /** Whole calendar days from `now` to `then` in the timezone (0 = same day, 1 = tomorrow). */
 export function calendarDaysBetween(now: Date, then: Date, timeZone: string): number {
   const a = Date.parse(`${localDateKey(now, timeZone)}T00:00:00Z`);
   const b = Date.parse(`${localDateKey(then, timeZone)}T00:00:00Z`);
   return Math.round((b - a) / 86_400_000);
+}
+
+/** "Thu, Oct 16, 11:59 PM PDT": the zone lets the student catch one Polya has wrong. */
+export function formatLocalDateTimeZone(instant: Date, timeZone: string): string {
+  const zone = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(instant).find((part) => part.type === "timeZoneName");
+  return `${formatLocalDateTime(instant, timeZone)} ${zone?.value ?? timeZone}`;
 }
 
 /** "Thu, Oct 16, 11:59 PM" in the student's timezone. */

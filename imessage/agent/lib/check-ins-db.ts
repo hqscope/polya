@@ -222,6 +222,22 @@ export async function releaseCheckIns(userId: string, ids: readonly CheckInClaim
   }
 }
 
+/**
+ * Forgets the due reminders already sent about one assignment, so the one the student just asked
+ * for can go out: each kind is otherwise texted once per assignment. Keys are reminder item keys.
+ */
+export async function clearDueReminders(userId: string, itemKeys: readonly string[]): Promise<void> {
+  const kinds: CheckInKind[] = ["due_soon", "due_today", "last_call"];
+  const sourceIds = itemKeys.filter((key) => key.startsWith("canvas:")).map((key) => key.slice("canvas:".length));
+  const db = serviceDb();
+  const results = await Promise.all([
+    db.from(REMINDERS_TABLE).delete().eq("user_id", userId).in("item_key", [...itemKeys]).in("kind", kinds),
+    ...(sourceIds.length > 0 ? [db.from(LEGACY_TABLE).delete().eq("user_id", userId).in("source_id", sourceIds).in("kind", kinds)] : []),
+  ]);
+  const failed = results.find((result) => result.error);
+  if (failed?.error) throw new Error(`Couldn't set that reminder: ${failed.error.message}`);
+}
+
 function isReminderClaim(id: CheckInClaimId): boolean {
   return typeof id === "string" && id.startsWith(REMINDER_CLAIM_PREFIX);
 }

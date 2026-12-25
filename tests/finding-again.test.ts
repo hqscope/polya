@@ -126,7 +126,8 @@ test("search inside files follows the study mode set now, and hides repeats and 
   const search = (mode: string, found: unknown = rows, error: unknown = null) => {
     const policy = fakeQuery({ mode });
     const passages = fakeQuery(found, error);
-    const db = { from: () => policy.db, rpc: (...args: unknown[]) => { passages.calls.push(["rpc", ...args]); return passages.db; } };
+    const files = fakeQuery([{ id: id(40), title: "Lecture 3", status: "ready", content_role: "material", module_name: null, folder_path: null }]);
+    const db = { from: (table: string) => table === "polya_sources" ? files.db : policy.db, rpc: (...args: unknown[]) => { passages.calls.push(["rpc", ...args]); return passages.db; } };
     return { calls: passages.calls, run: () => searchPassages(db as never, { userId: user, courseId: course, query: "line integral", signal }) };
   };
   const guided = search("guided");

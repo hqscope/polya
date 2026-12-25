@@ -22,6 +22,7 @@ import type { GsAssignment } from "./gradescope/types.ts";
 import { isMissingTableError } from "./notes.ts";
 import { needsGradescopeReconnect } from "./reconnect.ts";
 import {
+  ASKED_REMINDER_WINDOW_MS,
   BASELINE_SENT_AT,
   canvasItemKey,
   coursesMatch,
@@ -134,6 +135,7 @@ export async function loadStudentAssignments(
  * earlier sends needed for dedupe, the gap between check-ins, and the daily cap:
  * - Canvas assignments due in the next 48 hours (due_soon, due_today, last_call);
  * - Canvas assignments Polya stored in the last 24 hours and due later than that (new_assignment);
+ * - Canvas assignments the student asked to be reminded about around now, however far off they are;
  * - every Gradescope assignment it can read (due reminders, new_assignment, graded);
  * - with Gradescope, Canvas assignments due later that Polya stored earlier. They're never texted;
  *   without them a Gradescope copy would stand alone and be announced a second time.
@@ -145,13 +147,14 @@ export async function loadStudentReminderData(
   now: Date,
 ): Promise<{ assignments: CheckInAssignment[]; sent: SentCheckIn[] }> {
   const soonUntil = new Date(now.getTime() + CHECK_IN_RULES.dueSoonMaxMs).toISOString();
-  const [dueSoon, recent, gradescope] = await Promise.all([
+  const [dueSoon, recent, asked, gradescope] = await Promise.all([
     canvasAssignments(userId).gt("due_at", now.toISOString()).lte("due_at", soonUntil).order("due_at", { ascending: true }).limit(MAX_CANVAS_ROWS),
     canvasAssignments(userId)
       .gt("created_at", new Date(now.getTime() - NEW_ASSIGNMENT_RULES.recentMs).toISOString())
       .gt("due_at", soonUntil)
       .order("due_at", { ascending: true })
       .limit(MAX_CANVAS_ROWS),
+    loadAskedSourceIds(userId, now),
     readGradescope(userId),
   ]);
   if (dueSoon.error) throw new Error(`Couldn't load assignments: ${dueSoon.error.message}`);
@@ -161,8 +164,10 @@ export async function loadStudentReminderData(
     ? await canvasAssignments(userId).gt("due_at", soonUntil).order("due_at", { ascending: true }).limit(MAX_LATER_CANVAS_ROWS)
     : null;
   if (later?.error) throw new Error(`Couldn't load later assignments: ${later.error.message}`);
+  const askedFor = asked.length > 0 ? await canvasAssignments(userId).in("id", asked).gt("due_at", now.toISOString()) : null;
+  if (askedFor?.error) throw new Error(`Couldn't load assignments to remind about: ${askedFor.error.message}`);
   const rows = new Map<string, SourceRow>();
-  for (const row of [dueSoon.data, recent.data, later?.data].flatMap((data) => parseRows(sourceRow, data))) {
+  for (const row of [dueSoon.data, recent.data, askedFor?.data, later?.data].flatMap((data) => parseRows(sourceRow, data))) {
     if (row.user_id === userId) rows.set(row.id, row);
   }
   const courses = await loadCourses(userId, [...rows.values()].map((row) => row.course_id));
@@ -222,6 +227,21 @@ async function ensureGradescopeBaseline(
   return rows.map((row) => ({ userId, sourceId: row.itemKey, kind: row.kind, sentAt: BASELINE_SENT_AT }));
 }
 
+/** Canvas assignments whose "remind me later" time passed recently. */
+async function loadAskedSourceIds(userId: string, now: Date): Promise<string[]> {
+  const { data, error } = await serviceDb()
+    .from(MARKS_TABLE)
+    .select("item_key, status, until")
+    .eq("user_id", userId)
+    .eq("status", "snoozed")
+    .gt("until", new Date(now.getTime() - ASKED_REMINDER_WINDOW_MS).toISOString())
+    .lte("until", now.toISOString())
+    .limit(MAX_CANVAS_ROWS);
+  if (isMissingTableError(error)) return [];
+  if (error) throw new Error(`Couldn't load asked reminders: ${error.message}`);
+  return parseRows(markRow, data).flatMap((row) => (row.item_key.startsWith("canvas:") ? [row.item_key.slice("canvas:".length)] : []));
+}
+
 /** The student's marks for these item keys, or null when the marks table doesn't exist yet. */
 export async function loadMarks(userId: string, itemKeys: readonly string[]): Promise<AssignmentMark[] | null> {
   const db = serviceDb();
@@ -257,6 +277,12 @@ export async function saveMarks(
   if (isMissingTableError(error)) return "unavailable";
   if (error) throw new Error(`Couldn't save that: ${error.message}`);
   return "saved";
+}
+
+/** Drops a "remind me later" the student changed their mind about. */
+export async function clearSnooze(userId: string, itemKeys: readonly string[]): Promise<void> {
+  const { error } = await serviceDb().from(MARKS_TABLE).delete().eq("user_id", userId).eq("status", "snoozed").in("item_key", [...itemKeys]);
+  if (error) throw new Error(`Couldn't cancel that reminder: ${error.message}`);
 }
 
 /**

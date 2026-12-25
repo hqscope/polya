@@ -21,6 +21,7 @@ import type {
 import { TOPIC_SELECT } from "@/lib/study";
 import { isRecordId } from "../../../../../../../supabase/functions/_shared/material-focus.ts";
 import { replacedId } from "../../../../../../../supabase/functions/_shared/file-replacement.ts";
+import { closeKeySources } from "../../../../../../../supabase/functions/_shared/closed-sources.ts";
 import { canReadMaterial } from "../../../../../../../supabase/functions/_shared/material-access.ts";
 
 export const metadata = { title: "Study" };
@@ -157,6 +158,20 @@ export default async function ExamPage({
   const askable = policy.error ? [] : (files.data ?? [])
     .filter((file) => canReadMaterial(file, policy.data?.mode ?? "guided")).map((file) => file.id);
 
+  // An unread study mode keeps keys closed too.
+  const mode = policy.error ? "practice" : (policy.data?.mode as string | undefined) ?? "guided";
+  const questionRows = (questions.data ?? []) as QuestionRow[];
+  const replies = thread.messages.filter((message) => message.kind === "assistant");
+  const cards = Object.values(thread.cards);
+  const shown = await closeKeySources(supabase, mode, [
+    ...questionRows.map((question) => question.sources),
+    ...replies.map((reply) => reply.sources),
+    ...cards.map((card) => card.graded.sources),
+  ]);
+  questionRows.forEach((question, i) => { question.sources = shown[i]!; });
+  replies.forEach((reply, i) => { reply.sources = shown[questionRows.length + i]!; });
+  cards.forEach((card, i) => { card.graded.sources = shown[questionRows.length + replies.length + i]!; });
+
   const startReview = review === "due";
   const reviewMockId = typeof review === "string" && !startReview ? review : null;
 
@@ -168,7 +183,7 @@ export default async function ExamPage({
         courseId={id}
         exam={exam.data as ExamRow}
         topics={(topics.data ?? []) as TopicRow[]}
-        questions={(questions.data ?? []) as QuestionRow[]}
+        questions={questionRows}
         attempts={(attempts.data ?? []) as AttemptRow[]}
         marks={(marks.data ?? []) as ExamFileMark[]}
         files={(files.data ?? []).filter((file) => !replacedId(file)) as CourseFile[]}

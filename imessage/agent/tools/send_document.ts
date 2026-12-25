@@ -4,7 +4,7 @@ import { z } from "zod";
 import { serviceDb } from "../lib/db.ts";
 import {
   attachmentName,
-  pickDocument,
+  chooseDocument,
   signedDocumentUrl,
   studentPdfs,
   type SendDocumentMiss,
@@ -14,7 +14,7 @@ import { requireStudentId } from "../lib/student.ts";
 
 export default defineTool({
   description:
-    "Texts the student one of their own course PDFs as an attachment, or a single page of it (for example one lecture slide). Use when they ask to see, show, or send a slide, page, handout, or document. The file arrives as its own message right after your reply.",
+    "Texts the student one of their own course PDFs as an attachment, or a single page of it (for example one lecture slide). Use when they ask to see, show, or send a slide, page, handout, or document. The file arrives as its own message right after your reply. Answer keys are only sent in Open and Review mode.",
   inputSchema: z.object({
     document: z
       .string()
@@ -27,20 +27,8 @@ export default defineTool({
   async execute({ document, page, course_id }, ctx): Promise<SendDocumentOutput | SendDocumentMiss> {
     const studentId = requireStudentId(ctx.session.auth);
     const db = serviceDb();
-    const rows = await studentPdfs(db, studentId, course_id);
-    const pick = pickDocument(rows, document);
-    if (Array.isArray(pick)) {
-      return pick.length === 0
-        ? { status: "not_found", message: "No PDF in the student's courses matches that. Ask which document they mean, or search first." }
-        : {
-            status: "not_found",
-            message: "Several documents match. Ask which one by title, then call again with its source_id.",
-            candidates: pick.map((d) => ({ title: d.title, source_id: d.id })),
-          };
-    }
-    if (page && pick.page_count && page > pick.page_count) {
-      return { status: "no_page", message: `${pick.title} has ${pick.page_count} pages.` };
-    }
+    const pick = chooseDocument(await studentPdfs(db, studentId, course_id), document, page);
+    if ("status" in pick) return pick;
     return {
       status: "sending",
       title: pick.title,

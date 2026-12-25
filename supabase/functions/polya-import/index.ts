@@ -1131,7 +1131,7 @@ async function checkedUpload(userId: string, body: Omit<UploadBody, "action">, i
     title,
     storage_path: body.storage_path,
     size_bytes: sizeBytes,
-    // An uploaded "hw3_sols.pdf" is still an answer key, hidden in Practice mode.
+    // An uploaded "hw3_sols.pdf" is still an answer key, closed in Guided and Practice.
     content_role: spec.origin === "upload_file" ? classifyContentRole({ title }) : "material",
     status: "queued",
   };
