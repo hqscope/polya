@@ -18,7 +18,7 @@ import {
 } from "@/components/chat/Photos";
 import ComposerMore from "@/components/chat/ComposerMore";
 import FailedReply from "@/components/chat/FailedReply";
-import { keepsFollowing } from "@/lib/follow-scroll";
+import { follow, keepsFollowing } from "@/lib/follow-scroll";
 import { photosLeft } from "@/lib/photos";
 import SendButton from "@/components/chat/SendButton";
 import ExamFiles from "@/components/study/ExamFiles";
@@ -227,6 +227,8 @@ export default function CoachView(props: Props) {
   const practiceButton = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const nearBottom = useRef(true);
+  // An opened thread starts at its end; a reply that arrives now is held at its start.
+  const replying = useRef(false);
   const mathReady = useMathReady();
   const lastScrollTop = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -282,6 +284,7 @@ export default function CoachView(props: Props) {
       setNotice(null);
       setTarget(undefined);
       nearBottom.current = true;
+      replying.current = true;
 
       const n = ++localCounter.current;
       const promptId = `local-${n}-in`;
@@ -462,9 +465,9 @@ export default function CoachView(props: Props) {
 
   // --- scrolling: follow the stream only when the reader is at the bottom ---------
   useEffect(() => {
-    const el = scrollRef.current;
-    if (el && nearBottom.current && !targetFound) el.scrollTo({ top: el.scrollHeight });
-  }, [messages, status, practice, drill, choosing, today, mathReady, targetFound]);
+    // A failure is said below the reply, so go down to it.
+    if (nearBottom.current && !targetFound) follow(scrollRef.current, replying.current && !failure);
+  }, [messages, failure, status, practice, drill, choosing, today, mathReady, targetFound]);
 
   useEffect(() => {
     if (!targetFound) return;

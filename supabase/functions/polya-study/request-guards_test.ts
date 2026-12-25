@@ -261,10 +261,20 @@ Deno.test("an answer is graded by fixed rules and recorded, with no model call",
 Deno.test("an unreadable answer is a 400 and nothing is recorded", async () => {
   const calls = backend({ question: QUESTION_ROW, key: KEY_ROW });
   const response = await handler(
-    post({ action: "submit_attempt", question_id: QUESTION_ID, responses: [{ kind: "numeric", answer: "2pi" }] }),
+    post({ action: "submit_attempt", question_id: QUESTION_ID, responses: [{ kind: "numeric", answer: "2+" }] }),
   );
   assertEquals(response.status, 400);
   assertEquals((await response.json()).code, "bad_answer");
+  assert(!names(calls).includes("POST polya_practice_attempts"));
+});
+
+Deno.test("a comma that could mean two things gets a hint, and nothing is recorded", async () => {
+  const calls = backend({ question: QUESTION_ROW, key: KEY_ROW });
+  const response = await handler(
+    post({ action: "submit_attempt", question_id: QUESTION_ID, responses: [{ kind: "numeric", answer: "0,75" }] }),
+  );
+  assertEquals(response.status, 400);
+  assertEquals((await response.json()).error, "Type one number, with a point for decimals, like 2.5.");
   assert(!names(calls).includes("POST polya_practice_attempts"));
 });
 
@@ -324,7 +334,7 @@ Deno.test("a typo in another part is a 400 before any grader call; a blank writt
   let response = await handler(post({
     action: "submit_attempt",
     question_id: QUESTION_ID,
-    responses: [{ kind: "numeric", answer: "2pi" }, { kind: "free_response", text: "Because." }],
+    responses: [{ kind: "numeric", answer: "2+" }, { kind: "free_response", text: "Because." }],
   }));
   assertEquals(response.status, 400);
   await response.body?.cancel();

@@ -61,6 +61,7 @@ export default function PracticeRetry({ question, keys, number, count, onNext, o
             key={i}
             name={`${name}-p${i}`}
             part={part}
+            stem={question.stem}
             count={question.parts.length}
             index={i}
             draft={drafts[i]}
@@ -79,7 +80,7 @@ export default function PracticeRetry({ question, keys, number, count, onNext, o
         ) : (
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="button-primary min-h-10 cursor-pointer disabled:opacity-50"
-              disabled={!ready} onClick={() => setCheck(checkRetry(question.parts, keys, drafts))}>
+              disabled={!ready} onClick={() => setCheck(checkRetry(question.parts, keys, drafts, question.stem))}>
               Check my retry
             </button>
             {number < count ? (

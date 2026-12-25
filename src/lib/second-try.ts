@@ -20,11 +20,12 @@ export function checkAgain(
   answers: GradedAttempt["answers"],
   drafts: readonly Draft[],
   open: readonly number[],
+  stem = "",
 ): SecondTry {
   const responses = responsesFromDrafts(parts, drafts);
   const missed: number[] = [];
   for (const i of open) {
-    const result = gradePart(answers[i]!, responses[i]!);
+    const result = gradePart(answers[i]!, responses[i]!, { question: { stem, prompt: parts[i]!.prompt } });
     if (!result.ok) return { ok: false, message: result.message };
     if (!result.correct) missed.push(i);
   }

@@ -149,8 +149,13 @@ Deno.test("a copy that can't be read changes nothing, so the good one stays", as
 });
 
 Deno.test("a file being read, or already getting a new copy, isn't replaced", async () => {
-  for (const [over, extra] of [[{ status: "parsing" }, {}], [{}, { copy: { status: "parsing" } }], [{}, { taken: true }]]) {
-    const state = backend(GOOD, over, extra);
+  const cases: Parameters<typeof backend>[] = [
+    [GOOD, { status: "parsing" }],
+    [GOOD, {}, { copy: { status: "parsing" } }],
+    [GOOD, {}, { taken: true }],
+  ];
+  for (const setup of cases) {
+    const state = backend(...setup);
     const before = structuredClone(state.rows);
     const { status, body } = await replace();
     assertEquals([status, body.code], [409, "conflict"]);

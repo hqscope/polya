@@ -4,7 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { createFailFastAuthFetch } from "@/lib/supabase/fail-fast-auth-fetch";
 
-// A session refresh that can't reach auth fails in ~2.5 s instead of being
+// A session refresh that can't reach auth fails within 8 s instead of being
 // retried for ~26 s (P-36). Safe here because this client can't write cookies.
 const failFastAuthFetch = createFailFastAuthFetch();
 

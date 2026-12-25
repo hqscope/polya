@@ -837,6 +837,8 @@ async function reservedQuestionIds(userId: string, exceptMockId?: string): Promi
 const attemptTopicIds = (question: { topic_id: string; topic_ids?: string[] | null }) =>
   question.topic_ids && question.topic_ids.length > 0 ? question.topic_ids : [question.topic_id];
 
+const partQuestions = (stem: string, parts: readonly PublicPart[]) => parts.map(({ prompt }) => ({ stem, prompt }));
+
 // ---------------------------------------------------------------------------
 // submit_attempt
 // ---------------------------------------------------------------------------
@@ -866,6 +868,7 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
 
   const keys = key.answers as PartKey[];
   const parts = question.parts as PublicPart[];
+  const questions = partQuestions(question.stem as string, parts);
   // Check every other part first, so a typo doesn't spend a grader call.
   if (responses.length !== keys.length) {
     return json({ error: "Answer each part of the question once.", code: "bad_answer", part: 0 }, 400);
@@ -877,13 +880,13 @@ async function submitAttempt(userId: string, questionId: string, rawResponses: u
       }
       continue;
     }
-    const checked = gradePart(k, responses[i]!);
+    const checked = gradePart(k, responses[i]!, { question: questions[i] });
     if (!checked.ok) return json({ error: checked.message, code: "bad_answer", part: i }, 400);
   }
 
   const written = await gradeWritten(userId, writtenWork([{ stem: question.stem as string, parts, keys, responses }]));
   if (written instanceof Response) return written;
-  const graded = gradeAttempt(keys, responses, { written: written.get(0) });
+  const graded = gradeAttempt(keys, responses, { written: written.get(0), questions });
   if (!graded.ok) {
     return json({ error: graded.message, code: "bad_answer", part: graded.partIndex }, 400);
   }
@@ -1187,7 +1190,11 @@ async function submitMock(userId: string, mockId: string, rawAnswers: unknown): 
 
     const inserts = [];
     for (const [i, g] of graded.entries()) {
-      const result = gradeAttempt(g.keys, g.responses, { written: written.get(i), blankIsWrong: true });
+      const result = gradeAttempt(g.keys, g.responses, {
+        written: written.get(i),
+        blankIsWrong: true,
+        questions: partQuestions(g.question.stem, g.question.parts),
+      });
       const results: PartResult[] = result.ok ? result.grade.results : g.keys.map(() => ({ ok: true, correct: false }));
       const score = result.ok ? result.grade.score : 0;
       inserts.push({

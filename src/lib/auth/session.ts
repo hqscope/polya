@@ -10,8 +10,11 @@ export interface AuthenticatedAppUser {
   avatarUrl: string | null;
 }
 
+/** One client per page load, so a page can start reading before the session check comes back. */
+export const getAppSupabase = cache(createServerSupabaseClient);
+
 export const getAuthenticatedAppUser = cache(async () => {
-  const supabase = await createServerSupabaseClient();
+  const supabase = await getAppSupabase();
   const {
     data: { user },
     error,

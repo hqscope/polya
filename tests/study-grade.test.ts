@@ -55,20 +55,20 @@ test("numeric: any equivalent expression is graded by value", () => {
 
 test("numeric: unreadable answers are bad_answer with the evaluator's message", () => {
   const key = numericKey("1/2", 0.5);
-  assert.deepEqual(gradePart(key, numeric("2pi")), {
+  assert.deepEqual(gradePart(key, numeric("1/2pi")), {
     ok: false,
     code: "bad_answer",
-    message: "Use * between numbers and names, like 2*pi.",
+    message: "Add parentheses to show what goes together, like 1/(2*pi).",
   });
   assert.deepEqual(gradePart(key, numeric("   ")), {
     ok: false,
     code: "bad_answer",
     message: "Enter a number or an expression.",
   });
-  assert.deepEqual(gradePart(key, numeric("50%")), {
+  assert.deepEqual(gradePart(key, numeric("50 & 2")), {
     ok: false,
     code: "bad_answer",
-    message: "The character “%” can't be used here.",
+    message: "The character “&” can't be used here.",
   });
   const tooLong = gradePart(key, numeric("1".repeat(301)));
   assert.equal(tooLong.ok, false);
@@ -144,12 +144,12 @@ test("gradeAttempt: score and allCorrect", () => {
 
 test("gradeAttempt: the first bad answer stops grading", () => {
   const keys: PartKey[] = [numericKey("1", 1), { kind: "mc", correct: 0 }, numericKey("2", 2)];
-  const result = gradeAttempt(keys, [numeric("1"), mc(1), numeric("2pi")]);
+  const result = gradeAttempt(keys, [numeric("1"), mc(1), numeric("2+")]);
   assert.deepEqual(result, {
     ok: false,
     code: "bad_answer",
     partIndex: 2,
-    message: "Use * between numbers and names, like 2*pi.",
+    message: "Something is missing. Check that every operator has a number on both sides.",
   });
 
   const twoBad = gradeAttempt(keys, [numeric("1"), numeric("0"), numeric("oops")]);

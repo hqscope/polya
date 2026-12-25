@@ -659,6 +659,7 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
                   <PartField
                     key={`${question.id}-${i}`}
                     part={part}
+                    stem={question.stem}
                     index={i}
                     count={question.parts.length}
                     name={`${baseId}-${question.id}-p${i}`}

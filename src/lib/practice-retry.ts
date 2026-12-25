@@ -35,6 +35,7 @@ export function checkRetry(
   parts: readonly PublicPart[],
   keys: readonly PartKey[],
   drafts: readonly Draft[],
+  stem = "",
 ): RetryCheck {
   if (!keysMatch(parts, keys)) {
     return { ok: false, message: "This question isn’t available for a self-check." };
@@ -52,7 +53,7 @@ export function checkRetry(
       results.push(null);
       continue;
     }
-    const result = gradePart(key, response);
+    const result = gradePart(key, response, { question: { stem, prompt: parts[i]!.prompt } });
     if (!result.ok) return { ok: false, message: result.message };
     results.push(result);
     checked++;

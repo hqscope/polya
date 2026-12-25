@@ -74,7 +74,7 @@ function QuizQuestion({
       setVerdict({ problem: item.type === "numeric" ? "Type an answer first." : "Pick an answer first." });
       return;
     }
-    const result = gradePart(quizItemKey(item), answer);
+    const result = gradePart(quizItemKey(item), answer, { question: { stem: "", prompt: item.prompt } });
     if (!result.ok) {
       setVerdict({ problem: result.message });
       return;

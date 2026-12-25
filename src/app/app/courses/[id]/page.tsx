@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { getAuthenticatedAppUser } from "@/lib/auth/session";
+import { getAppSupabase, getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import ChatView from "@/components/chat/ChatView";
 import { courseReadiness } from "@/lib/course-readiness";
@@ -46,13 +46,6 @@ export default async function CoursePage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { user, supabase, outage } = await getAuthenticatedAppUser();
-  if (outage) {
-    throw new Error("auth-outage");
-  }
-  if (!user) {
-    return redirectToLogin();
-  }
   const { id } = await params;
   const { c, practice, source, unit, answer, start } = await searchParams;
   if (c !== undefined && !isRecordId(c)) redirect(`/app/courses/${id}`);
@@ -62,11 +55,13 @@ export default async function CoursePage({
   // Only the blank chat needs a starting point.
   const blank = !conversationId && !practiceId && source === undefined;
 
-  const [{ data: course, error: courseError }, { data: policy, error: policyError }, { data: recentRows }, counts, files, thread, history] = await Promise.all([
+  // Reads start alongside the session check. Row access rules, not a filter
+  // here, keep every one of them to the signed-in student's own rows.
+  const supabase = await getAppSupabase();
+  const reading = Promise.all([
     supabase
       .from("polya_courses")
       .select("name, code, term_name")
-      .eq("user_id", user.id)
       .eq("id", id)
       .maybeSingle(),
     supabase
@@ -81,7 +76,6 @@ export default async function CoursePage({
       : supabase
           .from("polya_conversations")
           .select("id, title, last_message_at")
-          .eq("user_id", user.id)
           .eq("course_id", id)
           // Exam coach threads live on their exam's page.
           .is("exam_id", null)
@@ -95,7 +89,7 @@ export default async function CoursePage({
     blank
       ? supabase.from("polya_sources")
           .select("id, title, status, content_role, module_name, folder_path, origin, source_kind")
-          .eq("user_id", user.id).eq("course_id", id).eq("status", "ready")
+          .eq("course_id", id).eq("status", "ready")
           .order("created_at", { ascending: false }).order("id").limit(60)
       : null,
     conversationId
@@ -103,7 +97,6 @@ export default async function CoursePage({
           .select("exam_id")
           .eq("id", conversationId)
           .eq("course_id", id)
-          .eq("user_id", user.id)
           .maybeSingle()
       : null,
     // Each assistant row carries its own sources so [n] citations keep
@@ -112,10 +105,19 @@ export default async function CoursePage({
       ? supabase.from("polya_messages")
           .select("id, role, content, sources, meta")
           .eq("conversation_id", conversationId)
-          .eq("user_id", user.id)
           .order("created_at", { ascending: true })
       : null,
   ]);
+
+  const { user, outage } = await getAuthenticatedAppUser();
+  if (outage) {
+    throw new Error("auth-outage");
+  }
+  if (!user) {
+    return redirectToLogin();
+  }
+
+  const [{ data: course, error: courseError }, { data: policy, error: policyError }, { data: recentRows }, counts, files, thread, history] = await reading;
 
   // Couldn't load it: the retry notice, not a bounce to the course list.
   // An unread study mode must not fall back to Guided either.

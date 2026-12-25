@@ -16,6 +16,8 @@ export const MAX_CHOOSE_ARG = 10000;
 
 // Values within this distance of a whole number count as that whole number.
 const INT_TOL = 1e-9;
+// What's left after numbers cancel to within this share of their size is rounding, not an answer.
+const CANCEL_TOL = 1e-12;
 
 export type CanonicalFn = "C" | "perm" | "exp" | "ln" | "sqrt" | "abs" | "Phi" | "sin" | "cos" | "tan";
 export type BinOp = "+" | "-" | "*" | "/" | "^";
@@ -43,6 +45,8 @@ const MSG = {
   comma: "There's a comma out of place.",
   incomplete: "Something is missing. Check that every operator has a number on both sides.",
   implicit: "Use * between numbers and names, like 2*pi.",
+  grouping: "Add parentheses to show what goes together, like 1/(2*pi).",
+  twoNumbers: "That reads as two numbers. Type one number or expression.",
   badNumber: "One of the numbers doesn't look right.",
   badChar: "That expression has a character that can't be used.",
   divZero: "You can't divide by zero.",
@@ -229,7 +233,7 @@ function plural(count: number, word: string): string {
   return count === 1 ? `${count} ${word}` : `${count} ${word}s`;
 }
 
-function parseTokens(tokens: Token[], variables: readonly string[]): Expr {
+function parseTokens(tokens: Token[], variables: readonly string[], implicit: boolean): Expr {
   let pos = 0;
   let depth = 0;
   let nodes = 0;
@@ -269,14 +273,21 @@ function parseTokens(tokens: Token[], variables: readonly string[]): Expr {
 
   function parseTerm(): Expr {
     let left = parseUnary();
+    // `1/2pi` and `e^2pi` read two ways, so only an unambiguous factor can go without its sign.
+    const openPower = (expr: Expr) => expr.type === "bin" && expr.op === "^" && tokens[pos - 1]?.kind !== "close";
+    let ambiguous = openPower(left.type === "neg" ? left.arg : left);
     for (;;) {
       const t = peek();
       if (t.kind === "op" && (t.op === "*" || t.op === "/")) {
         pos++;
         const right = parseUnary();
+        ambiguous ||= t.op === "/" || openPower(right);
         left = node({ type: "bin", op: t.op, left, right });
       } else if (startsOperand(t)) {
-        fail(MSG.implicit);
+        if (!implicit) fail(MSG.implicit);
+        if (t.kind === "num") fail(MSG.twoNumbers);
+        if (ambiguous) fail(MSG.grouping);
+        left = node({ type: "bin", op: "*", left, right: parsePower() });
       } else {
         break;
       }
@@ -421,15 +432,16 @@ export function isReservedName(name: string): boolean {
 
 /**
  * Parses an expression. `variables` are free names it may use (a plot's x and
- * its sliders); with none, any unknown name is an error, as before.
+ * its sliders); with none, any unknown name is an error, as before. `implicit`
+ * lets a multiplication sign be left out, as in 2pi (typed answers only).
  */
-export function parseExpr(input: string, variables: readonly string[] = []): ParseResult {
+export function parseExpr(input: string, variables: readonly string[] = [], implicit = false): ParseResult {
   try {
     if (typeof input !== "string") return { ok: false, error: MSG.empty };
     if (input.length > MAX_EXPR_CHARS) return { ok: false, error: MSG.tooLong };
     const tokens = tokenize(input);
     if (tokens.length === 1) return { ok: false, error: MSG.empty };
-    return { ok: true, expr: parseTokens(tokens, variables) };
+    return { ok: true, expr: parseTokens(tokens, variables, implicit) };
   } catch (error) {
     return { ok: false, error: messageOf(error) };
   }
@@ -625,11 +637,52 @@ function evalInner(expr: Expr, ctx: EvalContext): number {
   }
 }
 
+/** How big the numbers were before they cancelled: about 1 for sin(pi), about 1e-19 for 1.6e-19. */
+function scaleOf(expr: Expr, ctx: EvalContext): number {
+  spend(ctx);
+  switch (expr.type) {
+    case "neg":
+      return scaleOf(expr.arg, ctx);
+    case "bin": {
+      const left = scaleOf(expr.left, ctx);
+      if (expr.op === "/") return left / Math.abs(evalNode(expr.right, ctx));
+      if (expr.op === "^") {
+        const power = evalNode(expr.right, ctx);
+        return power > 0 ? Math.pow(left, power) : Math.abs(evalNode(expr, ctx));
+      }
+      const right = scaleOf(expr.right, ctx);
+      return expr.op === "*" ? left * right : left + right;
+    }
+    case "call":
+      if (expr.name === "abs") return scaleOf(expr.args[0], ctx);
+      if (expr.name === "sin" || expr.name === "tan") return Math.min(1, scaleOf(expr.args[0], ctx));
+      if (expr.name === "cos" || expr.name === "ln") return 1;
+      return Math.abs(evalNode(expr, ctx));
+    case "sum": {
+      const lo = Math.round(evalNode(expr.lo, ctx));
+      const hi = Math.round(evalNode(expr.hi, ctx));
+      const outer = ctx.env.get(expr.var);
+      let total = 0;
+      for (let i = lo; i <= hi; i++) {
+        ctx.env.set(expr.var, i);
+        total += scaleOf(expr.body, ctx);
+      }
+      if (outer === undefined) ctx.env.delete(expr.var);
+      else ctx.env.set(expr.var, outer);
+      return total;
+    }
+    default:
+      return Math.abs(evalNode(expr, ctx));
+  }
+}
+
 /** Evaluates a parsed expression; `values` gives each free variable's value. */
 export function evaluateExpr(expr: Expr, values: Readonly<Record<string, number>> = {}): EvalResult {
   try {
-    const value = evalNode(expr, { steps: 0, env: new Map(Object.entries(values)) });
-    return { ok: true, value: value === 0 ? 0 : value }; // fold -0 into 0
+    const ctx: EvalContext = { steps: 0, env: new Map(Object.entries(values)) };
+    const value = evalNode(expr, ctx);
+    const zero = Math.abs(value) < CANCEL_TOL && Math.abs(value) <= CANCEL_TOL * scaleOf(expr, ctx);
+    return { ok: true, value: zero ? 0 : value }; // folds -0 and sin(pi) into 0
   } catch (error) {
     return { ok: false, error: messageOf(error) };
   }

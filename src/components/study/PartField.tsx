@@ -5,19 +5,21 @@ import { useState } from "react";
 import MathText, { MathSpan } from "@/components/MathText";
 import RichText from "@/components/chat/RichText";
 import { formatValue, type Draft, type PublicPart } from "@/lib/study";
-import { evalExpression, expressionToLatex } from "../../../supabase/functions/_shared/study-expr.ts";
+import { readAnswer, type Question } from "../../../supabase/functions/_shared/study-answer.ts";
+import { expressionToLatex } from "../../../supabase/functions/_shared/study-expr.ts";
 import type { PartKey, PartResult } from "../../../supabase/functions/_shared/study-grade.ts";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
-function NumericPreview({ text }: { text: string }) {
+function NumericPreview({ text, question }: { text: string; question: Question }) {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  const result = evalExpression(trimmed);
-  if (!result.ok) return <span className="text-[11.5px] text-ink3">{result.error}</span>;
+  const read = readAnswer(trimmed, question);
+  if (!read.ok) return <span className="text-[11.5px] text-ink3">{read.message}</span>;
   // A plain number needs no echo; an expression shows what it works out to.
   if (/^-?\d*\.?\d+(e-?\d+)?$/i.test(trimmed)) return null;
-  return <span className="font-mono text-[11.5px] text-ink3">= {formatValue(result.value)}</span>;
+  const value = read.sign && !read.asksPercent ? read.value / 100 : read.value;
+  return <span className="font-mono text-[11.5px] text-ink3">= {formatValue(value)}{read.sign && read.asksPercent ? "%" : ""}</span>;
 }
 
 function keyLatex(key: Extract<PartKey, { kind: "numeric" }>): string | null {
@@ -38,6 +40,8 @@ function verdict(result: PartResult): { label: string; good: boolean } | null {
 
 interface Props {
   part: PublicPart;
+  /** The question above the parts; it can say how to answer ("as a percent"). */
+  stem: string;
   index: number;
   /** How many parts the question has; (a), (b)… labels show when more than one. */
   count: number;
@@ -57,7 +61,7 @@ interface Props {
 
 // One part of a practice question: its prompt, the answer input for its kind,
 // and once graded, whether it was right and what the key was.
-export default function PartField({ part, index, count, name, draft, onChange, disabled, result, partKey, again = false, selfCheck = false }: Props) {
+export default function PartField({ part, stem, index, count, name, draft, onChange, disabled, result, partKey, again = false, selfCheck = false }: Props) {
   const [preview, setPreview] = useState(false);
   const graded = (Boolean(result) && !again) || (selfCheck && Boolean(partKey));
   const mark = result ? verdict(result) : null;
@@ -100,7 +104,7 @@ export default function PartField({ part, index, count, name, draft, onChange, d
               placeholder="Like 0.25 or C(10,3)*0.5^10"
               className="w-full max-w-[340px] rounded-lg border border-line bg-surface px-3 py-[7px] font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-ink3 focus:border-accent disabled:bg-rail"
             />
-            {graded ? null : <NumericPreview text={draft.numeric} />}
+            {graded ? null : <NumericPreview text={draft.numeric} question={{ stem, prompt: part.prompt }} />}
           </div>
           {partKey?.kind === "numeric" ? (
             <p className="m-0 text-[12.5px] text-ink2">

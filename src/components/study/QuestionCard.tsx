@@ -138,7 +138,7 @@ export default function QuestionCard({
 
   function tryAgain() {
     if (!graded) return;
-    const check = checkAgain(question.parts, graded.answers, drafts, open);
+    const check = checkAgain(question.parts, graded.answers, drafts, open, question.stem);
     setError(check.ok ? null : check.message);
     if (!check.ok) return;
     const stuck = check.open.length === open.length;
@@ -203,6 +203,7 @@ export default function QuestionCard({
           <PartField
             key={i}
             part={part}
+            stem={question.stem}
             index={i}
             count={question.parts.length}
             name={`${name}-p${i}`}

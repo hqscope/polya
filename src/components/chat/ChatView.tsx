@@ -21,7 +21,7 @@ import { useQuestionDraft, type DraftNotice } from "./useQuestionDraft";
 import { useSavedAnswers, type SavedAnswers } from "./useSavedAnswers";
 import { answerIndex, messageIndex } from "@/lib/saved-answers";
 import { streamTutor, type MasteryVerdict, type TutorSource } from "@/lib/sse";
-import { keepsFollowing } from "@/lib/follow-scroll";
+import { follow, keepsFollowing } from "@/lib/follow-scroll";
 import { photosLeft } from "@/lib/photos";
 import { track } from "@/lib/track";
 import { useMathReady } from "@/components/MathText";
@@ -159,6 +159,8 @@ export default function ChatView({
   const scrollRef = useRef<HTMLDivElement>(null);
   // Off once the reader scrolls up, on again at the bottom.
   const following = useRef(true);
+  // An opened chat starts at its end; a reply that arrives now is held at its start.
+  const replying = useRef(false);
   const mathReady = useMathReady();
   const lastScrollTop = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -247,11 +249,12 @@ export default function ChatView({
     }
     // Follow the answer only while the reader is at the bottom. Not a smooth
     // scroll: one restarting with every piece of text overrides the reader's own.
-    if (following.current) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+    // A failure is said below the last reply, so go down to it.
+    if (following.current) follow(scrollRef.current, replying.current && !failedTurn);
   }, [messages, streaming, pendingSources, failedTurn, target, targetIndex]);
 
   useEffect(() => {
-    if (!target && following.current) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+    if (!target && following.current) follow(scrollRef.current, replying.current);
   }, [mathReady, target]);
 
   const send = useCallback(
@@ -265,6 +268,7 @@ export default function ChatView({
 
       setFailedTurn(null);
       following.current = true;
+      replying.current = true;
       releasePhotos(attached);
       const sent: ChatMessage = { role: "user", content: trimmed, photos: attached.length > 0 ? attached : undefined };
       setMessages((prev) => [...prev, sent]);

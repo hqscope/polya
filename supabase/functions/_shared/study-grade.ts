@@ -1,10 +1,11 @@
-// Grading for practice-question parts. Numeric answers go through the safe
-// expression evaluator and are compared within a tolerance; multiple-choice
+// Grading for practice-question parts. Numeric answers are read the way a
+// student writes them (study-answer.ts) and compared within a tolerance; multiple-choice
 // and select-all compare choice indices. Written (free-response) parts are
 // scored against a rubric by a separate Claude call; this module only applies
 // the points that call awarded (parseGraderOutput clamps them). Messages are
 // shown to students. Pure module: no runtime globals.
 import { evalExpression } from "./study-expr.ts";
+import { HINT, readAnswer, type AnswerRead, type Question } from "./study-answer.ts";
 
 const REL_TOL = 1e-2; // PrairieLearn's default relative tolerance
 const ABS_TOL = 1e-6;
@@ -76,14 +77,14 @@ function isChoiceIndex(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
-/** |answer - key| <= max(rel * |key|, ABS_TOL). Non-finite inputs never match. */
+/** |answer - key| <= rel * |key|, or ABS_TOL when the key is zero. Non-finite inputs never match. */
 export function withinTolerance(
   answer: number,
   key: number,
   rel: number = REL_TOL,
 ): boolean {
   if (!Number.isFinite(answer) || !Number.isFinite(key)) return false;
-  return Math.abs(answer - key) <= Math.max(rel * Math.abs(key), ABS_TOL);
+  return Math.abs(answer - key) <= (key === 0 ? ABS_TOL : rel * Math.abs(key));
 }
 
 export interface GradeOptions {
@@ -94,6 +95,14 @@ export interface GradeOptions {
    * refusing the whole submission (the clock may have run out mid-answer).
    */
   blankIsWrong?: boolean;
+  /** What each part asked, by part index: decides units, percents and labels. */
+  questions?: readonly Question[];
+}
+
+interface PartOptions {
+  written?: WrittenGrade;
+  blankIsWrong?: boolean;
+  question?: Question;
 }
 
 /** Whether a response leaves its part unanswered. */
@@ -137,11 +146,53 @@ function gradeWritten(
   };
 }
 
+/** Saved keys can hold rounding for a zero, like 1.2e-16 for sin(pi); working the key out again gives 0. */
+function keyValue(key: Extract<PartKey, { kind: "numeric" }>): number {
+  if (Math.abs(key.value) >= 1e-12) return key.value;
+  const again = evalExpression(key.expr);
+  return again.ok ? again.value : key.value;
+}
+
+type NumericVerdict = { correct: boolean } | { hint: string; accept: boolean };
+
+/**
+ * Compares what was typed with the key. A value that matches only under
+ * another reading of the same digits gets a hint; `accept` says whether that
+ * reading is a right answer when there's no chance to ask again.
+ */
+function judgeNumeric(
+  read: Extract<AnswerRead, { ok: true }>,
+  key: Extract<PartKey, { kind: "numeric" }>,
+): NumericVerdict {
+  const wanted = keyValue(key);
+  const matches = (value: number) => withinTolerance(value, wanted);
+  const { value, sign, asksPercent } = read;
+  const size = Math.abs(wanted);
+  const large = size > 1;
+  if (asksPercent) {
+    // "3/4*100" is in percent. "75/100" isn't: that 100 is a total.
+    const keyInPercent = /^100 ?\*|\* ?100 ?(?:$|\/)/.test(key.expr.trim());
+    if (matches(value)) {
+      return !sign || keyInPercent || large || matches(0) ? { correct: true } : { hint: HINT.dropPercent, accept: true };
+    }
+    // Past 10 the key is surely in percent already, so 2500% for 25 is a miss.
+    if (!keyInPercent && size < 10 && matches(value / 100)) return { hint: HINT.asDecimal, accept: true };
+    if (!sign && matches(value * 100)) return { hint: HINT.asPercent, accept: false };
+    return { correct: false };
+  }
+  if (sign) {
+    if (matches(value / 100)) return { correct: true };
+    return large && matches(value) ? { hint: HINT.dropPercent, accept: true } : { correct: false };
+  }
+  if (matches(value)) return { correct: true };
+  const other = read.others.find((candidate) => matches(candidate.value));
+  return other ? { hint: other.hint, accept: false } : { correct: false };
+}
+
 export function gradePart(
   key: PartKey,
   response: PartResponse,
-  written?: WrittenGrade,
-  blankIsWrong = false,
+  { written, blankIsWrong = false, question = { stem: "", prompt: "" } }: PartOptions = {},
 ): PartResult {
   if (blankIsWrong && key.kind !== "free_response" && (response?.kind !== key.kind || isBlankResponse(response))) {
     return { ok: true, correct: false };
@@ -150,11 +201,15 @@ export function gradePart(
     case "numeric": {
       if (response.kind !== "numeric") return badAnswer(MSG.wrongKind);
       if (typeof response.answer !== "string") return badAnswer(MSG.numericMissing);
-      // The evaluator enforces the 300-character cap and returns a
-      // student-facing message for anything it can't work out.
-      const evaluated = evalExpression(response.answer.trim());
-      if (!evaluated.ok) return blankIsWrong ? { ok: true, correct: false } : badAnswer(evaluated.error);
-      return { ok: true, correct: withinTolerance(evaluated.value, key.value), value: evaluated.value };
+      const read = readAnswer(response.answer, question);
+      if (!read.ok) return blankIsWrong ? { ok: true, correct: false } : badAnswer(read.message);
+      const verdict = judgeNumeric(read, key);
+      if ("hint" in verdict && !blankIsWrong) return badAnswer(verdict.hint);
+      return {
+        ok: true,
+        correct: "hint" in verdict ? verdict.accept : verdict.correct,
+        value: read.sign && !read.asksPercent ? read.value / 100 : read.value,
+      };
     }
     case "mc": {
       if (response.kind !== "mc") return badAnswer(MSG.wrongKind);
@@ -206,7 +261,11 @@ export function gradeAttempt(
   }
   const results: PartResult[] = [];
   for (let i = 0; i < keys.length; i++) {
-    const result = gradePart(keys[i]!, responses[i]!, options.written?.get(i), options.blankIsWrong ?? false);
+    const result = gradePart(keys[i]!, responses[i]!, {
+      written: options.written?.get(i),
+      blankIsWrong: options.blankIsWrong,
+      question: options.questions?.[i],
+    });
     if (!result.ok) return { ok: false, code: "bad_answer", partIndex: i, message: result.message };
     results.push(result);
   }

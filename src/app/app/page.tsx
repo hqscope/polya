@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, FileUp, Globe2, GraduationCap, Puzzle } from "lucide-react";
 
-import { getAuthenticatedAppUser } from "@/lib/auth/session";
+import { getAppSupabase, getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import CourseHandoff from "@/components/app/CourseHandoff";
 import { courseHint } from "@/lib/course-handoff";
@@ -29,7 +29,22 @@ export default async function AppHomePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { user, supabase, outage } = await getAuthenticatedAppUser();
+  // Reads start alongside the session check. Row access rules, not a filter
+  // here, keep every one of them to the signed-in student's own rows.
+  const supabase = await getAppSupabase();
+  // Source counts come pre-aggregated, one row per course
+  // (`polya_course_source_counts`, security_invoker), not every source row.
+  const reading = Promise.all([
+    supabase
+      .from("polya_courses")
+      .select("id, name, code, term_name, canvas_course_id, connection_id")
+      .order("created_at", { ascending: false }),
+    supabase.from("polya_course_policies").select("course_id, mode"),
+    supabase.from("polya_course_source_counts").select("course_id, total, ready, in_progress", { count: "exact" }),
+    loadDueToday(supabase),
+  ]);
+
+  const { user, outage } = await getAuthenticatedAppUser();
   if (outage) {
     throw new Error("auth-outage");
   }
@@ -37,19 +52,7 @@ export default async function AppHomePage({
     return redirectToLogin();
   }
 
-  // Source counts come pre-aggregated, one row per course
-  // (`polya_course_source_counts`, security_invoker), not every source row.
-  const [{ data: courses, error: coursesError }, { data: policies, error: policiesError }, counts, due] =
-    await Promise.all([
-      supabase
-        .from("polya_courses")
-        .select("id, name, code, term_name, canvas_course_id, connection_id")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false }),
-      supabase.from("polya_course_policies").select("course_id, mode"),
-      supabase.from("polya_course_source_counts").select("course_id, total, ready, in_progress", { count: "exact" }),
-      loadDueToday(supabase, user.id),
-    ]);
+  const [{ data: courses, error: coursesError }, { data: policies, error: policiesError }, counts, due] = await reading;
 
   // A failed load isn't an empty library: show the retry notice
   // (`app/app/error.tsx`), not "Bring in your first course".

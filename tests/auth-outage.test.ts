@@ -460,8 +460,20 @@ test("a caller's own abort is passed through, not turned into an outage answer",
   await assert.rejects(pending, /caller gave up/);
 });
 
-test("the per-call budget keeps the notice within ~3 s", () => {
-  assert.ok(AUTH_CALL_TIMEOUT_MS > 0 && AUTH_CALL_TIMEOUT_MS <= 3000, String(AUTH_CALL_TIMEOUT_MS));
+test("an answer that takes 2.5 to 5 seconds is slow, not an outage; silence is called one within 10", async () => {
+  assert.ok(AUTH_CALL_TIMEOUT_MS > 5000 && AUTH_CALL_TIMEOUT_MS <= 10_000, String(AUTH_CALL_TIMEOUT_MS));
+});
+
+test("a slow answer still signs the student in", async () => {
+  const { fetchStub } = stubBackend({
+    user: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2600));
+      return userBody();
+    },
+  });
+  const { data, error } = await getUserWith({ fetch: createFailFastAuthFetch(fetchStub), expired: false });
+  assert.equal(error, null);
+  assert.equal(data.user?.id, "user-1");
 });
 
 test("wiring: the Server Component client uses the wrapper; cookie-writing route handlers don't", () => {

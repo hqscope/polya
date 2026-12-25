@@ -99,6 +99,18 @@
   }
 }
 
+/* Appears once a loading screen has been up for a while. */
+.still-loading {
+  visibility: hidden;
+  animation: still-loading 0s 4s forwards;
+}
+
+@keyframes still-loading {
+  to {
+    visibility: visible;
+  }
+}
+
 /* Fades the side of a sideways-scrolling block that has more to show. A block
    that fits has no scroll range, so nothing fades. */
 @property --fade-start {

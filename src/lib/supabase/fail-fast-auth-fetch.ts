@@ -30,8 +30,12 @@
 //
 // No imports on purpose: Node's test runner loads this file directly.
 
-/** Per-call budget for the refresh and user lookups (the extension uses 2.5 s too). */
-export const AUTH_CALL_TIMEOUT_MS = 2500;
+/**
+ * Per-call budget for the refresh and user lookups. A slow connection can take
+ * several seconds and isn't an outage: the page says it's still loading in the
+ * meantime. Errors and refused connections don't wait for this.
+ */
+export const AUTH_CALL_TIMEOUT_MS = 8000;
 
 /** Error code carried by the synthetic answer, so logs can tell it apart. */
 export const AUTH_UNREACHABLE_CODE = "auth_unreachable";

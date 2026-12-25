@@ -12,24 +12,22 @@ const QUESTION_LIMIT = 100;
 /** The date in US Central time, the closest guess before the browser gives the student's own. */
 const centralDate = (now: number) => new Date(now).toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
 
-export async function loadDueToday(supabase: Supabase, userId: string) {
+export async function loadDueToday(supabase: Supabase) {
   const now = Date.now();
   const dates = datesOnEarth(now);
   // Extras on the home page: whatever can't be read, the page opens without.
   const none = { rows: [], planned: [], latestDate: dates.latest, likelyDate: centralDate(now) };
   const [exams, topics, attempts, mocks] = await Promise.all([
-    supabase.from("polya_exams").select("id, course_id, title, exam_date, plan").eq("user_id", userId),
-    supabase.from("polya_study_topics").select("id, exam_id, title").eq("user_id", userId),
+    supabase.from("polya_exams").select("id, course_id, title, exam_date, plan"),
+    supabase.from("polya_study_topics").select("id, exam_id, title"),
     supabase
       .from("polya_practice_attempts")
       .select("exam_id, question_id, topic_id, score, all_correct, created_at")
-      .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(1000),
     supabase
       .from("polya_mock_exams")
       .select("exam_id, status, question_ids")
-      .eq("user_id", userId)
       .neq("status", "submitted"),
   ]);
   if (exams.error) {
