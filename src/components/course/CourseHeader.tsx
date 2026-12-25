@@ -40,10 +40,10 @@ export default function CourseHeader({ courseId, courseName, policyMode, actions
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-2.5 border-b border-line px-3 sm:px-[18px]">
       <div className="flex h-[46px] min-w-0 flex-1 items-center gap-2.5">
-        <Link href="/app" className="hidden shrink-0 text-[13px] text-ink3 hover:text-ink sm:inline">
+        <Link href="/app" className="hidden shrink-0 text-[13px] text-ink3 hover:text-ink sm:inline md:hidden lg:inline">
           My courses
         </Link>
-        <span className="hidden text-[13px] text-ink3 sm:inline">/</span>
+        <span className="hidden text-[13px] text-ink3 sm:inline md:hidden lg:inline">/</span>
         <h1 className="m-0 truncate text-[13.5px] font-semibold tracking-[-0.01em]">{courseName}</h1>
         {chip ? (
           <Link

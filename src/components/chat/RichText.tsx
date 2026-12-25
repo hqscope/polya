@@ -129,7 +129,7 @@ function TableView({ block, ctx, caret }: { block: Extract<MdBlock, { type: "tab
       role="region"
       aria-label="Table"
       tabIndex={0}
-      className="max-w-full overflow-x-auto rounded-lg border border-line focus-visible:outline-2 focus-visible:outline-accent"
+      className="scroll-cue max-w-full overflow-x-auto rounded-lg border border-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
     >
       <table className="w-full border-collapse text-[13px] leading-normal">
         <thead className="bg-rail">
@@ -191,7 +191,7 @@ function BlockView({ block, ctx, caret, nested }: { block: MdBlock; ctx: Ctx; ca
           role="region"
           aria-label="Code"
           tabIndex={0}
-          className="m-0 max-w-full overflow-x-auto rounded-lg bg-rail px-3 py-2 font-mono text-[12.5px] leading-relaxed focus-visible:outline-2 focus-visible:outline-accent"
+          className="scroll-cue m-0 max-w-full overflow-x-auto rounded-lg bg-rail px-3 py-2 font-mono text-[12.5px] leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
         >
           <code>{block.text}</code>
           {caret ? <Caret /> : null}

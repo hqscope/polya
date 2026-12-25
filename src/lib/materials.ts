@@ -1,10 +1,11 @@
 import { CHUNK_OVERLAP_CHARS } from "../../supabase/functions/_shared/chunker.ts";
-import { classifySource, INVENTORY_KIND_LABEL } from "../../supabase/functions/_shared/study-inventory.ts";
+import { classifySource, INVENTORY_KIND_LABEL, type InventoryKind } from "../../supabase/functions/_shared/study-inventory.ts";
 import { sectionOf } from "../../supabase/functions/_shared/source-labels.ts";
 import { canReadMaterial } from "../../supabase/functions/_shared/material-access.ts";
 import { courseMatches, courseWords } from "./course-search.ts";
 import type { ReadingHistory } from "./reading-history.ts";
 import { sourceKindBadge } from "./sources.ts";
+import type { UnreadAdvice } from "./unread-advice.ts";
 
 export { canReadMaterial } from "../../supabase/functions/_shared/material-access.ts";
 
@@ -18,6 +19,7 @@ export interface Material {
   folder_path: string | null;
   content_role: string;
   created_at: string;
+  unread?: UnreadAdvice | null;
 }
 
 export function materialGroup(source: Material): string {
@@ -26,6 +28,16 @@ export function materialGroup(source: Material): string {
 
 export function materialKind(source: Material): string {
   return INVENTORY_KIND_LABEL[classifySource(source)];
+}
+
+const NOUN: Record<InventoryKind, string> = {
+  lecture: "Lecture", recording: "Recording", practice_exam: "Practice exam", solution: "Answer key", homework: "Homework",
+  discussion: "Section", reading: "Reading", syllabus: "Syllabus", formula_sheet: "Formula sheet", other: "File",
+};
+
+/** What one attached file is called, such as "Homework". */
+export function materialNoun(source: Omit<Material, "created_at">): string {
+  return NOUN[classifySource(source)];
 }
 
 // A self-check starts from an ordinary reading even when the course permits

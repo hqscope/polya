@@ -79,6 +79,7 @@ import {
 import { WEB_ORIGINS } from "../_shared/web-sources.ts";
 import { bearerToken, secretMatches } from "../_shared/service-role.ts";
 import { nextPumpMove } from "../_shared/pump-plan.ts";
+import { isRecordId } from "../_shared/material-focus.ts";
 import { releaseCourseOcrFiles } from "../_shared/ocr-uploads.ts";
 
 // Local-only escape hatch so the mock-Canvas integration test can point a
@@ -200,6 +201,14 @@ interface ProcessBody {
 interface RetryFailedBody {
   action: "retry_failed";
   course_id: string;
+  /** Just these; left out, every item that couldn't be read. */
+  source_ids?: string[];
+}
+// Remove one upload Polya couldn't read.
+interface RemoveSourceBody {
+  action: "remove_source";
+  course_id: string;
+  source_id: string;
 }
 // Remove a course the student no longer wants from their library, along with
 // everything imported for it (sources, chunks, conversations) and its files.
@@ -288,6 +297,7 @@ type Body =
   | UploadBody
   | ProcessBody
   | RetryFailedBody
+  | RemoveSourceBody
   | DeleteCourseBody
   | SeedFixtureBody
   | ExtensionImportStartBody
@@ -357,7 +367,9 @@ Deno.serve(async (request: Request): Promise<Response> => {
       case "process":
         return await handleProcess(user.id, body.course_id);
       case "retry_failed":
-        return await handleRetryFailed(user.id, body.course_id);
+        return await handleRetryFailed(user.id, body.course_id, body.source_ids);
+      case "remove_source":
+        return await handleRemoveSource(user.id, body.course_id, body.source_id);
       case "delete_course":
         return await handleDeleteCourse(user.id, body.course_id);
       case "seed_fixture":
@@ -1527,7 +1539,8 @@ async function handleStatusAll(userId: string): Promise<Response> {
 // pick it up — e.g. after enabling Gemini billing or a transient outage clears.
 // What was saved stays searchable until the new read replaces it
 // (replace-passages.ts); without a hash the new read is always a full one.
-async function handleRetryFailed(userId: string, courseId: string): Promise<Response> {
+async function handleRetryFailed(userId: string, courseId: string, only?: string[]): Promise<Response> {
+  if (only !== undefined && !Array.isArray(only)) throw new HttpError("Those files aren't available.", 400);
   const { data: rows, error: rowsError } = await service
     .from("polya_sources")
     .select("id")
@@ -1535,7 +1548,7 @@ async function handleRetryFailed(userId: string, courseId: string): Promise<Resp
     .eq("course_id", courseId)
     .in("status", ["failed", "needs_ocr"]);
   if (rowsError) throw new Error(`failed sources lookup failed: ${rowsError.message}`);
-  const ids = (rows ?? []).map((row) => row.id as string);
+  const ids = (rows ?? []).map((row) => row.id as string).filter((id) => !only || only.includes(id));
 
   if (ids.length > 0) {
     await markImporting(userId, courseId);
@@ -1558,6 +1571,41 @@ async function handleRetryFailed(userId: string, courseId: string): Promise<Resp
 
   const progress = await countProgress(userId, courseId);
   return json({ course_id: courseId, retried: ids.length, progress });
+}
+
+// Only an upload that couldn't be read. The status is checked by the delete
+// itself, so a file a retry has just queued or read stays. An imported file
+// would come back with the next check for updates.
+async function handleRemoveSource(userId: string, courseId: string, sourceId: string): Promise<Response> {
+  if (!isRecordId(sourceId)) throw new HttpError("That file isn't available.", 400);
+  const { data, error } = await service
+    .from("polya_sources")
+    .delete()
+    .eq("id", sourceId)
+    .eq("user_id", userId)
+    .eq("course_id", courseId)
+    .in("status", ["failed", "needs_ocr"])
+    .in("origin", ["upload_file", "upload_transcript"])
+    .select("storage_path");
+  if (error) throw new Error(`source removal failed: ${error.message}`);
+  if (data.length === 0) throw new HttpError("That file isn't available.", 404);
+  const path = data[0]!.storage_path as string | null;
+  if (path) await removeUnusedUpload(userId, path);
+  return json({ ok: true });
+}
+
+// Best-effort: the file is already gone from the course. An upload registered
+// twice has two rows on one stored copy, which stays while either is left.
+async function removeUnusedUpload(userId: string, path: string): Promise<void> {
+  const { data, error } = await service
+    .from("polya_sources")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("storage_path", path)
+    .limit(1);
+  if (!error && data.length > 0) return;
+  const failure = error ?? (await service.storage.from(STORAGE_BUCKET).remove([path])).error;
+  if (failure) console.error("[polya-import] stored upload left behind:", failure.message);
 }
 
 // Permanently remove a course from the caller's library. Deletes the course row

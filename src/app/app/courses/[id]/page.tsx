@@ -8,6 +8,7 @@ import { courseReadiness } from "@/lib/course-readiness";
 import { materialStarters, starterQuestion, type StarterFile } from "@/lib/material-starters";
 import type { ChatMessage } from "@/components/chat/MessageBubble";
 import { isRecordId, materialRoles, FOCUS_TYPES, type MaterialSelection } from "../../../../../supabase/functions/_shared/material-focus.ts";
+import { materialNoun } from "@/lib/materials";
 import { canReadMaterial } from "../../../../../supabase/functions/_shared/material-access.ts";
 import { imagesFromMeta } from "../../../../../supabase/functions/_shared/chat-images.ts";
 import { storedVisuals } from "../../../../../supabase/functions/_shared/visual-turn.ts";
@@ -190,6 +191,7 @@ export default async function CoursePage({
         material = {
           source_id: source,
           title: reading.title,
+          noun: materialNoun(reading),
           ...(unit && { unit_id: unit, page: passage.page_start ?? undefined }),
         };
         if (!conversationId) initialInput = unit

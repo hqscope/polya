@@ -7,8 +7,8 @@ import { TUTOR_MESSAGE_MAX_CHARS } from "../../../supabase/functions/_shared/tut
 
 const prompts = [
   ["Find the main idea", "Help me identify the main idea. What detail supports it?"],
-  ["Work through an example", "Guide me through one example from this reading. Pause so I can try the next step."],
-  ["Quiz me", "Ask me one question about this reading. Wait for my attempt before giving feedback."],
+  ["Work through an example", "Guide me through one example from this file. Pause so I can try the next step."],
+  ["Quiz me", "Ask me one question about this file. Wait for my attempt before giving feedback."],
 ] as const;
 
 export default function MaterialPrompts({ draft, pristine, onCompose }: {

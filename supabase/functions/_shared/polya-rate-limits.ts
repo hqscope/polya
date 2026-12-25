@@ -41,6 +41,7 @@ const START_ACTIONS = new Set([
   "extension_import_start",
   "add_upload",
   "retry_failed",
+  "remove_source",
   "delete_course",
   "seed_fixture",
   "site_start",

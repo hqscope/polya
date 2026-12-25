@@ -9,6 +9,7 @@ import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import RetryUnread from "@/components/import/RetryUnread";
 import MaterialReader from "./MaterialReader";
 import SavedPassages from "./SavedPassages";
+import UnreadHelp from "./UnreadHelp";
 import { useReadingHistory } from "./useReadingHistory";
 import { isRecordId } from "../../../supabase/functions/_shared/material-focus.ts";
 import {
@@ -60,8 +61,6 @@ function useBookmarks(key: string) {
 }
 
 function sourceDetail(source: Material): string {
-  if (source.status === "needs_ocr") return "Try uploading a copy with selectable text.";
-  if (source.status === "failed") return "Try uploading another copy.";
   if (source.status === "skipped" && source.origin === "canvas_media") return "No transcript yet.";
   if (source.status === "skipped") return "Polya skipped this item during import.";
   return "";
@@ -100,8 +99,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
   const { readable, opened, passages: savedFiles, totalPassages } = files;
   const recent = opened.values().next().value;
   const { results, counts } = useMemo(() => filterMaterials(sources, filters, saved, files), [sources, filters, saved, files]);
-  // What the import can read again; items it skipped on purpose stay skipped.
-  const unread = sources.filter((item) => item.status === "failed" || item.status === "needs_ocr").length;
+  const retryable = sources.filter((item) => item.unread?.retry).map((item) => item.id);
   const showActivity = opened.size > 0 || savedFiles.size > 0 || filters.activity !== "all";
   const lastPage = Math.max(0, Math.ceil(results.length / PAGE_SIZE) - 1);
   const current = Math.min(page, lastPage);
@@ -306,8 +304,8 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
           )
         )}
       </div>
-      {unread > 0 && (filters.status === "all" || filters.status === "attention") ? (
-        <RetryUnread courseId={courseId} count={unread} />
+      {retryable.length > 1 && (filters.status === "all" || filters.status === "attention") ? (
+        <RetryUnread courseId={courseId} sourceIds={retryable} />
       ) : null}
       {filters.status === "saved" || temporary ? (
         <p className="text-[12px] text-ink2">{temporary ? "Storage is off. Saved materials last until you leave this page." : "Your bookmarks are saved on this device."}</p>
@@ -338,7 +336,7 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
             const Icon = badge === "photo" ? Photo : badge !== "document" && item.source_kind.startsWith("transcript") ? Headphones : FileText;
             return (
               <li key={item.id} data-material="" tabIndex={-1}
-                className="flex min-w-0 items-center gap-1 border-b border-line-soft pr-1.5 outline-offset-[-2px] last:border-0 hover:bg-rail focus-visible:outline-accent">
+                className="flex min-w-0 flex-wrap items-center gap-1 border-b border-line-soft pr-1.5 outline-offset-[-2px] last:border-0 hover:bg-rail focus-visible:outline-accent">
                 <button
                   type="button"
                   disabled={!ready}
@@ -369,6 +367,12 @@ export default function MaterialLibrary({ userId, courseId, canvasCourseId, sour
                 >
                   <Bookmark size={16} fill={saved.has(item.id) ? "currentColor" : "none"} aria-hidden="true" />
                 </button>
+                {item.unread ? (
+                  <div className="-mt-1 basis-full">
+                    <UnreadHelp courseId={courseId} sourceId={item.id} title={item.title} advice={item.unread}
+                      onDone={() => list.current?.focus({ preventScroll: true })} />
+                  </div>
+                ) : null}
               </li>
             );
           })}

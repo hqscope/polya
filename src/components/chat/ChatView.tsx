@@ -11,6 +11,7 @@ import MaterialPrompts from "./MaterialPrompts";
 import QuestionStarter from "./QuestionStarter";
 import StarterLinks from "./StarterLinks";
 import RemoveReading from "./RemoveReading";
+import WaitingReply from "./WaitingReply";
 import findStyles from "./FindInChat.module.css";
 import { isRecordId, type MaterialSelection } from "../../../supabase/functions/_shared/material-focus.ts";
 import { draftKey, threadLocation } from "@/lib/question-draft";
@@ -120,6 +121,7 @@ export default function ChatView({
   const [streamingVisuals, setStreamingVisuals] = useState<ChatVisual[]>([]);
   // Sources for the answer currently streaming in (they arrive first).
   const [pendingSources, setPendingSources] = useState<TutorSource[]>([]);
+  const [searching, setSearching] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>(initialConversationId);
   const [policyMode, setPolicyMode] = useState(initialPolicyMode);
   // Which message's citation is highlighted — [2] in one answer must not
@@ -244,7 +246,7 @@ export default function ChatView({
     // Follow the answer only while the reader is at the bottom. Not a smooth
     // scroll: one restarting with every piece of text overrides the reader's own.
     if (following.current) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [messages, streaming, failedTurn, target, targetIndex]);
+  }, [messages, streaming, pendingSources, failedTurn, target, targetIndex]);
 
   const send = useCallback(
     async (text: string, attempt = false, mastery?: MasteryTurn, attached: ChatPhoto[] = []) => {
@@ -265,6 +267,7 @@ export default function ChatView({
       setStreaming("");
       setStreamingVisuals([]);
       setBusy(true);
+      setSearching(true);
       setFinding(false);
       setTarget(null);
       setPendingSources([]);
@@ -339,6 +342,7 @@ export default function ChatView({
             onSources: (payload) => {
               received = payload.sources;
               setPendingSources(payload.sources);
+              setSearching(false);
               if (isRecordId(payload.conversation_id)) {
                 thread = payload.conversation_id;
                 setConversationId(thread);
@@ -529,10 +533,10 @@ export default function ChatView({
               disabled={busy}
               className="button-secondary h-7 shrink-0 cursor-pointer rounded-md px-[11px] text-[12.5px] disabled:cursor-default disabled:opacity-50"
             >
-              <span className="sm:hidden">
+              <span className="lg:hidden">
                 New<span className="sr-only"> conversation</span>
               </span>
-              <span className="hidden sm:inline">New conversation</span>
+              <span className="hidden lg:inline">New conversation</span>
             </button>
           ) : null}
         </>}
@@ -668,10 +672,8 @@ export default function ChatView({
               )}
 
               {busy && !streaming && streamingVisuals.length === 0 ? (
-                <div className="flex items-center gap-[9px] text-[12.5px] text-ink3">
-                  <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent" />
-                  Reading your course materials…
-                </div>
+                <WaitingReply searching={searching} photo={Boolean(messages.at(-1)?.photos)} sources={pendingSources}
+                  onOpen={(n) => openCitation(messages.length, n)} />
               ) : null}
 
               {streaming || streamingVisuals.length > 0 ? (
@@ -704,9 +706,9 @@ export default function ChatView({
                 <div className="flex min-w-0 items-center gap-2 rounded-lg bg-accent-soft py-1 pr-1 pl-2 text-[12px] text-accent-ink">
                   <BookOpen size={15} aria-hidden className="shrink-0" />
                   <span className="min-w-0 flex-1 truncate" title={material.title}>
-                    {material.unit_id ? "Passage" : "Reading"}{material.page ? ` · p. ${material.page}` : ""} · {material.title}
+                    {material.unit_id ? "Passage" : material.noun}{material.page ? ` · p. ${material.page}` : ""} · {material.title}
                   </span>
-                  <RemoveReading disabled={busy || answeringCheck} remove={draft.removeReading}
+                  <RemoveReading noun={material.unit_id ? "Passage" : material.noun} disabled={busy || answeringCheck} remove={draft.removeReading}
                     onRemoved={() => {
                       setMaterial(undefined);
                       setFailedTurn(null);

@@ -27,6 +27,11 @@ export function segmentCitations(text: string): Segment[] {
   return segments;
 }
 
+/** The first three files behind an answer, once each at the best passage. */
+export function foundReadings(sources: readonly TutorSource[]): TutorSource[] {
+  return sources.filter((source, i) => sources.findIndex((s) => s.source_id === source.source_id) === i).slice(0, 3);
+}
+
 // Short human label for a source's location (page range or transcript time).
 export function sourceLocation(source: TutorSource): string {
   if (source.t_start_ms !== null) {

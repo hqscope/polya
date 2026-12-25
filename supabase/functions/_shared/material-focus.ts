@@ -8,6 +8,8 @@ export interface MaterialFocus {
 
 export interface MaterialSelection extends MaterialFocus {
   title: string;
+  /** What the student calls it, such as "Homework". */
+  noun: string;
   page?: number;
 }
 

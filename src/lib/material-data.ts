@@ -16,7 +16,7 @@ import {
   type Passage,
 } from "./materials.ts";
 
-const FIELDS = "id, title, origin, source_kind, status, module_name, folder_path, content_role, created_at";
+const FIELDS = "id, title, origin, source_kind, status, module_name, folder_path, content_role, created_at, error";
 const PAGE_SIZE = 250;
 
 // PostgREST installations can cap a page below the requested range. Advance
@@ -41,8 +41,8 @@ async function readPages<T>(
   }
 }
 
-export function courseMaterials(db: SupabaseClient, userId: string, courseId: string): Promise<Material[]> {
-  return readPages<Material>(
+export function courseMaterials(db: SupabaseClient, userId: string, courseId: string) {
+  return readPages<Material & { error: string | null }>(
     (start, end) => db.from("polya_sources")
       .select(FIELDS, { count: "exact" })
       .eq("user_id", userId).eq("course_id", courseId)

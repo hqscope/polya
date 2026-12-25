@@ -37,7 +37,7 @@ export function MathSpan({ tex, display = false }: { tex: string; display?: bool
   }
   return (
     <span
-      className={display ? "block max-w-full overflow-x-auto overflow-y-hidden" : undefined}
+      className={display ? "scroll-cue block max-w-full overflow-x-auto overflow-y-hidden" : undefined}
       dangerouslySetInnerHTML={{ __html: renderTex(tex, display) }}
     />
   );

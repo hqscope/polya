@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 
 import CoachRail, { type RailOverride, type RailTab } from "@/components/coach/CoachRail";
 import CoachThread, { type CardState, type Shared } from "@/components/coach/CoachThread";
+import ExamReturnCard from "@/components/coach/ExamReturnCard";
 import { QuickReplies, StageBadge, type TrackerTopic } from "@/components/coach/blocks";
 import {
   AddPhotoButton,
@@ -45,6 +46,7 @@ import {
   type RailState,
 } from "@/lib/coach";
 import { streamCoach, type CoachEvent, type CoachStatus } from "@/lib/coach-stream";
+import { examReturn } from "@/lib/exam-return";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import type { BuildState } from "@/lib/mock-client";
 import type { PracticeMinutes } from "@/lib/practice-clock";
@@ -68,6 +70,7 @@ import {
 } from "@/lib/study";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
+import { useToday } from "@/lib/use-today";
 import { POLYA_ERROR_OFFLINE, userMessage } from "@/lib/user-message";
 import { errorStatus, progressByTopic, stagesByTopic } from "../../../supabase/functions/_shared/study-progress.ts";
 import type { CoachQuestion } from "../../../supabase/functions/_shared/coach-blocks.ts";
@@ -206,7 +209,7 @@ export default function CoachView(props: Props) {
   const [suggesting, setSuggesting] = useState(false);
   const [activeCitation, setActiveCitation] = useState<{ messageId: string; n: number } | null>(null);
   const [sourcesFor, setSourcesFor] = useState<string | null>(null);
-  const [today] = useState(() => localToday());
+  const today = useToday() ?? "";
   const [now, setNow] = useState(() => Date.now());
   const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
 
@@ -331,7 +334,7 @@ export default function CoachView(props: Props) {
           {
             exam_id: exam.id,
             conversation_id: conversationRef.current ?? undefined,
-            client_today: today,
+            client_today: localToday(),
             ...("message" in turn
               ? {
                 message: turn.message,
@@ -390,7 +393,7 @@ export default function CoachView(props: Props) {
         fail("Polya couldn't answer just now.");
       }
     },
-    [exam.id, resync, today, releasePhotos, restorePhotos],
+    [exam.id, resync, releasePhotos, restorePhotos],
   );
 
   // Answers that arrive mid-turn wait their turn, in order.
@@ -449,7 +452,7 @@ export default function CoachView(props: Props) {
   useEffect(() => {
     const el = scrollRef.current;
     if (el && nearBottom.current) el.scrollTo({ top: el.scrollHeight });
-  }, [messages, status]);
+  }, [messages, status, practice, drill, today]);
 
   useLayoutEffect(() => {
     const box = inputRef.current;
@@ -608,6 +611,7 @@ export default function CoachView(props: Props) {
     () => reservationsKnown ? reviewQueue({ topics: rail.topics, questions, attempts, reservedIds: reserved, now }) : null,
     [reservationsKnown, rail.topics, questions, attempts, reserved, now],
   );
+  const due = review?.due ?? [];
   // A tab left open overnight should show the next due question without a reload.
   const reviewVisible = tab === "mistakes" && !practice && !drill && (wide || sheet === "rail");
   useEffect(() => {
@@ -632,8 +636,12 @@ export default function CoachView(props: Props) {
   }, [reviewVisible, review?.later.length]);
   const replies = busy ? [] : latestReplies(messages);
   const planKey = latestPlanKey(messages);
-  const when = examDateLabel(exam.exam_date);
-  const daysLeft = exam.exam_date ? Math.round((Date.parse(`${exam.exam_date}T00:00:00`) - Date.parse(`${today}T00:00:00`)) / 86_400_000) : null;
+  const when = today ? examDateLabel(exam.exam_date, new Date(`${today}T00:00:00`)) : null;
+  const daysLeft = today && exam.exam_date ? Math.round((Date.parse(`${exam.exam_date}T00:00:00`) - Date.parse(`${today}T00:00:00`)) / 86_400_000) : null;
+
+  const back = !today || begun || props.reviewMockId || props.initialMessages.length === 0
+    ? null
+    : examReturn({ title: exam.title, examDate: exam.exam_date, plan: rail.plan, today });
 
   const sourcesMessage = (() => {
     const chosen = sourcesFor ? messages.find((m) => m.localId === sourcesFor) : null;
@@ -762,7 +770,7 @@ export default function CoachView(props: Props) {
         }}
       />
     ) : null,
-    dueCount: review?.due.length ?? 0,
+    dueCount: due.length,
     onTogglePlan,
     onAsk: send,
     busy,
@@ -918,6 +926,13 @@ export default function CoachView(props: Props) {
                 </div>
               ) : null}
               <CoachThread messages={messages} busy={busy} status={status} activeCitation={activeCitation} shared={shared} />
+              {back ? (
+                <ExamReturnCard key={today} back={back} due={due.length} first={shortReview(due).length} onToggle={onTogglePlan} onAsk={send}
+                  onReview={() => {
+                    setTab("mistakes");
+                    setPractice(reviewPractice(shortReview(due)));
+                  }} />
+              ) : null}
               {failure && !busy ? (
                 <FailedReply
                   message={failure.message}
