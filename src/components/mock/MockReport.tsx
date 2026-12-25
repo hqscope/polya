@@ -7,14 +7,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import PracticeSet from "@/components/study/PracticeSet";
 import QuestionCard from "@/components/study/QuestionCard";
 import ReviewSheet, { ReviewNoteButton, useReviewSheet } from "@/components/study/ReviewSheet";
-import SourcePanel from "@/components/viewer/SourcePanel";
-import SourceSheet from "@/components/viewer/SourceSheet";
+import CitationViewer from "@/components/viewer/CitationViewer";
 import { formatPoints, topicAdvice, type MockReview, type ReviewQuestion } from "@/lib/mock-exam";
 import { hasResult, mockReviewSelection, type ReviewFilter } from "@/lib/mock-review";
 import type { PracticeItem } from "@/lib/practice-set";
 import type { TutorSource } from "@/lib/sse";
 import type { GradedAttempt } from "@/lib/study";
-import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
 
 interface Props {
   courseId: string;
@@ -66,7 +64,6 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
   const [retry, setRetry] = useState<PracticeItem[] | null>(null);
   const sheet = useReviewSheet();
-  const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
   const topicTitle = new Map(report.per_topic.map((row) => [row.topic_id, row.title]));
   for (const item of topics) topicTitle.set(item.id, item.title);
   const examHref = `/app/courses/${courseId}/study/${examId}`;
@@ -318,12 +315,7 @@ export default function MockReport({ courseId, examId, mockId, title, minutes, r
         </div>
       </div>
 
-      {viewing && wide ? (
-        <aside className="hidden min-h-0 w-[360px] shrink-0 flex-col border-l border-line bg-rail lg:flex">
-          <SourcePanel source={viewing} onBack={closeViewer} backLabel="Close" />
-        </aside>
-      ) : null}
-      {viewing && !wide ? <SourceSheet source={viewing} onClose={closeViewer} /> : null}
+      <CitationViewer source={viewing} onClose={closeViewer} />
     </div>
   );
 }

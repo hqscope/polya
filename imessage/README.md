@@ -100,7 +100,7 @@ When a student's Gradescope sign-in or Canvas connection stops working, the chec
 
 - Gradescope is broken when reading it fails with `session_expired`, `invalid_credentials`, or `sso_required`; the failure is saved as `<code>: <message>` in `polya_gradescope_connections.last_error`. Canvas is broken when the student's connections include an `invalid` one and no `active` one (read through `canvas_connections`, the name Polya's edge functions use).
 - Links: `${POLYA_APP_URL}/connect/gradescope` and `${POLYA_APP_URL}/app/connect`. The hand-off starts with `[polya reconnect]` (`instructions/check-ins.md`).
-- At most one text per service per 24 hours while it stays broken, same students and quiet hours as check-ins. `polya_imessage_reconnect_notices` records each text and is claimed before sending; a row is deleted once the service works again or the student reconnects. Until that table exists (`supabase/migrations/20261016034944_polya_imessage_reconnect_notices.sql`), nothing is texted.
+- At most one text per service per 24 hours while it stays broken, same students and quiet hours as check-ins. `polya_imessage_reconnect_notices` records each text and is claimed before sending; a row is deleted once the service works again or the student reconnects.
 - Students can ask for the link any time (`reconnect_link`).
 - The web page signs students in through `POST /polya/gradescope/connect` (`lib/gradescope/connect.ts` documents the request and response shapes). A successful connect clears the notice and hands `[polya reconnect]` with `status: reconnected` to the student's thread.
 
@@ -118,7 +118,7 @@ Students add exams in Study on the Polya website (`polya_exams`, with topics, pr
 | `exam_day` | the morning of, before noon | topics, key formulas, open mistakes |
 
 - At most one exam text per student per local day, most urgent exam first. The hand-off starts with `[polya exam]` (`instructions/check-ins.md`), and the agent writes the text or calls `no_reply`.
-- Each text is claimed in `polya_imessage_reminders` under `exam:<exam id>:<exam date>` before it's sent, so moving the exam date starts the milestones over. The kinds come from `supabase/migrations/20261021071045_polya_imessage_exam_reminders.sql`; until it's applied the claim fails its check (23514) and the pass sends nothing.
+- Each text is claimed in `polya_imessage_reminders` under `exam:<exam id>:<exam date>` before it's sent, so moving the exam date starts the milestones over. The kinds come from `supabase/migrations/20261021071045_polya_imessage_exam_reminders.sql`.
 - Topic stages come from `lib/study-progress.ts`, a byte-for-byte copy of `polya/supabase/functions/_shared/study-progress.ts` (`test/study-progress.test.ts` fails when they drift), so a topic reads the same in a text as on the website.
 
 **Practice by text** (`exam_prep`, `practice_question`, `answer_practice`, `lib/practice.ts`, `lib/study-api.ts`):
@@ -132,7 +132,7 @@ Students add exams in Study on the Polya website (`polya_exams`, with topics, pr
 
 A student can break an assignment into a few dated steps by text (`instructions/core.md`, "Assignment plans"). Each step is something the student does; the agent never writes the work.
 
-- **Storage** (`lib/plans-db.ts`): one row per (student, assignment) in `polya_imessage_assignment_plans`, steps as a JSON array of `{ title, date, done }`. `item_key` is the assignment's primary reminder key; `item_keys` holds all its keys, so a plan is found from either its Canvas or Gradescope key and a `done` mark under any key ends it. From `supabase/migrations/20261115003953_polya_imessage_assignment_plans.sql`; until it's applied, the tools say plans aren't available and the loop skips plan texts.
+- **Storage** (`lib/plans-db.ts`): one row per (student, assignment) in `polya_imessage_assignment_plans`, steps as a JSON array of `{ title, date, done }`. `item_key` is the assignment's primary reminder key; `item_keys` holds all its keys, so a plan is found from either its Canvas or Gradescope key and a `done` mark under any key ends it. From `supabase/migrations/20261115003953_polya_imessage_assignment_plans.sql`.
 - **Rules** (`lib/plans.ts`, pure): 1 to 8 steps, each dated from the student's local today up to the due date. Saving again replaces the steps and keeps `done` on steps whose wording matches.
 - **Texts** (`lib/plans-runner.ts`): the check-in run has a plan pass after the exam pass. On a day with an unfinished step, from 9 AM to 9 PM local and outside quiet hours, at most one plan text per student per day, assignment due first. Never after the due time, and never once the assignment is marked done or while it's snoozed. Each text is claimed in `polya_imessage_reminders` under `plan:<plan id>:<date>` (kind `plan_step`), so moving a step starts fresh. The hand-off starts with `[polya plan]` (`instructions/check-ins.md`).
 
@@ -143,7 +143,7 @@ The check-in run ends with a pass for one account: the hub owner (`NOEL_HUB_POLY
 - **Reads, in code, read tools only:** `hub_connections` (which Google accounts), `gmail_search` (`is:unread in:inbox newer_than:2d` minus the promotions, social, updates, and forums categories, 10 per account, minus threads Noel already replied in after the message arrived, from a second `gmail_search` for `in:sent newer_than:2d`), `canvas_announcements` (last 48 hours), and `calendar_list_events` (next 3 hours). `lib/noel-hub-client.ts` refuses any tool outside `DIGEST_HUB_TOOLS`. Only sender, subject, time, and a snippet of at most 200 characters reach the hand-off; nothing from the hub is logged.
 - **Digest:** new items go to the owner's thread as one `[polya digest]` hand-off, fenced as data. The agent texts only what matters or calls `no_reply` (`instructions/check-ins.md`). Calendar events are digested once, while they start within 60 minutes. At most 6 digests per local day.
 - **Morning brief:** the first run from 8:00 local, outside quiet hours and before noon, hands off `[polya morning brief]` instead: events left today, assignments due in 3 days that aren't done (the `upcoming_assignments` loader), and new mail and announcements. It claims those items so the digest doesn't repeat them, and doesn't count against the 6.
-- **Dedupe:** `polya_imessage_hub_seen` (`supabase/migrations/20261020195214_polya_imessage_hub_seen.sql`) holds `gmail:<id>`, `canvas:<announcement id>`, `cal:<event id>:<start>`, `brief:<date>`, and one `digest:sent:<time>` row per digest (the daily cap counts those). Keys are claimed before the hand-off and released if it fails. Until the table exists, the pass reads nothing and logs that once per process.
+- **Dedupe:** `polya_imessage_hub_seen` (`supabase/migrations/20261020195214_polya_imessage_hub_seen.sql`) holds `gmail:<id>`, `canvas:<announcement id>`, `cal:<event id>:<start>`, `brief:<date>`, and one `digest:sent:<time>` row per digest (the daily cap counts those). Keys are claimed before the hand-off and released if it fails.
 - Quiet hours and "pause check-ins" apply to the digest and the brief too.
 
 ## Fixing mistakes by text (owner only)

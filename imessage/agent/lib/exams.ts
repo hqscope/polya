@@ -11,20 +11,12 @@
 //   exam_day   the morning of, before noon: what to remember
 // At most one exam text per student per local day, most urgent exam first. Each text is claimed
 // in polya_imessage_reminders under exam:<exam id>:<exam date>, so moving the exam starts over.
-// Until the database accepts these kinds (20261021071045_polya_imessage_exam_reminders.sql) a
-// claim throws ExamKindUnavailableError and the pass sends nothing.
 import { inQuietHours, resolveTimeZone, type CheckInLink } from "./check-ins.ts";
+import { localDateKey, localHour } from "./dates.ts";
 import type { MasteryStage } from "./study-progress.ts";
+import { oneLine } from "./text.ts";
 
 export type ExamReminderKind = "exam_week" | "exam_soon" | "exam_eve" | "exam_day";
-
-/** Thrown by a claim when the database doesn't accept exam kinds yet (its check constraint, 23514). */
-export class ExamKindUnavailableError extends Error {
-  constructor() {
-    super("The database doesn't accept exam reminders yet");
-    this.name = "ExamKindUnavailableError";
-  }
-}
 
 export const EXAM_RULES = {
   weekMinDays: 4,
@@ -107,7 +99,7 @@ export function isExamItemKey(value: string): boolean {
 export function daysUntilExam(examDate: string, now: Date, timezone: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(examDate)) return null;
   const exam = Date.parse(`${examDate}T00:00:00Z`);
-  const today = Date.parse(`${localDate(now, resolveTimeZone(timezone))}T00:00:00Z`);
+  const today = Date.parse(`${localDateKey(now, resolveTimeZone(timezone))}T00:00:00Z`);
   if (!Number.isFinite(exam) || !Number.isFinite(today)) return null;
   return Math.round((exam - today) / DAY_MS);
 }
@@ -141,12 +133,12 @@ export function selectExamReminder(input: {
   if (!link.checkInsEnabled || !link.threadId || !Number.isFinite(now.getTime())) return null;
   if (inQuietHours(link, now)) return null;
   const zone = resolveTimeZone(link.timezone);
-  const today = localDate(now, zone);
+  const today = localDateKey(now, zone);
 
   const examSends = sent.filter((row) => isExamItemKey(row.itemKey));
   const sentToday = examSends.filter((row) => {
     const at = new Date(row.sentAt);
-    return Number.isFinite(at.getTime()) && localDate(at, zone) === today;
+    return Number.isFinite(at.getTime()) && localDateKey(at, zone) === today;
   }).length;
   if (sentToday >= EXAM_RULES.maxPerLocalDay) return null;
 
@@ -312,22 +304,6 @@ function mockLine(facts: ExamFacts): string {
   return `${facts.mocksHandedIn} handed in, best ${Math.round(facts.bestMockScore * 100)}%`;
 }
 
-/** YYYY-MM-DD of an instant in a time zone. */
-export function localDate(instant: Date, timezone: string): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" })
-    .formatToParts(instant);
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
-
-export function localHour(instant: Date, timezone: string): number {
-  const hour = new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "numeric", hourCycle: "h23" })
-    .formatToParts(instant)
-    .find((part) => part.type === "hour")?.value;
-  return Number(hour ?? 0) % 24;
-}
-
 function cleanText(value: string): string {
-  const flat = value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(/\s+/gu, " ").trim();
-  return flat.length > MAX_FIELD_LENGTH ? `${flat.slice(0, MAX_FIELD_LENGTH - 1).trimEnd()}…` : flat;
+  return oneLine(value, MAX_FIELD_LENGTH);
 }

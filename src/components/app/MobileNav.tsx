@@ -4,11 +4,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 import Logo from "@/components/Logo";
-import SidebarNav, { type SidebarCourse } from "@/components/app/SidebarNav";
+import SidebarNav from "@/components/app/SidebarNav";
 import ImportsIndicator from "@/components/app/ImportsIndicator";
 import AccountBlock from "@/components/app/AccountBlock";
 import { CourseSwitchButton } from "@/components/app/CourseSwitcher";
-import { currentPlaceLabel } from "@/lib/app-nav";
+import { currentPlaceLabel, type NavCourse } from "@/lib/app-nav";
 
 // The sidebar's stand-in below the `md` breakpoint (phones, narrow windows):
 // a compact top bar whose menu holds everything the sidebar does — My courses,
@@ -18,7 +18,7 @@ export default function MobileNav({
   displayName,
   email,
 }: {
-  courses: SidebarCourse[];
+  courses: NavCourse[];
   displayName: string;
   email: string;
 }) {

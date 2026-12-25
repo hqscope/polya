@@ -3,7 +3,7 @@
 // the loop finds who to look at; it selects only the fields the loop needs (never the handle).
 import { z } from "zod";
 
-import { CheckInKindUnavailableError, type CheckInKind, type CheckInLink, type SentCheckIn } from "./check-ins.ts";
+import type { CheckInKind, CheckInLink, SentCheckIn } from "./check-ins.ts";
 import { serviceDb } from "./db.ts";
 import { isMissingTableError } from "./notes.ts";
 import { BASELINE_SENT_AT, isItemKey } from "./reminders.ts";
@@ -23,8 +23,6 @@ const PAGE_SIZE = 1000;
 const SENT_TODAY_LOOKBACK_MS = 26 * 60 * 60 * 1000;
 const UNIQUE_VIOLATION = "23505";
 const FOREIGN_KEY_VIOLATION = "23503";
-/** The kind check constraint rejected the row: that kind's migration isn't applied yet. */
-const CHECK_VIOLATION = "23514";
 /** Keys per `in (...)` filter, so a long list never makes an oversized request URL. */
 const IN_CHUNK_SIZE = 100;
 
@@ -169,7 +167,7 @@ export async function hasGradescopeBaseline(userId: string): Promise<boolean | n
 /**
  * Records Gradescope assignments the student already had as seen (reminders.ts gradescopeBaseline),
  * dated BASELINE_SENT_AT so they never count as sends. Existing rows are left alone, so overlapping
- * runs are safe. "unavailable" until the database accepts the new kinds (or has the table).
+ * runs are safe. "unavailable" until the database has the table.
  */
 export async function writeGradescopeBaseline(
   userId: string,
@@ -182,7 +180,7 @@ export async function writeGradescopeBaseline(
       rows.map((row) => ({ user_id: userId, item_key: row.itemKey, kind: row.kind, sent_at: BASELINE_SENT_AT })),
       { onConflict: "user_id,item_key,kind", ignoreDuplicates: true },
     );
-  if (error?.code === CHECK_VIOLATION || isMissingTableError(error)) return "unavailable";
+  if (isMissingTableError(error)) return "unavailable";
   if (error) throw new Error(`Couldn't record the Gradescope baseline: ${error.message}`);
   return "written";
 }
@@ -192,8 +190,6 @@ export async function writeGradescopeBaseline(
  * constraint, or null when another run already claimed it (or the assignment was deleted
  * meanwhile). Only a winner may send. An item key (`canvas:...`, `gs:...`) is claimed in
  * polya_imessage_reminders; a bare polya_sources id in polya_imessage_check_ins (legacy mode).
- * Throws CheckInKindUnavailableError when the table's kind check rejects the kind (its migration
- * isn't applied yet).
  */
 export async function claimCheckIn(userId: string, sourceId: string, kind: CheckInKind): Promise<CheckInClaimId | null> {
   const reminder = isItemKey(sourceId);
@@ -204,7 +200,6 @@ export async function claimCheckIn(userId: string, sourceId: string, kind: Check
     .single();
   if (error) {
     if (error.code === UNIQUE_VIOLATION || error.code === FOREIGN_KEY_VIOLATION) return null;
-    if (error.code === CHECK_VIOLATION) throw new CheckInKindUnavailableError(kind);
     throw new Error(`Couldn't record check-in: ${error.message}`);
   }
   const row = z.object({ id: claimId }).safeParse(data);

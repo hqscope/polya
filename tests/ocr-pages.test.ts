@@ -11,7 +11,6 @@ import {
   wholeDocumentCallUnits,
   wholeDocumentPrompt,
 } from "../supabase/functions/_shared/ocr-pages.ts";
-import { OCR_PAGE_UNITS } from "../supabase/functions/_shared/ai-budget.ts";
 
 test("the prompt names the wanted pages, the total, and the marker format", () => {
   const prompt = wholeDocumentPrompt([3, 4, 5], 11);
@@ -89,8 +88,6 @@ test("a whole-document call is priced on the whole file, not the pages it asks f
   assert.equal(wholeDocumentCallUnits(40, 16_384), 163);
   // 300 pages: 600,500 tokens in, so the long-context rate for input and output.
   assert.equal(wholeDocumentCallUnits(300, 16_384), 3_413);
-  // The old flat rate charged a ten-page batch of that file 200 units.
-  assert.ok(wholeDocumentCallUnits(300, 16_384) > 10 * OCR_PAGE_UNITS * 15);
   // A call with a cache breakpoint pays the 1.25x write on its input.
   assert.equal(wholeDocumentCallUnits(300, 8_192, true), 3_958);
   assert.ok(wholeDocumentCallUnits(WHOLE_DOC_MAX_PAGES, 16_384) > wholeDocumentCallUnits(300, 16_384));

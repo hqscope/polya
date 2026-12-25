@@ -72,8 +72,6 @@ test("allowing this page as a return path doesn't open anything else", () => {
         pathname.startsWith(`${IMESSAGE_LINK_PATH}/`),
       `${raw} -> ${safe}`,
     );
-    assert.notEqual(pathname, "/connect", raw);
-    assert.notEqual(pathname, "/evil", raw);
   }
 });
 

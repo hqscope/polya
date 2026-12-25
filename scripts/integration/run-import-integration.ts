@@ -23,6 +23,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { signIn } from "../lib/polya-backend.ts";
 import { defaultState, routeCanvas } from "../../tests/helpers/mock-canvas.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -45,19 +46,6 @@ function check(name: string, ok: boolean, detail = "") {
     failures++;
     console.error(`  ✗ ${name}${detail ? ` — ${detail}` : ""}`);
   }
-}
-
-async function signIn(email: string, password: string): Promise<string> {
-  for (const path of ["/auth/v1/token?grant_type=password", "/auth/v1/signup"]) {
-    const resp = await fetch(`${SUPABASE_URL}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: ANON_KEY },
-      body: JSON.stringify({ email, password }),
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (resp.ok && data.access_token) return data.access_token as string;
-  }
-  throw new Error(`Couldn't sign in/up ${email} on the local stack.`);
 }
 
 async function invoke<T>(
@@ -141,7 +129,7 @@ async function main() {
   console.log(`Mock Canvas listening at ${MOCK_BASE}`);
 
   try {
-    const token = await signIn(email, password);
+    const { token } = await signIn(email, password);
 
     console.log("\nPhase 1 — connect + import");
     const connect = await invoke<{ connection_id?: string; error?: string }>(token, "polya-canvas", {
@@ -231,7 +219,7 @@ async function main() {
     );
 
     console.log("\nPhase 4 — cross-user add_upload is rejected");
-    const token2 = await signIn(email2, password2);
+    const { token: token2 } = await signIn(email2, password2);
     const stolen = await invoke<{ error?: string }>(token2, "polya-import", {
       action: "add_upload",
       course_id: courseId,

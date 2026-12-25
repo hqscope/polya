@@ -1,4 +1,7 @@
 import type { TutorSource } from "@/lib/sse";
+import { timeLabel, UNIT_TYPE_LABELS } from "../../supabase/functions/_shared/source-labels.ts";
+
+export { timeLabel };
 
 export type Segment =
   | { kind: "text"; text: string }
@@ -23,23 +26,6 @@ export function segmentCitations(text: string): Segment[] {
   }
   return segments;
 }
-
-export function timeLabel(ms: number | null): string | null {
-  if (ms === null) return null;
-  const total = Math.round(ms / 1000);
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
-// Honest fallback labels: only claim what we can actually open. An untimed
-// transcript is a "transcript passage", never a moment; a chunk is a passage.
-const UNIT_TYPE_LABELS: Record<string, string> = {
-  chunk: "passage",
-  transcript_segment: "transcript passage",
-  procedure: "method",
-  procedure_step: "step",
-};
 
 // Short human label for a source's location (page range or transcript time).
 export function sourceLocation(source: TutorSource): string {

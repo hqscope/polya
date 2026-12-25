@@ -20,6 +20,7 @@ import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFRef, PDFStream } from "htt
 
 import type { AiProvider } from "./ai-budget.ts";
 import type { PageText } from "./chunker.ts";
+import { bytesToBase64 } from "./claude-json.ts";
 import { sanitizeDbText } from "./db-text.ts";
 import { GEMINI_KEY, geminiFetchWithRetry, isDailyQuotaBody, parseRetryDelayMs } from "./embeddings.ts";
 import {
@@ -90,17 +91,6 @@ export class OcrDeclinedError extends Error {
     super(`${provider} declined OCR: ${reason}`);
     this.name = "OcrDeclinedError";
   }
-}
-
-// Base64-encode bytes in chunks so we never blow the argument limit of
-// String.fromCharCode on large buffers.
-function toBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
 }
 
 // OCR output goes straight into content_units, so NULs and lone surrogates
@@ -195,10 +185,10 @@ async function anthropicTranscribe(
   );
 }
 
-async function ocrWithAnthropic(pdfBytes: Uint8Array): Promise<string> {
+async function ocrWithAnthropic(pdfBytes: Uint8Array, prompt: string): Promise<string> {
   return await anthropicTranscribe(
-    { type: "document", source: { type: "base64", media_type: "application/pdf", data: toBase64(pdfBytes) } },
-    OCR_PROMPT,
+    { type: "document", source: { type: "base64", media_type: "application/pdf", data: bytesToBase64(pdfBytes) } },
+    prompt,
     MAX_OUTPUT_TOKENS,
   );
 }
@@ -375,8 +365,8 @@ function isContentFiltered(err: unknown): boolean {
 
 async function ocrWithGemini(
   bytes: Uint8Array,
-  mimeType: "application/pdf" | "image/jpeg" = "application/pdf",
-  prompt = OCR_PROMPT,
+  mimeType: "application/pdf" | "image/jpeg",
+  prompt: string,
 ): Promise<string> {
   const response = await geminiFetchWithRetry(`${GEMINI_ENDPOINT}?key=${GEMINI_KEY}`, {
     method: "POST",
@@ -386,7 +376,7 @@ async function ocrWithGemini(
         {
           role: "user",
           parts: [
-            { inline_data: { mime_type: mimeType, data: toBase64(bytes) } },
+            { inline_data: { mime_type: mimeType, data: bytesToBase64(bytes) } },
             { text: prompt },
           ],
         },
@@ -411,13 +401,13 @@ async function ocrWithGemini(
   return text;
 }
 
-async function ocrOnePage(pdfBytes: Uint8Array, pageNum: number): Promise<string> {
+async function ocrOnePage(pdfBytes: Uint8Array, prompt: string, what: string): Promise<string> {
   return await firstProvider(
     [
-      ["anthropic", () => ocrWithAnthropic(pdfBytes)],
-      ["gemini", () => ocrWithGemini(pdfBytes)],
+      ["anthropic", () => ocrWithAnthropic(pdfBytes, prompt)],
+      ["gemini", () => ocrWithGemini(pdfBytes, "application/pdf", prompt)],
     ],
-    `page ${pageNum}`,
+    what,
   );
 }
 
@@ -455,7 +445,7 @@ const IMAGE_OCR_PROMPT =
 // a photo with no readable text or one every provider declined.
 export async function ocrImage(jpegBytes: Uint8Array): Promise<string> {
   if (!ocrEnabled()) return "";
-  const data = toBase64(jpegBytes);
+  const data = bytesToBase64(jpegBytes);
   const text = await firstProvider(
     [
       [
@@ -601,26 +591,11 @@ export async function readPdfPages(
 
   const out: PdfPagesRead = { transcribed: [], figures: [] };
   for (const pageNum of targets) {
-    const text = await ocrOnePage(await slice(pageNum), pageNum);
+    const text = await ocrOnePage(await slice(pageNum), OCR_PROMPT, `page ${pageNum}`);
     if (text.length >= OCR_MIN_CHARS) out.transcribed.push({ pageNum, text });
   }
   for (const pageNum of figurePages) {
-    const pdf = await slice(pageNum);
-    const text = await firstProvider(
-      [
-        [
-          "anthropic",
-          () =>
-            anthropicTranscribe(
-              { type: "document", source: { type: "base64", media_type: "application/pdf", data: toBase64(pdf) } },
-              FIGURE_ONLY_PROMPT,
-              MAX_OUTPUT_TOKENS,
-            ),
-        ],
-        ["gemini", () => ocrWithGemini(pdf, "application/pdf", FIGURE_ONLY_PROMPT)],
-      ],
-      `the pictures on page ${pageNum}`,
-    );
+    const text = await ocrOnePage(await slice(pageNum), FIGURE_ONLY_PROMPT, `the pictures on page ${pageNum}`);
     const figures = figureLines(text);
     if (figures) out.figures.push({ pageNum, text: figures });
   }

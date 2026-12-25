@@ -2,18 +2,12 @@
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { changeSavedAnswer, savedAnswerIds, savedAnswersKey, SAVED_ANSWER_LIMIT } from "@/lib/saved-answers";
+import { storageSubscriber } from "@/lib/storage-events";
 
 const updated = "polya-saved-answers";
 const unavailable = "Couldn’t update saved answers. Check this browser’s storage and try again.";
 
-function subscribe(notify: () => void) {
-  window.addEventListener("storage", notify);
-  window.addEventListener(updated, notify);
-  return () => {
-    window.removeEventListener("storage", notify);
-    window.removeEventListener(updated, notify);
-  };
-}
+const subscribe = storageSubscriber(updated);
 
 function snapshot(key: string | null) {
   try {

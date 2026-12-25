@@ -19,7 +19,7 @@ export interface CardState {
   responses: PartResponse[];
 }
 
-export interface ThreadHandlers {
+export interface Shared {
   onCite: (messageId: string, n: number) => void;
   onGraded: (question: CoachQuestion, graded: GradedAttempt, responses: PartResponse[]) => void;
   onOpenSource: (source: TutorSource) => void;
@@ -27,9 +27,6 @@ export interface ThreadHandlers {
   onAddMaterials: () => void;
   onTogglePlan: (itemId: string, done: boolean) => void;
   onMockBuilt: (mockId: string, state: BuildState) => void;
-}
-
-export interface Shared extends ThreadHandlers {
   courseId: string;
   examId: string;
   conversationId: string | null;
@@ -149,7 +146,6 @@ const CoachTurn = memo(function CoachTurn({
       </div>
     );
   }
-  const lastText = message.segments.reduce((last, s, i) => (s.type === "text" ? i : last), -1);
   return (
     <div className="flex min-w-0 flex-col gap-3.5" aria-busy={message.streaming ? true : undefined}>
       {message.segments.map((segment, i) =>
@@ -159,7 +155,7 @@ const CoachTurn = memo(function CoachTurn({
               text={segment.text}
               onCite={(n) => shared.onCite(message.localId, n)}
               activeCitation={activeCitation}
-              caret={message.streaming && i === lastText && i === message.segments.length - 1}
+              caret={message.streaming && i === message.segments.length - 1}
             />
           </div>
         ) : segment.type === "visual" ? (

@@ -1,19 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
-
-const supabaseUrl = Deno.env.get("SUPABASE_URL");
-const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-
-if (!supabaseUrl || !serviceRoleKey) {
-  throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY env vars");
-}
-
-// Service-role client: bypasses RLS for the tables authenticated users can't
-// touch directly (canvas connections, usage metering, import writes).
-export const admin = createClient(supabaseUrl, serviceRoleKey, {
-  auth: {
-    persistSession: false,
-  },
-});
+import { service } from "./service.ts";
 
 export const DAILY_TUTOR_LIMIT = 100;
 
@@ -40,7 +25,7 @@ export async function checkAndCountTutorUsage(
 ): Promise<UsageResult> {
   let data: unknown;
   try {
-    const result = await admin.rpc("polya_increment_usage", {
+    const result = await service.rpc("polya_increment_usage", {
       p_user_id: userId,
       p_day: utcDay(),
     });

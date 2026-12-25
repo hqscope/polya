@@ -173,7 +173,6 @@ export function buildMockReport(input: {
       perTopic.set(topicId, entry);
     }
   }
-  const title = new Map(topics.map((t) => [t.id, t.title]));
   const started = Date.parse(input.startedAt);
   const submitted = Date.parse(input.submittedAt);
   const due = Date.parse(input.dueAt);
@@ -184,8 +183,10 @@ export function buildMockReport(input: {
     possible,
     per_topic: topics
       .filter((t) => perTopic.has(t.id))
-      .map((t) => ({ topic_id: t.id, title: title.get(t.id)!, ...perTopic.get(t.id)! }))
-      .map((row) => ({ ...row, earned: round2(row.earned) }))
+      .map((t) => {
+        const { earned, possible } = perTopic.get(t.id)!;
+        return { topic_id: t.id, title: t.title, earned: round2(earned), possible };
+      })
       .sort((a, b) => a.earned / a.possible - b.earned / b.possible),
     questions: results.map((r) => ({ question_id: r.question_id, score: round2(r.score), all_correct: r.all_correct })),
     missed: results.filter((r) => !r.all_correct).map((r) => r.question_id),

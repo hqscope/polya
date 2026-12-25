@@ -28,6 +28,31 @@ export function localDateKey(instant: Date, timeZone: string): string {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
+/** Local hour (0-23) of an instant in a timezone. */
+export function localHour(instant: Date, timeZone: string): number {
+  const hour = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" })
+    .formatToParts(instant)
+    .find((part) => part.type === "hour")?.value;
+  return Number(hour ?? 0) % 24;
+}
+
+/** Offset (ms east of UTC) of a timezone at an instant given in epoch ms. */
+export function zoneOffsetMs(instant: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(new Date(instant));
+  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value ?? 0);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
+  return asUtc - Math.floor(instant / 1000) * 1000;
+}
+
 /** Whole calendar days from `now` to `then` in the timezone (0 = same day, 1 = tomorrow). */
 export function calendarDaysBetween(now: Date, then: Date, timeZone: string): number {
   const a = Date.parse(`${localDateKey(now, timeZone)}T00:00:00Z`);

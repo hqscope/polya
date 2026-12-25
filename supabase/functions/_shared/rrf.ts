@@ -14,7 +14,6 @@ export function rrfMerge<T>(
   const itemMap = new Map<string, T>();
 
   const processList = (list: readonly T[]) => {
-    if (!Array.isArray(list)) return;
     list.forEach((item, index) => {
       const id = idExtractor(item);
       const rank = index + 1;

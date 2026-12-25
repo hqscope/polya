@@ -7,6 +7,7 @@
 //
 // No Deno globals: the caller passes the key, and `readJsonReply` (the part
 // worth testing) is pure.
+import type { StreamUsage } from "./anthropic-stream.ts";
 
 export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
 
@@ -34,22 +35,14 @@ export type ClaudeJsonFailure =
   | "overloaded"
   | "http";
 
-/** Token usage for one call, including what was written to and read from the prompt cache. */
-export interface ClaudeJsonUsage {
-  input_tokens: number;
-  output_tokens: number;
-  cache_creation_input_tokens: number;
-  cache_read_input_tokens: number;
-}
-
 export type ClaudeJsonResult =
-  | { ok: true; value: unknown; usage: ClaudeJsonUsage }
+  | { ok: true; value: unknown; usage: StreamUsage }
   | { ok: false; failure: ClaudeJsonFailure; detail: string };
 
 /** Reads a /v1/messages reply body into the parsed JSON it was asked for. */
 export function readJsonReply(
   data: unknown,
-): { ok: true; value: unknown; usage: ClaudeJsonUsage } | {
+): { ok: true; value: unknown; usage: StreamUsage } | {
   ok: false;
   failure: "refusal" | "max_tokens" | "bad_json";
   detail: string;

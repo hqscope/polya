@@ -116,17 +116,14 @@ export async function saveConnection(
     .single();
 }
 
-// Used when a caller doesn't say what the token is for.
-const UNSPECIFIED_USE: TokenUse = { source: "polya", action: "query", operation: null };
-
 // Load a connection and return the decrypted token. Writes the audit row
 // first (fails closed with TokenAuditError), then marks it "ok" once the token
 // is released to the caller; callers that learn how the Canvas call went can
 // overwrite that with finishTokenUse(audit_id, ...).
 export async function loadConnectionWithToken(
   userId: string,
-  connectionId?: string,
-  use: TokenUse = UNSPECIFIED_USE,
+  connectionId: string | undefined,
+  use: TokenUse,
 ): Promise<ConnectionWithToken | null> {
   let query = service
     .from(CONNECTIONS_TABLE)

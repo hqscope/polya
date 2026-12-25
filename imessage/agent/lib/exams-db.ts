@@ -4,10 +4,9 @@
 import { z } from "zod";
 
 import { loadReminderSends, parseRows } from "./check-ins-db.ts";
+import { localDateKey } from "./dates.ts";
 import { serviceDb } from "./db.ts";
 import {
-  ExamKindUnavailableError,
-  localDate,
   orderTopics,
   type ExamCandidate,
   type ExamFacts,
@@ -15,13 +14,11 @@ import {
   type SentReminder,
 } from "./exams.ts";
 import { appUrl } from "./link.ts";
-import { isMissingTableError } from "./notes.ts";
 import type { PracticeQuestion, PublicPart } from "./practice.ts";
 import { errorStatus, stagesByTopic, type ProgressAttempt, type ProgressQuestion } from "./study-progress.ts";
 
 const REMINDERS_TABLE = "polya_imessage_reminders";
 const UNIQUE_VIOLATION = "23505";
-const CHECK_VIOLATION = "23514";
 const UPCOMING_LIMIT = 20;
 
 export interface UpcomingExam extends ExamCandidate {
@@ -56,7 +53,7 @@ export async function loadUpcomingExams(userId: string, now: Date, timezone: str
     .select("id, course_id, title, exam_date")
     .eq("user_id", userId)
     .not("exam_date", "is", null)
-    .gte("exam_date", localDate(now, timezone))
+    .gte("exam_date", localDateKey(now, timezone))
     .order("exam_date", { ascending: true })
     .limit(UPCOMING_LIMIT);
   if (error) throw new Error(`Couldn't load exams: ${error.message}`);
@@ -92,19 +89,16 @@ export async function findStudentExam(userId: string, examId: string): Promise<U
   };
 }
 
-/**
- * Reminder rows for these exam keys plus the student's last 26 hours (the daily cap). Null when
- * polya_imessage_reminders doesn't exist yet.
- */
-export async function loadExamSends(userId: string, itemKeys: readonly string[], now: Date): Promise<SentReminder[] | null> {
+/** Reminder rows for these exam keys plus the student's last 26 hours (the daily cap). */
+export async function loadExamSends(userId: string, itemKeys: readonly string[], now: Date): Promise<SentReminder[]> {
   const rows = await loadReminderSends(userId, itemKeys, now);
-  return rows?.map((row) => ({ itemKey: row.sourceId, kind: row.kind, sentAt: row.sentAt })) ?? null;
+  if (rows === null) throw new Error(`Couldn't load sent reminders: ${REMINDERS_TABLE} is missing`);
+  return rows.map((row) => ({ itemKey: row.sourceId, kind: row.kind, sentAt: row.sentAt }));
 }
 
 /**
  * Records an exam text before it's sent. Returns the row id when this run won, or null when an
- * overlapping run already claimed it. Throws ExamKindUnavailableError until the database accepts
- * the exam kinds (or has the table).
+ * overlapping run already claimed it.
  */
 export async function claimExamReminder(userId: string, itemKey: string, kind: ExamReminderKind): Promise<number | string | null> {
   const { data, error } = await serviceDb()
@@ -114,7 +108,6 @@ export async function claimExamReminder(userId: string, itemKey: string, kind: E
     .single();
   if (error) {
     if (error.code === UNIQUE_VIOLATION) return null;
-    if (error.code === CHECK_VIOLATION || isMissingTableError(error)) throw new ExamKindUnavailableError();
     throw new Error(`Couldn't record the exam reminder: ${error.message}`);
   }
   const row = z.object({ id: z.union([z.number(), z.string()]) }).safeParse(data);
@@ -249,7 +242,7 @@ export async function loadExamFacts(userId: string, examId: string, now: Date, t
     .map((e) => ({ topic: e.topic_id ? titleOf.get(e.topic_id) ?? null : null, what: e.what, fix: e.fix }));
 
   const plan = planShape.safeParse(row.data.plan);
-  const today = localDate(now, timezone);
+  const today = localDateKey(now, timezone);
   const todayPlan = plan.success
     ? (plan.data.days.find((day) => day.date === today)?.items ?? []).filter((item) => !item.done).map((item) => item.text)
     : [];

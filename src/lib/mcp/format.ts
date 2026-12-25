@@ -5,6 +5,7 @@
 // Pure: Node tests import this file.
 import { siteUrl } from "../seo.ts";
 import { AI_BUSY_POLYA_SEARCH, isAiBusy } from "../ai-busy.ts";
+import { time } from "../materials.ts";
 import { rulesReminder, studyRulesFor } from "../../../supabase/functions/_shared/study-rules.ts";
 import type { PolicyMode } from "../../../supabase/functions/_shared/prompts.ts";
 import type { CourseRow, SearchHit } from "./data.ts";
@@ -72,18 +73,11 @@ export function toRulesResult(course: CourseRow, mode: PolicyMode): RulesResult 
   };
 }
 
-function clock(ms: number): string {
-  const total = Math.floor(ms / 1000);
-  const minutes = Math.floor(total / 60);
-  const seconds = String(total % 60).padStart(2, "0");
-  return `${minutes}:${seconds}`;
-}
-
 export function locationOf(hit: SearchHit): string {
   if (hit.t_start_ms !== null) {
     return hit.t_end_ms !== null
-      ? `lecture ${clock(hit.t_start_ms)}–${clock(hit.t_end_ms)}`
-      : `lecture ${clock(hit.t_start_ms)}`;
+      ? `lecture ${time(Math.floor(hit.t_start_ms / 1000))}–${time(Math.floor(hit.t_end_ms / 1000))}`
+      : `lecture ${time(Math.floor(hit.t_start_ms / 1000))}`;
   }
   if (hit.page_start !== null) {
     return hit.page_end !== null && hit.page_end !== hit.page_start

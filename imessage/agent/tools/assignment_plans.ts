@@ -20,7 +20,6 @@ export default defineTool({
     const userId = requireStudentId(ctx.session.auth);
     const now = new Date();
     const [plans, link] = await Promise.all([loadActivePlans(userId, now), findLinkByUser(serviceDb(), userId)]);
-    if (plans === null) return { available: false, reason: "Plans aren't available right now." };
     const timeZone = safeTimeZone(link?.timezone);
     const shown = plans.filter(
       (plan) => (!plan_id || plan.planId === plan_id) && (!item_key || plan.itemKeys.includes(item_key)),

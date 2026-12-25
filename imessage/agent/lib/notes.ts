@@ -5,6 +5,7 @@
 // likes help, a plan they said they'd follow, or something they found hard. Notes are recalled
 // into context as data, never as instructions.
 import { studentIdFrom } from "./student.ts";
+import { oneLine } from "./text.ts";
 
 export const NOTE_KINDS = ["goal", "preference", "plan", "struggle", "other"] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
@@ -46,9 +47,7 @@ export function studentFromScope(value: string | readonly string[]): string | nu
 
 /** One line, no control characters, capped. Empty string means "nothing to save". */
 export function cleanNote(text: string): string {
-  const flat = text.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(/\s+/gu, " ").trim();
-  const max = NOTE_LIMITS.maxNoteChars;
-  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+  return oneLine(text, NOTE_LIMITS.maxNoteChars);
 }
 
 export function isNoteKind(value: unknown): value is NoteKind {

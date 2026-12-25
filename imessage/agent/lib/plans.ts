@@ -9,12 +9,11 @@
 //   - at most one plan text per student per local day, the plan whose assignment is due first
 //   - never after the assignment's due time, and never once the student marked it done
 // Each text is claimed in polya_imessage_reminders under plan:<plan id>:<date> (kind plan_step),
-// so moving a step to another day starts fresh. Until the database accepts plan_step
-// (20261115003953_polya_imessage_assignment_plans.sql) a claim throws PlanKindUnavailableError
-// and the pass sends nothing.
+// so moving a step to another day starts fresh.
 import { inQuietHours, resolveTimeZone, type CheckInLink } from "./check-ins.ts";
-import { describeDue } from "./dates.ts";
-import { daysUntilExam, describeExamDate, localDate, localHour, type SentReminder } from "./exams.ts";
+import { describeDue, localDateKey, localHour } from "./dates.ts";
+import { daysUntilExam, describeExamDate, type SentReminder } from "./exams.ts";
+import { oneLine } from "./text.ts";
 
 export const PLAN_KIND = "plan_step";
 export const PLAN_PREFIX = "[polya plan]";
@@ -28,14 +27,6 @@ export const PLAN_RULES = {
   untilHour: 21,
   maxPerLocalDay: 1,
 } as const;
-
-/** Thrown by a claim when the database doesn't accept plan_step yet (its check constraint, 23514). */
-export class PlanKindUnavailableError extends Error {
-  constructor() {
-    super("The database doesn't accept plan texts yet");
-    this.name = "PlanKindUnavailableError";
-  }
-}
 
 export interface PlanStep {
   readonly title: string;
@@ -88,8 +79,7 @@ export function isIsoDate(value: string): boolean {
 
 /** One line, no control characters, capped. Step titles come from the model and the student. */
 export function cleanText(value: string, max: number = PLAN_RULES.maxStepLength): string {
-  const flat = value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(/\s+/gu, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
+  return oneLine(value, max);
 }
 
 function sameTitle(a: string, b: string): boolean {
@@ -182,12 +172,12 @@ export function selectPlanReminder(input: {
   const zone = resolveTimeZone(link.timezone);
   const hour = localHour(now, zone);
   if (hour < PLAN_RULES.fromHour || hour >= PLAN_RULES.untilHour) return null;
-  const today = localDate(now, zone);
+  const today = localDateKey(now, zone);
 
   const planSends = sent.filter((row) => isPlanItemKey(row.itemKey));
   const sentToday = planSends.filter((row) => {
     const at = new Date(row.sentAt);
-    return Number.isFinite(at.getTime()) && localDate(at, zone) === today;
+    return Number.isFinite(at.getTime()) && localDateKey(at, zone) === today;
   }).length;
   if (sentToday >= PLAN_RULES.maxPerLocalDay) return null;
 

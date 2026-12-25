@@ -21,15 +21,6 @@ export interface StorageFull {
   usage: StorageUsage | null;
 }
 
-// Codes the import function may use for a storage-full refusal. `storage_full`
-// is the one Polya's client expects; the rest are tolerated aliases.
-const STORAGE_FULL_CODES = new Set([
-  "storage_full",
-  "storage_quota_exceeded",
-  "quota_exceeded",
-  "over_quota",
-]);
-
 // Parses the `get_my_storage_usage()` payload. Only the three fields this
 // needs are read, so changes to the rest of it can't break the message.
 export function parseStorageUsage(data: unknown): StorageUsage | null {
@@ -47,7 +38,7 @@ export function parseStorageUsage(data: unknown): StorageUsage | null {
 export function isDefinitiveStorageFullError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const code = (err as { code?: unknown }).code;
-  return typeof code === "string" && STORAGE_FULL_CODES.has(code);
+  return code === "storage_full";
 }
 
 // Worth a usage check: an explicit code, or the storage policy's refusal,
@@ -77,19 +68,11 @@ export function storageFullFromCheck(err: unknown, usage: StorageUsage | null): 
 export function formatStorageBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return "0 KB";
   if (bytes < 1e6) return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
-  const units: Array<[number, string]> = [
-    [1e12, "TB"],
-    [1e9, "GB"],
-    [1e6, "MB"],
-  ];
-  for (const [size, unit] of units) {
-    if (bytes >= size) {
-      const value = bytes / size;
-      const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
-      return `${rounded} ${unit}`;
-    }
-  }
-  return `${Math.round(bytes / 1e6)} MB`;
+  const [size, unit]: [number, string] =
+    bytes >= 1e12 ? [1e12, "TB"] : bytes >= 1e9 ? [1e9, "GB"] : [1e6, "MB"];
+  const value = bytes / size;
+  const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
+  return `${rounded} ${unit}`;
 }
 
 export interface StorageFullCopy {

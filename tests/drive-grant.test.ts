@@ -5,11 +5,10 @@ import {
   createDriveReader,
   DRIVE_COPY,
   DriveAccessError,
-  type DriveAuditOutcome,
   type DriveGrantStore,
-  GOOGLE_TOKEN_URL,
   type StoredDriveGrant,
 } from "../supabase/functions/_shared/drive-grant.ts";
+import { type DriveAuditOutcome, TOKEN_URL } from "../supabase/functions/_shared/drive.ts";
 import { CURRENT_KEY_VERSION } from "../supabase/functions/_shared/token-crypto.ts";
 import { TransientFetchError } from "../supabase/functions/_shared/safe-fetch.ts";
 import { fetchSitePageText, fetchWebPdf, WebSourceError } from "../supabase/functions/_shared/web-sources.ts";
@@ -52,7 +51,7 @@ function google(opts: { accepted: string; refreshTo?: string | null; meta?: Reco
   const calls: string[] = [];
   const fn = async (input: string, init?: RequestInit) => {
     calls.push(input);
-    if (input === GOOGLE_TOKEN_URL) {
+    if (input === TOKEN_URL) {
       assert.equal(init?.method, "POST");
       if (opts.refreshTo === null) return Response.json({ error: "invalid_grant" }, { status: 400 });
       return Response.json({ access_token: opts.refreshTo ?? "fresh-access", expires_in: 3599 });
@@ -85,7 +84,7 @@ test("a cached access token reads the file without a refresh, and the read is au
   const api = google({ accepted: "cached-access", meta: PDF_META });
   const bytes = await reader(store, api.fn).readPdf("user-1", FILE);
   assert.deepEqual(bytes, PDF);
-  assert.ok(!api.calls.includes(GOOGLE_TOKEN_URL));
+  assert.ok(!api.calls.includes(TOKEN_URL));
   assert.deepEqual(audits, [{ id: 1, fileId: FILE.id, outcome: "ok", bytes: PDF.byteLength }]);
 });
 
@@ -93,13 +92,13 @@ test("an expired cache refreshes; a token Drive refuses is refreshed once and re
   const expired = memoryStore({ grant: grant({ accessTokenExpiresAt: new Date(NOW - 1000).toISOString() }) });
   const api = google({ accepted: "fresh-access", meta: PDF_META });
   assert.deepEqual(await reader(expired.store, api.fn).readPdf("user-1", FILE), PDF);
-  assert.equal(api.calls.filter((u) => u === GOOGLE_TOKEN_URL).length, 1);
+  assert.equal(api.calls.filter((u) => u === TOKEN_URL).length, 1);
 
   // Cache looks valid but Google revoked it: 401 → one refresh → success.
   const stale = memoryStore();
   const api2 = google({ accepted: "fresh-access", meta: PDF_META });
   assert.deepEqual(await reader(stale.store, api2.fn).readPdf("user-1", FILE), PDF);
-  assert.equal(api2.calls.filter((u) => u === GOOGLE_TOKEN_URL).length, 1);
+  assert.equal(api2.calls.filter((u) => u === TOKEN_URL).length, 1);
   assert.equal(stale.audits[0]!.outcome, "ok");
 });
 

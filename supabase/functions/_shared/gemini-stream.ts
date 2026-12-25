@@ -9,7 +9,7 @@
 // anthropic-stream's StreamUsage so the coach's totals and logs stay one shape.
 //
 // Pure module: web-standard globals only (no Deno), so Node tests can import it.
-import type { StreamUsage, ToolUse } from "./anthropic-stream.ts";
+import { type StreamUsage, type ToolUse, ZERO_USAGE } from "./anthropic-stream.ts";
 import type { ThinkingEffort } from "./teaching-model.ts";
 
 export const GEMINI_MODELS_URL = "https://generativelanguage.googleapis.com/v1beta/models";
@@ -210,12 +210,7 @@ export class GeminiTurnAccumulator {
   private finishReason: string | null = null;
   private blockReason: string | null = null;
   private error: string | null = null;
-  private usage: StreamUsage = {
-    input_tokens: 0,
-    output_tokens: 0,
-    cache_creation_input_tokens: 0,
-    cache_read_input_tokens: 0,
-  };
+  private usage: StreamUsage = { ...ZERO_USAGE };
 
   onChunk(chunk: unknown): { text?: string; toolStarted?: string } {
     if (!isRecord(chunk)) return {};

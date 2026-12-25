@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import {
   classifyContentRole,
   isAnswerKeyLike,
-  queryAllowsAnswerKeys,
 } from "../supabase/functions/_shared/content-roles.ts";
 
 test("isAnswerKeyLike flags solution/answer-key material", () => {
@@ -19,12 +18,6 @@ test("isAnswerKeyLike flags solution/answer-key material", () => {
   assert.ok(isAnswerKeyLike({ title: "hw2_solns" }));
   assert.ok(!isAnswerKeyLike({ title: "Solstice reading" }));
   assert.ok(!isAnswerKeyLike({ title: "Lecture 7 — Cellular Respiration" }));
-});
-
-test("queryAllowsAnswerKeys detects intent to see solutions", () => {
-  assert.ok(queryAllowsAnswerKeys("show me the solution to problem 4"));
-  assert.ok(queryAllowsAnswerKeys("what's the answer key"));
-  assert.ok(!queryAllowsAnswerKeys("help me understand cellular respiration"));
 });
 
 test("classifyContentRole maps origin and answer-keys to roles", () => {

@@ -30,7 +30,6 @@ function fix(overrides: Partial<Fix> = {}): Fix {
     lesson: "Before saying someone is waiting on a reply, check whether Noel already replied in that thread.",
     status: "filed",
     issueRef: "hqscope/polya#41",
-    issueUrl: ISSUE_URL,
     prUrl: null,
     prNumber: null,
     headSha: null,

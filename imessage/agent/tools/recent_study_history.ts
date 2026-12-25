@@ -51,10 +51,8 @@ export default defineTool({
       id: string;
       course_id: string;
       title: string | null;
-      last_message_at: string | null;
-    }>)
-      .filter((row) => row.last_message_at !== null)
-      .map((row) => ({ id: row.id, courseId: row.course_id, title: row.title, lastMessageAt: row.last_message_at ?? "" }));
+      last_message_at: string;
+    }>).map((row) => ({ id: row.id, courseId: row.course_id, title: row.title, lastMessageAt: row.last_message_at }));
     if (convRows.length === 0) {
       return { days, sessions: [], note: `No Polya website sessions in the last ${days} days.` };
     }

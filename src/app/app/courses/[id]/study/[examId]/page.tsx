@@ -18,6 +18,7 @@ import type {
   StudyErrorRow,
   TopicRow,
 } from "@/lib/study";
+import { TOPIC_SELECT } from "@/lib/study";
 
 export const metadata = { title: "Study" };
 
@@ -46,7 +47,7 @@ export default async function ExamPage({
       .maybeSingle(),
     supabase
       .from("polya_study_topics")
-      .select("id, position, title, summary, key_formulas, source_ids, origin, stage")
+      .select(TOPIC_SELECT)
       .eq("exam_id", examId)
       .order("position", { ascending: true }),
     supabase

@@ -18,7 +18,6 @@ export interface PageText {
 export interface PageChunk {
   pageStart: number;
   pageEnd: number;
-  ordinalOnPage: number;
   text: string;
 }
 
@@ -48,28 +47,15 @@ export function splitTextIntoChunks(text: string): string[] {
   return chunks.filter(Boolean);
 }
 
-export function normalizePages(pages: ReadonlyArray<string | PageText>): PageText[] {
-  return (Array.isArray(pages) ? pages : []).map((page, index) => {
-    if (typeof page === "string") {
-      return { pageNum: index + 1, text: page };
-    }
-    return {
-      pageNum: Number(page?.pageNum ?? index + 1),
-      text: String(page?.text ?? ""),
-    };
-  });
-}
-
 // Per-page chunking, matching the extension's buildChunksForDocument shape:
 // every chunk stays within one page so citations can open the exact page.
-export function chunkPages(pages: ReadonlyArray<string | PageText>): PageChunk[] {
+export function chunkPages(pages: readonly PageText[]): PageChunk[] {
   const chunks: PageChunk[] = [];
-  normalizePages(pages).forEach((page) => {
-    splitTextIntoChunks(page.text).forEach((text, idx) => {
+  pages.forEach((page) => {
+    splitTextIntoChunks(page.text).forEach((text) => {
       chunks.push({
         pageStart: page.pageNum,
         pageEnd: page.pageNum,
-        ordinalOnPage: idx,
         text,
       });
     });

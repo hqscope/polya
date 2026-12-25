@@ -4,9 +4,7 @@
 // never from the model.
 //
 // Until the reminders migration is applied, the loop falls back to the polya_imessage_check_ins
-// path (Canvas only) and marks are treated as absent, so production keeps working. Until the
-// reminder-kinds migration is applied, the Gradescope baseline can't be written, so graded and
-// new-on-Gradescope check-ins stay off (claims of the other new kinds are skipped by the runner).
+// path (Canvas only) and marks are treated as absent, so production keeps working.
 import { z } from "zod";
 
 import { CHECK_IN_RULES, type CheckInAssignment, type SentCheckIn } from "./check-ins.ts";
@@ -193,7 +191,7 @@ export async function loadStudentReminderData(
 /**
  * Makes sure the student's Gradescope baseline is recorded. Returns the rows written now (as sends
  * dated BASELINE_SENT_AT, so this run sees them), [] when it already was, or null when it can't be
- * written yet (the reminder-kinds migration isn't applied).
+ * written yet (the reminders migration isn't applied).
  */
 async function ensureGradescopeBaseline(userId: string, gradescope: readonly GsAssignment[]): Promise<SentCheckIn[] | null> {
   const recorded = await hasGradescopeBaseline(userId);

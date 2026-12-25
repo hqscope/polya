@@ -12,8 +12,6 @@ interface Props {
   activeCitation?: number | null;
   /** Show a blinking caret after the last word while the text streams in. */
   caret?: boolean;
-  /** The text is still arriving (partial tables, open math). Defaults to `caret`. */
-  streaming?: boolean;
   className?: string;
 }
 
@@ -219,9 +217,8 @@ function BlockView({ block, ctx, caret, nested }: { block: MdBlock; ctx: Ctx; ca
 
 // Assistant prose: headings, lists, tables, code, quotes, typeset math, and
 // [n] citation pills. Text is always rendered as text — never as HTML.
-export default function RichText({ text, onCite, activeCitation, caret, streaming, className }: Props) {
-  const live = streaming ?? Boolean(caret);
-  const blocks = useMemo(() => parseBlocks(text, { streaming: live }), [text, live]);
+export default function RichText({ text, onCite, activeCitation, caret, className }: Props) {
+  const blocks = useMemo(() => parseBlocks(text, { streaming: Boolean(caret) }), [text, caret]);
   const ctx: Ctx = { onCite, activeCitation };
   return (
     <div data-chat-body className={className ?? "flex min-w-0 flex-col gap-2.5"}>

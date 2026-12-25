@@ -5,7 +5,7 @@
 //
 // Run: deno test --allow-env --allow-read --no-check supabase/functions/polya-canvas/
 import { assertEquals } from "jsr:@std/assert@1";
-import { authRoute, jsonResponse, loadHandler, setBackend, TEST_USER_JWT } from "../_shared/test-serve.ts";
+import { authRoute, jsonResponse, loadHandler, setBackend, streamedPost, TEST_USER_JWT } from "../_shared/test-serve.ts";
 import { CANVAS_MAX_BODY_BYTES } from "../_shared/polya-rate-limits.ts";
 
 const handler = await loadHandler(new URL("./index.ts", import.meta.url).href);
@@ -61,33 +61,14 @@ Deno.test("polya-canvas: a declared Content-Length over the cap is a 413 before 
 
 Deno.test("polya-canvas: a streamed body over the cap is a 413 and is drained", async () => {
   const log = backend();
-  const chunk = new TextEncoder().encode("x".repeat(16 * 1024));
-  const chunks = Math.ceil((CANVAS_MAX_BODY_BYTES * 4) / chunk.byteLength);
-  let sent = 0;
-  const stream = new ReadableStream<Uint8Array>(
-    {
-      pull(controller) {
-        if (sent >= chunks) {
-          controller.close();
-          return;
-        }
-        sent++;
-        controller.enqueue(chunk);
-      },
-    },
-    { highWaterMark: 0 },
-  );
-  const request = new Request(URL_, {
-    method: "POST",
-    body: stream,
-    // @ts-ignore: duplex is required for a streamed request body in Deno/undici.
-    duplex: "half",
-  });
+  const chunkBytes = 16 * 1024;
+  const chunks = Math.ceil((CANVAS_MAX_BODY_BYTES * 4) / chunkBytes);
+  const { request, sent } = streamedPost(URL_, chunkBytes, chunks);
   assertEquals(request.headers.get("content-length"), null);
   const response = await handler(request);
   assertEquals(response.status, 413);
   assertEquals((await response.json()).code, "too_large");
-  assertEquals(sent, chunks, "the refused body is read to the end so the response can be delivered");
+  assertEquals(sent(), chunks, "the refused body is read to the end so the response can be delivered");
   assertEquals(log.calls.length, 0, "nothing past the cap reaches auth or the database");
 });
 

@@ -2,16 +2,10 @@
 
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { changeHistory, readHistory, readingKey, type ReadingAction, type ReadingHistory } from "@/lib/reading-history";
+import { storageSubscriber } from "@/lib/storage-events";
 
 const updated = "polya-reading-history";
-function subscribe(notify: () => void) {
-  window.addEventListener("storage", notify);
-  window.addEventListener(updated, notify);
-  return () => {
-    window.removeEventListener("storage", notify);
-    window.removeEventListener(updated, notify);
-  };
-}
+const subscribe = storageSubscriber(updated);
 
 function snapshot(key: string | null) {
   try { return key ? window.localStorage.getItem(key) : null; } catch { return null; }

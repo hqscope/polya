@@ -2,6 +2,7 @@
 // markup a browser renders. Ported from Lectra's GradescopeHTMLParser.swift (June 2026) and the
 // nyuoss/gradescope-api helpers. Regex-based on purpose: no DOM dependency, and every selector
 // has a fallback because the markup drifts.
+import { zoneOffsetMs } from "../dates.ts";
 import type { GsAssignment, GsAssignmentStatus, GsCourse, GsCourseRole } from "./types.ts";
 
 export const GRADESCOPE_BASE_URL = "https://www.gradescope.com";
@@ -123,17 +124,6 @@ export function isLoginPage(html: string): boolean {
   return hasLoginForm || hasPasswordField;
 }
 
-export function isAuthenticatedPage(html: string): boolean {
-  const lower = html.toLowerCase();
-  if (isLoginPage(html)) return false;
-  return (
-    lower.includes("account-show") ||
-    lower.includes("coursebox--shortname") ||
-    lower.includes('href="/logout"') ||
-    /href=["']\/courses\/\d+["']/.test(lower)
-  );
-}
-
 // ---------------------------------------------------------------------------------------------
 // Courses (/account)
 
@@ -206,23 +196,6 @@ function offsetMinutes(raw: string): number {
   return sign * (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2, 4)));
 }
 
-/** Offset (minutes east of UTC) of an IANA zone at a given instant. */
-function zoneOffsetMinutes(timeZone: string, epochMs: number): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(new Date(epochMs));
-  const get = (type: string): number => Number(parts.find((p) => p.type === type)?.value ?? "0");
-  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
-  return Math.round((asUtc - epochMs) / 60_000);
-}
-
 /**
  * Gradescope dates to an ISO UTC string. The student table uses `datetime="2026-10-17 23:59:00 -0700"`;
  * the instructor React props use ISO 8601 with an offset. A value without an offset is read in
@@ -240,8 +213,8 @@ export function parseGradescopeDate(raw: string | null | undefined, timeZone = "
   if (Number.isNaN(localAsUtc)) return null;
   if (offset) return new Date(localAsUtc - offsetMinutes(offset) * 60_000).toISOString();
   try {
-    let guess = localAsUtc - zoneOffsetMinutes(timeZone, localAsUtc) * 60_000;
-    guess = localAsUtc - zoneOffsetMinutes(timeZone, guess) * 60_000;
+    let guess = localAsUtc - zoneOffsetMs(localAsUtc, timeZone);
+    guess = localAsUtc - zoneOffsetMs(guess, timeZone);
     return new Date(guess).toISOString();
   } catch {
     return new Date(localAsUtc).toISOString();
@@ -269,9 +242,6 @@ export function parsePageTimeZone(html: string): string | null {
 export interface ParseAssignmentsOptions {
   courseId: string;
   courseName?: string | null;
-  /** Zone for dates that carry no offset, when the page doesn't declare one. Default UTC. */
-  timeZone?: string;
-  baseUrl?: string;
 }
 
 const SCORE_RE = /(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/;
@@ -288,16 +258,16 @@ export function normalizeStatus(statusText: string): { status: GsAssignmentStatu
   return { status: "unknown", score: null };
 }
 
-function absoluteUrl(href: string, baseUrl: string): string {
+function absoluteUrl(href: string): string {
   try {
-    return new URL(href, baseUrl).toString();
+    return new URL(href, GRADESCOPE_BASE_URL).toString();
   } catch {
-    return baseUrl;
+    return GRADESCOPE_BASE_URL;
   }
 }
 
 /** Student course page: a table with one `<tr role="row">` per assignment (nyuoss + Lectra). */
-function parseStudentTable(html: string, opts: Required<Omit<ParseAssignmentsOptions, "courseName">> & { courseName: string }): GsAssignment[] {
+function parseStudentTable(html: string, opts: { courseId: string; courseName: string; timeZone: string }): GsAssignment[] {
   let rows = [...html.matchAll(/<tr\b[^>]*role=["']row["'][^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => m[1] ?? "");
   if (rows.length === 0) rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((m) => m[1] ?? "");
 
@@ -334,7 +304,7 @@ function parseStudentTable(html: string, opts: Required<Omit<ParseAssignmentsOpt
       late_due_at: parseGradescopeDate(dueDates[1], opts.timeZone),
       status,
       score,
-      url: absoluteUrl(href ?? `/courses/${opts.courseId}/assignments/${assignmentId}`, opts.baseUrl),
+      url: absoluteUrl(href ?? `/courses/${opts.courseId}/assignments/${assignmentId}`),
     });
   }
   return out;
@@ -349,7 +319,7 @@ interface ReactAssignmentRow {
 }
 
 /** Instructor/TA view: `<div data-react-class="AssignmentsTable" data-react-props="{json}">`. */
-function parseReactTable(html: string, opts: Required<Omit<ParseAssignmentsOptions, "courseName">> & { courseName: string }): GsAssignment[] {
+function parseReactTable(html: string, opts: { courseId: string; courseName: string; timeZone: string }): GsAssignment[] {
   const div = openingTags(html, "div")
     .map(tagAttributes)
     .find((a) => a["data-react-class"] === "AssignmentsTable" && a["data-react-props"]);
@@ -378,7 +348,7 @@ function parseReactTable(html: string, opts: Required<Omit<ParseAssignmentsOptio
       late_due_at: parseGradescopeDate(str(window.hard_due_date), opts.timeZone),
       status: "unknown",
       score: null,
-      url: absoluteUrl(item.url, opts.baseUrl),
+      url: absoluteUrl(item.url),
     });
   }
   return out;
@@ -389,8 +359,7 @@ export function parseCourseAssignments(html: string, options: ParseAssignmentsOp
   const opts = {
     courseId: options.courseId,
     courseName: options.courseName?.trim() || parseCourseTitle(html) || `Course ${options.courseId}`,
-    timeZone: parsePageTimeZone(html) ?? options.timeZone ?? "UTC",
-    baseUrl: options.baseUrl ?? GRADESCOPE_BASE_URL,
+    timeZone: parsePageTimeZone(html) ?? "UTC",
   };
   const instructor = parseReactTable(html, opts);
   return instructor.length > 0 ? instructor : parseStudentTable(html, opts);

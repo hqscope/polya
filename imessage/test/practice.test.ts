@@ -73,7 +73,7 @@ describe("reading texted answers", () => {
       part: "b",
       reason: "Pick exactly one choice, by its number.",
     });
-    assert.equal((parseAnswers(QUESTION.parts, ["0.5"]) as { ok: false; reason: string }).ok, false);
+    assert.equal(parseAnswers(QUESTION.parts, ["0.5"]).ok, false);
     assert.deepEqual(parseAnswers(QUESTION.parts, ["0.5", "1", "1", "  "]), {
       ok: false,
       part: "d",

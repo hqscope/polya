@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 
 import {
   CHUNK_MAX_CHARS,
-  CHUNK_OVERLAP_CHARS,
   chunkPages,
   splitTextIntoChunks,
 } from "../supabase/functions/_shared/chunker.ts";
@@ -42,11 +41,9 @@ test("consecutive chunks overlap by ~CHUNK_OVERLAP_CHARS of source text", () => 
   const chunks = splitTextIntoChunks(source);
 
   assert.equal(chunks[0]!.length, CHUNK_MAX_CHARS);
-  // Window advances by MAX - OVERLAP when no boundary snap applies.
-  const expectedChunks = Math.ceil(
-    (source.length - CHUNK_MAX_CHARS) / (CHUNK_MAX_CHARS - CHUNK_OVERLAP_CHARS),
-  ) + 1;
-  assert.equal(chunks.length, expectedChunks);
+  // Windows of 1,700 characters, each starting 140 before the last one ended.
+  assert.equal(chunks.length, 4);
+  assert.equal(chunks.join("").length, 5_520);
 });
 
 test("boundary snap only engages past start+500", () => {
@@ -61,7 +58,10 @@ test("boundary snap only engages past start+500", () => {
 
 test("chunkPages keeps every chunk on its page and numbers pages correctly", () => {
   const longPage = "Cell respiration continues. ".repeat(120); // > CHUNK_MAX_CHARS
-  const chunks = chunkPages(["First page text.", longPage]);
+  const chunks = chunkPages([
+    { pageNum: 1, text: "First page text." },
+    { pageNum: 2, text: longPage },
+  ]);
 
   assert.equal(chunks[0]!.pageStart, 1);
   assert.equal(chunks[0]!.pageEnd, 1);
@@ -71,6 +71,5 @@ test("chunkPages keeps every chunk on its page and numbers pages correctly", () 
   for (const chunk of pageTwo) {
     assert.equal(chunk.pageEnd, 2, "chunks never span pages");
   }
-  pageTwo.forEach((chunk, idx) => assert.equal(chunk.ordinalOnPage, idx));
 });
 

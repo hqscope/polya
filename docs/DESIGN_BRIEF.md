@@ -161,7 +161,7 @@ the cause — not a design issue.
 - **Brand** chalk-teal `#0c6b58` (deep `#084c3f`) · **secondary** amber `#b7791f` · danger `#a4361f`
 - **Type:** serif display (`Iowan Old Style`/`Palatino`/`Georgia`), sans body. Faint graph-paper grid
   on `body`.
-- **Classes:** `.card`, `.button-primary`, `.button-secondary`, `.eyebrow`, `.hairline`.
+- **Classes:** `.card`, `.button-primary`, `.button-secondary`, `.eyebrow`.
 
 It's intentionally light and unopinionated — **you may evolve or replace it.** If you do, keep it a
 system (tokens in `@theme`, reused classes), keep the warm/academic feel unless there's a reason to

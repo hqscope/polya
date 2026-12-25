@@ -5,10 +5,8 @@ import { useState, type ReactNode } from "react";
 import { MathSpan } from "@/components/MathText";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
 import { POLYA_ERROR_GENERIC } from "@/lib/user-message";
-import { TOPIC_STATUS_CLASS, TOPIC_STATUS_LABEL, type TopicRow } from "@/lib/study";
+import { TOPIC_SELECT, type TopicRow } from "@/lib/study";
 import type { TopicProgress } from "../../../supabase/functions/_shared/study-progress.ts";
-
-const SELECT = "id, position, title, summary, key_formulas, source_ids, origin, stage";
 
 interface Props {
   examId: string;
@@ -16,8 +14,8 @@ interface Props {
   progress: Map<string, TopicProgress>;
   onChange: (topics: TopicRow[]) => void;
   onPractice: (topicId: string) => void;
-  /** Replaces the status badge (the exam coach shows each topic's stage). */
-  badge?: (topic: TopicRow) => ReactNode;
+  /** The badge beside a topic (the exam coach shows its stage). */
+  badge: (topic: TopicRow) => ReactNode;
 }
 
 // The exam's topics in study order, each with how it's going and a way to
@@ -84,7 +82,7 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
       const { data, error: e } = await supabase
         .from("polya_study_topics")
         .insert({ user_id: user.id, exam_id: examId, title, position, origin: "student" })
-        .select(SELECT)
+        .select(TOPIC_SELECT)
         .single();
       if (e || !data) throw e;
       onChange([...topics, data as TopicRow]);
@@ -110,7 +108,6 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
       <ol className="m-0 flex list-none flex-col rounded-[9px] border border-line-soft bg-rail p-0">
         {topics.map((topic, index) => {
           const state = progress.get(topic.id);
-          const status = state?.status ?? "not_started";
           return (
             <li key={topic.id} className="flex flex-col gap-1.5 border-b border-line-soft px-3.5 py-3 last:border-b-0">
               <div className="flex items-center gap-2.5">
@@ -155,15 +152,7 @@ export default function TopicMap({ examId, topics, progress, onChange, onPractic
                   </span>
                 ) : (
                   <>
-                    {badge ? (
-                      badge(topic)
-                    ) : (
-                      <span
-                        className={`shrink-0 rounded px-2 py-[3px] text-[10px] font-[650] uppercase tracking-[0.07em] ${TOPIC_STATUS_CLASS[status]}`}
-                      >
-                        {TOPIC_STATUS_LABEL[status]}
-                      </span>
-                    )}
+                    {badge(topic)}
                     <button
                       type="button"
                       onClick={() => onPractice(topic.id)}

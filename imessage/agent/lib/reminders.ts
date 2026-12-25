@@ -47,7 +47,6 @@ export interface ReminderItem {
   readonly dueAt: string | null;
   /** Gradescope's status, or null when Gradescope has no matching assignment (or isn't connected). */
   readonly gradescopeStatus: GsAssignmentStatus | null;
-  readonly url: string | null;
   /** The Canvas side's createdAt and courseCreatedAt (null for Gradescope-only items). */
   readonly canvasCreatedAt: string | null;
   readonly courseCreatedAt: string | null;
@@ -148,7 +147,6 @@ export function mergeAssignments(
       title: row.title,
       dueAt: row.dueAt ?? parts.find((part) => part.due_at)?.due_at ?? null,
       gradescopeStatus: combineStatus(parts.map((part) => part.status)),
-      url: parts[0]?.url ?? null,
       canvasCreatedAt: row.createdAt ?? null,
       courseCreatedAt: row.courseCreatedAt ?? null,
     };
@@ -164,7 +162,6 @@ export function mergeAssignments(
       title: gs.title,
       dueAt: gs.due_at,
       gradescopeStatus: gs.status,
-      url: gs.url || null,
       canvasCreatedAt: null,
       courseCreatedAt: null,
     });
@@ -350,6 +347,20 @@ export function pickAssignment<T extends Pick<ReminderItem, "keys" | "title" | "
   if (matches.length === 1 && matches[0]) return { kind: "found", item: matches[0] };
   if (matches.length > 1) return { kind: "ambiguous", items: matches };
   return { kind: "none" };
+}
+
+/** Matches listed when the student's words fit several assignments. */
+const MAX_MATCHES = 5;
+
+/** What the assignment tools reply when a pick isn't one assignment: ask the student which. */
+export function pickMiss(pick: Exclude<AssignmentPick<ReminderItem>, { kind: "found" }>, now: Date, timeZone: string) {
+  if (pick.kind === "none") {
+    return { reason: "No recent or upcoming assignment matches. Ask the student for the name as it appears in their course." };
+  }
+  return {
+    reason: "Several assignments match. Ask the student which one they meant.",
+    matches: pick.items.slice(0, MAX_MATCHES).map((item) => assignmentView(item, [], now, timeZone)),
+  };
 }
 
 /** Items whose title (and course) contain every word the student used, e.g. "hw 7" or "61a hw7". */

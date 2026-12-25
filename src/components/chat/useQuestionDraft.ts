@@ -62,9 +62,9 @@ export function useQuestionDraft(owner: string, initialKey: string | null, initi
     if (!(latest.current ?? value).trim()) change(text);
   }, [change, value]);
 
-  const move = useCallback((target: string, text?: string) => {
+  const move = useCallback((target: string) => {
     if (key.current === target) return;
-    const next = text ?? latest.current ?? value;
+    const next = latest.current ?? value;
     if (key.current) saveDraft(owner, key.current, "");
     key.current = target;
     // An untouched new prompt must not erase a draft in the destination.

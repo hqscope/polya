@@ -17,10 +17,7 @@ interface Props {
 
 interface SourceMeta {
   origin: string;
-  source_kind: string;
-  storage_path: string | null;
   canvas_url: string | null;
-  title: string;
 }
 
 // Reset the viewer synchronously when a different citation replaces it. A
@@ -47,7 +44,7 @@ function OpenedSource({ source, onBack, backLabel = "← All sources" }: Props) 
 
       const { data: row } = await supabase
         .from("polya_sources")
-        .select("origin, source_kind, storage_path, canvas_url, title")
+        .select("origin, source_kind, storage_path, canvas_url")
         .eq("id", sourceId)
         .abortSignal(signal)
         .maybeSingle();

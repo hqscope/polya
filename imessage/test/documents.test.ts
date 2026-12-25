@@ -8,7 +8,7 @@ const doc = (id: string, title: string): DocumentMatch => ({ id, title, storage_
 const rows = [doc("a", "Lecture-04-Wed-Sept-2.pdf"), doc("b", "Lecture-14-Fri-Oct-2.pdf"), doc("c", "Week 2 Lab 1 Handout.pdf")];
 
 describe("send_document matching", () => {
-  it("keeps meaningful words", () => assert.deepEqual(queryTerms("lecture 4 slide 7"), ["lecture", "4", "7"].filter((w) => w !== "7").concat("7")));
+  it("keeps meaningful words", () => assert.deepEqual(queryTerms("lecture 4 slide 7"), ["lecture", "4", "7"]));
   it("matches numbers as whole numbers", () => {
     assert.ok(scoreTitle("Lecture-04-Wed", ["lecture", "4"]) > 0);
     assert.equal(scoreTitle("Lecture-14-Fri", ["lecture", "4"]), 0);

@@ -8,7 +8,6 @@ import {
   DAILY_OCR_PAGE_CAP,
   DAILY_PDF_PAGE_CAP,
   DailyImportCapError,
-  importCapBucket,
   ImportMeterUnavailableError,
   msUntilUtcMidnight,
 } from "../supabase/functions/_shared/import-caps.ts";
@@ -63,9 +62,9 @@ test("charges the right bucket and units, and allows up to the cap", async () =>
   await chargeImportUnits(client, "u1", "pages", 10);
   await chargeImportUnits(client, "u1", "ocr", 3);
   assert.equal(calls[0].fn, "increment_usage_daily");
-  assert.equal(calls[0].p_bucket, importCapBucket("pages").bucket);
+  assert.equal(calls[0].p_bucket, "polya-import:pages");
   assert.equal(calls[0].p_units, 10);
-  assert.equal(calls[1].p_bucket, importCapBucket("ocr").bucket);
+  assert.equal(calls[1].p_bucket, "polya-import:ocr-pages");
   assert.equal(calls[1].p_units, 3);
   // OCR also draws on the project-wide Gemini budget: 3 pages x 20 units.
   assert.equal(calls[2].fn, "claim_ai_budget");
@@ -74,13 +73,13 @@ test("charges the right bucket and units, and allows up to the cap", async () =>
   assert.equal(calls[2].p_units, 60);
   assert.equal(calls.length, 3, "plain pages don't touch the AI budget");
 
-  const atCap = meter({ start: { [importCapBucket("pages").bucket]: DAILY_PDF_PAGE_CAP - 10 } });
+  const atCap = meter({ start: { "polya-import:pages": DAILY_PDF_PAGE_CAP - 10 } });
   await chargeImportUnits(atCap.client, "u1", "pages", 10); // lands exactly on the cap
 });
 
 test("over the cap throws a daily, transient error that waits for UTC midnight", async () => {
   const now = new Date(Date.UTC(2026, 8, 24, 18, 0, 0)); // 6h before midnight
-  const { client } = meter({ start: { [importCapBucket("ocr").bucket]: DAILY_OCR_PAGE_CAP } });
+  const { client } = meter({ start: { "polya-import:ocr-pages": DAILY_OCR_PAGE_CAP } });
   await assert.rejects(
     () => chargeImportUnits(client, "u1", "ocr", 1, now),
     (err: unknown) => {

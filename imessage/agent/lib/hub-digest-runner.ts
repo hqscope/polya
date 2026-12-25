@@ -1,5 +1,5 @@
 // One pass of Noel's personal digest, with its I/O injected so the ordering rules are testable:
-// gate (owner, thread, quiet hours, table, cap) -> collect -> select -> claim -> send. Items are
+// gate (owner, thread, quiet hours, cap) -> collect -> select -> claim -> send. Items are
 // claimed in polya_imessage_hub_seen before the hand-off and released if it fails, like check-ins,
 // so overlapping runs (cron plus a manual trigger) can't double-text.
 //
@@ -32,14 +32,15 @@ import {
   type HubSnapshot,
 } from "./hub-digest.ts";
 import type { HubConfig } from "./noel-hub.ts";
+import { errorMessage } from "./text.ts";
 
 export interface HubDigestDeps {
   /** The hub when it's fully configured (hubOwner()), else null and the pass does nothing. */
   readonly hub: HubConfig | null;
   /** The owner's own link row, or null. Never anyone else's. */
   loadOwnerLink(ownerId: string): Promise<CheckInLink | null>;
-  /** seen_at of the owner's digest:sent rows since `since`, or null while the table doesn't exist. */
-  loadDigestSends(userId: string, since: Date): Promise<readonly string[] | null>;
+  /** seen_at of the owner's digest:sent rows since `since`. */
+  loadDigestSends(userId: string, since: Date): Promise<readonly string[]>;
   /** Which of these keys are already recorded. */
   loadSeen(userId: string, keys: readonly string[]): Promise<ReadonlySet<string>>;
   /** Inserts the keys that aren't recorded yet; returns the ones this run inserted (won). */
@@ -59,7 +60,6 @@ export type HubDigestStatus =
   | "not-configured"
   | "no-thread"
   | "quiet-hours"
-  | "unavailable"
   | "capped"
   | "nothing-new"
   | "already-claimed"
@@ -93,7 +93,6 @@ export async function processHubDigest(deps: HubDigestDeps, now: Date): Promise<
   const timezone = resolveTimeZone(link.timezone);
 
   const sends = await deps.loadDigestSends(userId, new Date(now.getTime() - DIGEST_RULES.sentLookbackMs));
-  if (sends === null) return { ...counts, status: "unavailable" };
   const budget = digestBudget(sends, now, timezone);
 
   const todayKey = briefKey(now, timezone);
@@ -114,7 +113,7 @@ export async function processHubDigest(deps: HubDigestDeps, now: Date): Promise<
   if (wantBrief) {
     const { shown, claimOnly } = briefItems(selectDigestItems(candidates, seen, Number.POSITIVE_INFINITY));
     const assignments = await deps.loadAssignments(userId, now, timezone).catch((error: unknown) => {
-      deps.logError?.("couldn't load assignments for the morning brief", { error: describe(error) });
+      deps.logError?.("couldn't load assignments for the morning brief", { error: errorMessage(error) });
       return [] as BriefAssignment[];
     });
     const won = await deps.claim(userId, [todayKey, ...shown.map((item) => item.key), ...claimOnly.map((item) => item.key)], now);
@@ -173,9 +172,5 @@ async function sendOrRelease(
 
 async function releaseQuietly(deps: HubDigestDeps, userId: string, keys: readonly string[]): Promise<void> {
   if (keys.length === 0) return;
-  await deps.release(userId, keys).catch((error: unknown) => deps.logError?.("couldn't release digest claims", { error: describe(error) }));
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  await deps.release(userId, keys).catch((error: unknown) => deps.logError?.("couldn't release digest claims", { error: errorMessage(error) }));
 }

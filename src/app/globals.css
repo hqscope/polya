@@ -114,8 +114,6 @@
   --color-btn-hover: var(--btn-hover);
   --color-btn-text: var(--btn-text);
   --color-danger: var(--danger);
-  --color-brand: var(--brand);
-  --color-brand-soft: var(--brand-soft);
 
   --font-body: var(--font-instrument), -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, Menlo, monospace;
@@ -194,8 +192,6 @@
   }
 }
 
-/* -------- shared components -------- */
-
 @layer components {
   .card {
     background: var(--surface);
@@ -252,10 +248,6 @@
     letter-spacing: 0.13em;
     text-transform: uppercase;
     color: var(--ink3);
-  }
-
-  .hairline {
-    border-top: 1px solid var(--line);
   }
 }
 

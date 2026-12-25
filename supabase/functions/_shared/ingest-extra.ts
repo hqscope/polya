@@ -22,19 +22,14 @@ export async function embedAndInsertProcedures(
 
   // Charged before the sidecar inserts, so a busy budget can't leave
   // procedure rows behind for the retry to duplicate.
-  await chargeEmbeddingBudget(
-    service,
-    source.user_id,
-    procedures.flatMap((procedure) => [
-      procedureText(procedure),
-      ...procedure.steps.map((step) => stepText(procedure, step)),
-    ]),
-  );
+  const texts = procedures.flatMap((procedure) => [
+    procedureText(procedure),
+    ...procedure.steps.map((step) => stepText(procedure, step)),
+  ]);
+  await chargeEmbeddingBudget(service, source.user_id, texts);
 
   let ordinal = ordinalStart;
   const unitRows: Array<Record<string, unknown>> = [];
-  const embedInputs: string[] = [];
-  const embedTargets: Array<{ rowIndex: number }> = [];
 
   for (const procedure of procedures) {
     const { data: procRow, error: procErr } = await service
@@ -64,8 +59,6 @@ export async function embedAndInsertProcedures(
     if (stepErr) throw new Error(`procedure_steps insert failed: ${stepErr.message}`);
 
     // whole-procedure content unit
-    embedInputs.push(procedureText(procedure));
-    embedTargets.push({ rowIndex: unitRows.length });
     unitRows.push({
       user_id: source.user_id,
       course_id: source.course_id,
@@ -82,8 +75,6 @@ export async function embedAndInsertProcedures(
 
     // per-step content units
     for (const step of procedure.steps) {
-      embedInputs.push(stepText(procedure, step));
-      embedTargets.push({ rowIndex: unitRows.length });
       unitRows.push({
         user_id: source.user_id,
         course_id: source.course_id,
@@ -101,9 +92,9 @@ export async function embedAndInsertProcedures(
     }
   }
 
-  const embedded = await embedTexts(embedInputs, "RETRIEVAL_DOCUMENT");
+  const embedded = await embedTexts(texts, "RETRIEVAL_DOCUMENT");
   embedded.forEach((embedding, i) => {
-    const row = unitRows[embedTargets[i]!.rowIndex]!;
+    const row = unitRows[i]!;
     row.embedding = toVectorLiteral(embedding.values);
     row.embedding_model = embedding.model;
   });

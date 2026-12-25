@@ -134,15 +134,6 @@ test("allowing the Gradescope page doesn't open anything next to it", () => {
     "https://evil.example/connect/gradescope",
   ]) {
     const safe = sanitizeNextPath(raw);
-    const url = landsOn(safe);
-    assert.equal(url.origin, SITE, `${JSON.stringify(raw)} -> ${safe}`);
-    assert.ok(
-      url.pathname === "/app" ||
-        url.pathname.startsWith("/app/") ||
-        url.pathname === "/connect/gradescope" ||
-        url.pathname.startsWith("/connect/gradescope/"),
-      `${JSON.stringify(raw)} -> ${url.pathname}`,
-    );
     assert.equal(safe, DEFAULT_NEXT_PATH, JSON.stringify(raw));
   }
 });

@@ -3,6 +3,7 @@
 // own courses exactly as in the web app. No service-role key is involved.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+import type { TutorSource } from "@/lib/sse";
 import { getSupabaseConfig, getSupabaseFunctionsUrl } from "@/lib/supabase/config";
 import {
   excludedRolesFor,
@@ -21,17 +22,7 @@ export interface CourseRow {
   import_status: string;
 }
 
-export interface SearchHit {
-  n: number;
-  unit_id: string;
-  title: string;
-  unit_type: string;
-  page_start: number | null;
-  page_end: number | null;
-  t_start_ms: number | null;
-  t_end_ms: number | null;
-  snippet: string;
-}
+export type SearchHit = Omit<TutorSource, "source_id">;
 
 const PASSAGE_MAX_CHARS = 1200;
 const PASSAGES_MAX = 8;

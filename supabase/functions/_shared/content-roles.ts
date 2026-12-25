@@ -1,5 +1,5 @@
-// Content-role heuristics — port of the extension's isAnswerKeyLike /
-// queryAllowsAnswerKeys (course-materials.js). Pure module: no runtime globals.
+// Content-role heuristics — port of the extension's isAnswerKeyLike
+// (course-materials.js). Pure module: no runtime globals.
 
 export interface RoleSignals {
   title?: string | null;
@@ -22,12 +22,6 @@ export function isAnswerKeyLike(signals: RoleSignals): boolean {
   // fa25_mt2_sol.pdf, soln-section9.pdf, midterm-practice1-brief-soln.pdf).
   return /\b(answer\s*key|answers?|solutions?|sols?|solns?|worksheet\s+solutions?|sol\.?pdf|dps_sol)\b/.test(
     blob,
-  );
-}
-
-export function queryAllowsAnswerKeys(query: string): boolean {
-  return /\b(answer|answers|solution|solutions|key|worked|worksheet)\b/i.test(
-    String(query || ""),
   );
 }
 

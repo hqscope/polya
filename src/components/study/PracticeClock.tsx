@@ -3,7 +3,8 @@
 import { Pause, Play, Timer } from "lucide-react";
 import { useEffect, useReducer } from "react";
 
-import { practiceClock, startClock, timeLeft, type PracticeMinutes } from "@/lib/practice-clock";
+import { formatRemaining } from "@/lib/mock-exam";
+import { practiceClock, startClock, type PracticeMinutes } from "@/lib/practice-clock";
 
 interface Props {
   minutes: PracticeMinutes;
@@ -38,7 +39,7 @@ export default function PracticeClock({ minutes, checking, onStop, onSummary }: 
     <div className="rounded-[10px] border border-line-soft bg-rail px-1 py-0.5 sm:px-2">
       <div className="flex flex-wrap items-center justify-between sm:justify-start sm:gap-x-1">
         <span role="timer" aria-label="Practice time remaining" className="inline-flex min-h-10 items-center gap-1.5 px-1.5 text-[14px] font-semibold tabular-nums text-accent-ink">
-          <Timer size={16} aria-hidden className="hidden min-[380px]:block" />{timeLeft(clock.left)}
+          <Timer size={16} aria-hidden className="hidden min-[380px]:block" />{formatRemaining(clock.left)}
         </span>
         <button
           type="button"

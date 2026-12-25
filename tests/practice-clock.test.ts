@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { PRACTICE_MINUTES, practiceClock, startClock, timeLeft } from "../src/lib/practice-clock.ts";
+import { formatRemaining } from "../src/lib/mock-exam.ts";
+import { PRACTICE_MINUTES, practiceClock, startClock } from "../src/lib/practice-clock.ts";
 
 test("the timer uses the selected budget, with the last fraction of a second visible", () => {
   for (const minutes of PRACTICE_MINUTES) {
-    assert.equal(timeLeft(startClock(minutes, 12).left), `${minutes}:00`);
+    assert.equal(formatRemaining(startClock(minutes, 12).left), `${minutes}:00`);
   }
-  assert.equal(timeLeft(60_001), "1:01");
-  assert.equal(timeLeft(1), "0:01");
-  assert.equal(timeLeft(0), "0:00");
+  assert.equal(formatRemaining(60_001), "1:01");
+  assert.equal(formatRemaining(1), "0:01");
+  assert.equal(formatRemaining(0), "0:00");
 });
 
 test("tab interruptions and explicit pauses keep time remaining, even with queued ticks", () => {

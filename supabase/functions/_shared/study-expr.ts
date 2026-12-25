@@ -106,7 +106,6 @@ const OPS = new Map<string, OpChar>([
 ]);
 
 const NUMBER_RE = /(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/y;
-const NUMBER_FULL_RE = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 const NAME_RE = /[A-Za-z][A-Za-z0-9_]*/y;
 const WHITESPACE_RE = /\s/;
 
@@ -219,19 +218,6 @@ const FUNCTIONS = new Map<string, FnSpec>([
   ["tan", { canonical: "tan", arity: 1, example: "tan(pi/4)" }],
   ["sum", { canonical: "sum", arity: 4, example: "sum(k, 0, 3, k^2)" }],
 ]);
-
-const CALL_ARITY: Record<CanonicalFn, number> = {
-  C: 2,
-  perm: 2,
-  exp: 1,
-  ln: 1,
-  sqrt: 1,
-  abs: 1,
-  Phi: 1,
-  sin: 1,
-  cos: 1,
-  tan: 1,
-};
 
 const SUM_VARS = new Set(["i", "j", "k", "m", "n", "x", "y"]);
 
@@ -617,9 +603,6 @@ function evalInner(expr: Expr, ctx: EvalContext): number {
     case "fact":
       return factorial(evalNode(expr.arg, ctx));
     case "call": {
-      if (CALL_ARITY[expr.name] === undefined || expr.args.length !== CALL_ARITY[expr.name]) {
-        return fail(MSG.generic);
-      }
       const args = expr.args.map((arg) => evalNode(arg, ctx));
       return evalCall(expr.name, args, ctx);
     }
@@ -664,17 +647,12 @@ export function evalExpression(input: string): EvalResult {
 const paren = (latex: string): string => `\\left(${latex}\\right)`;
 
 function isScientific(expr: Expr): boolean {
-  return expr.type === "num" && /[eE]/.test(numText(expr));
+  return expr.type === "num" && /[eE]/.test(expr.text);
 }
 
-function numText(expr: { value: number; text: string }): string {
-  return NUMBER_FULL_RE.test(expr.text) ? expr.text : String(expr.value);
-}
-
-function numLatex(expr: { value: number; text: string }): string {
-  const text = numText(expr);
-  const match = /^(.*?)[eE]([+-]?)0*(\d+)$/.exec(text);
-  if (!match) return text;
+function numLatex(expr: { text: string }): string {
+  const match = /^(.*?)[eE]([+-]?)0*(\d+)$/.exec(expr.text);
+  if (!match) return expr.text;
   const [, mantissa, sign, digits] = match;
   return `${mantissa} \\times 10^{${sign === "-" ? "-" : ""}${digits}}`;
 }
@@ -766,18 +744,8 @@ function latexOf(expr: Expr): string {
   }
 }
 
-export function toLatex(expr: Expr): string {
-  try {
-    return latexOf(expr);
-  } catch {
-    // Only reachable with a hand-built tree deep enough to exhaust the stack;
-    // parsed trees are bounded by MAX_DEPTH and MAX_NODES.
-    return "";
-  }
-}
-
 export function expressionToLatex(input: string): LatexResult {
   const parsed = parseExpr(input);
   if (!parsed.ok) return parsed;
-  return { ok: true, latex: toLatex(parsed.expr) };
+  return { ok: true, latex: latexOf(parsed.expr) };
 }

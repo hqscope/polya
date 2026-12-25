@@ -6,7 +6,7 @@
 //
 // Run: deno test --allow-env --allow-read --no-check supabase/functions/polya-coach/
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { authRoute, jsonResponse, loadHandler, rpcName, setBackend, TEST_USER_JWT } from "../_shared/test-serve.ts";
+import { authRoute, jsonResponse, loadHandler, postJson, rpcName, setBackend } from "../_shared/test-serve.ts";
 import { countCacheBreakpoints } from "../_shared/history-cache.ts";
 
 const handler = await loadHandler(new URL("./index.ts", import.meta.url).href);
@@ -150,13 +150,7 @@ function backend(options: Options = {}): Call[] {
   return calls;
 }
 
-function post(body: unknown, auth = true): Request {
-  return new Request(URL_, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(auth ? { Authorization: `Bearer ${TEST_USER_JWT}` } : {}) },
-    body: JSON.stringify(body),
-  });
-}
+const post = (body: unknown, auth = true) => postJson(URL_, body, auth);
 
 async function events(response: Response): Promise<{ event: string; data: Record<string, unknown> }[]> {
   const text = await response.text();

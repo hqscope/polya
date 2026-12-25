@@ -4,6 +4,7 @@ import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 
 import { localToday } from "@/lib/coach";
+import { downloadText } from "@/lib/download-text";
 import { studyCalendar, studyEvents, type CalendarExam } from "@/lib/study-calendar";
 
 export default function StudyCalendar({ courseId, exams }: { courseId: string; exams: CalendarExam[] }) {
@@ -26,17 +27,7 @@ export default function StudyCalendar({ courseId, exams }: { courseId: string; e
 
     try {
       const content = studyCalendar({ events: upcoming, includeTasks, courseId, origin: window.location.origin, now });
-      const url = URL.createObjectURL(new Blob([content], { type: "text/calendar;charset=utf-8" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = hasStudyDays ? "polya-study-plan.ics" : "polya-exams.ics";
-      document.body.appendChild(link);
-      try {
-        link.click();
-      } finally {
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      }
+      downloadText(content, "text/calendar;charset=utf-8", hasStudyDays ? "polya-study-plan.ics" : "polya-exams.ics");
     } catch {
       setFailed(true);
     }

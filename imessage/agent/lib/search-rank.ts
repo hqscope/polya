@@ -9,8 +9,6 @@
 //   - estimateEmbeddingUnits:        polya/supabase/functions/_shared/ai-budget.ts
 //   - parseUsageTotal:               polya/supabase/functions/_shared/rate-limit.ts (incrementUsageDaily)
 //   - checkSearchQuery:              polya/supabase/functions/_shared/search-limits.ts
-// The lexical fallback (searchTerms, lexicalQueries, rankLexical) is new here: it stands in for
-// Polya's ts_rank ordering when the service-role search functions aren't in the database yet.
 
 export interface RetrievedUnit {
   unit_id: string;
@@ -178,70 +176,6 @@ export function estimateEmbeddingUnits(totalChars: number): number {
   return Math.max(1, Math.ceil(units));
 }
 
-// ---------------------------------------------------------------------------
-// Lexical fallback (new): used only when the service-role search functions are missing.
-// ---------------------------------------------------------------------------
-const STOPWORDS = new Set(
-  (
-    "the and not for are but was were what when where which who whom why how does did doing done " +
-    "this that these those with from into onto about than then there their they them you your " +
-    "its can could should would will shall may might must have has had our out any all some " +
-    "just like also very more most much many such only own same too get got use using used " +
-    "help explain tell show need want know mean means find give make please"
-  ).split(" "),
-);
-
-const MAX_TERMS = 12;
-
-/** Distinct lowercase content words (3+ chars, no stopwords), in query order. */
-export function searchTerms(query: string): string[] {
-  const words = query.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-  const out: string[] = [];
-  for (const word of words) {
-    if (word.length < 3 || STOPWORDS.has(word) || out.includes(word)) continue;
-    out.push(word);
-    if (out.length === MAX_TERMS) break;
-  }
-  return out;
-}
-
-/**
- * websearch_to_tsquery inputs over the sanitized terms: `all` matches every term (what Polya's
- * own full-text search does with the raw query), `any` matches at least one. Terms are bare
- * [a-z0-9] words, so no quote, dash or "or" in the student's text can act as an operator.
- */
-export function lexicalQueries(terms: readonly string[]): { all: string; any: string } | null {
-  if (terms.length === 0) return null;
-  return { all: terms.join(" "), any: terms.join(" or ") };
-}
-
-// Crude stem so "eigenvalues" credits "eigenvalue" (Postgres already matched with real stemming;
-// this only orders the rows it returned).
-function stem(term: string): string {
-  return term.length > 5 ? term.slice(0, term.length - 2) : term;
-}
-
-/** Orders full-text matches by how many distinct terms each one covers, heading hits a little higher. */
-export function rankLexical(
-  terms: readonly string[],
-  units: readonly RetrievedUnit[],
-  limit: number,
-): RetrievedUnit[] {
-  const stems = terms.map(stem);
-  const scored = units.map((unit, index) => {
-    const body = unit.content.toLowerCase();
-    const heading = (unit.heading_path ?? "").toLowerCase();
-    let score = 0;
-    for (const s of stems) {
-      if (body.includes(s)) score += 1;
-      if (heading.includes(s)) score += 0.5;
-    }
-    return { unit: { ...unit, score: score * roleWeight(unit.content_role) }, index };
-  });
-  scored.sort((a, b) => b.unit.score - a.unit.score || a.index - b.index);
-  return dedupeBySignature(scored.map((entry) => entry.unit)).slice(0, limit);
-}
-
 /**
  * increment_usage_daily's new total (rate-limit.ts incrementUsageDaily): a number, bigint or
  * numeric string. Anything else is null, which callers treat as over the cap (fail closed).
@@ -251,9 +185,4 @@ export function parseUsageTotal(data: unknown): number | null {
   if (typeof data === "bigint") return Number(data);
   if (typeof data === "string" && data.trim() !== "" && !Number.isNaN(Number(data))) return Number(data);
   return null;
-}
-
-/** PostgREST's "function not found" (PGRST202) or Postgres's undefined_function (42883). */
-export function isMissingFunction(error: { code?: string } | null | undefined): boolean {
-  return error?.code === "PGRST202" || error?.code === "42883";
 }

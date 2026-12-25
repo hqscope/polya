@@ -6,13 +6,10 @@ import {
   auditOutcomeFor,
   CONNECT_CALLBACK_PATH,
   createDriveClient,
-  downloadName,
-  downloadPlan,
   DriveAccessDeniedError,
   type DriveAuditSink,
   DriveAuthError,
   driveError,
-  driveLiteral,
   DriveNotFoundError,
   DriveSetupError,
   DriveTransientError,
@@ -21,71 +18,18 @@ import {
   exchangeCode,
   grantTokenSource,
   isConnectRedirectUri,
-  parseDriveLink,
   parseScopes,
   refreshAccessToken,
   resourceKeyHeader,
   revokeToken,
-  toDriveItem,
   TOKEN_URL,
 } from "../supabase/functions/_shared/drive.ts";
 import { TransientFetchError } from "../supabase/functions/_shared/safe-fetch.ts";
 import { DRIVE_CALLBACK_PATH } from "../src/lib/google-drive-connect.ts";
 
 const ID = "1W6ecDCIjI_1K5xw2xsi1cPr20NvhGiin";
-const FOLDER = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
 const PDF = new TextEncoder().encode("%PDF-1.7\n1 0 obj\n");
 const CREDS = { clientId: "client-id", clientSecret: "client-secret" };
-
-// --- links ------------------------------------------------------------------
-
-test("parseDriveLink reads the Drive and Docs link shapes course sites use", () => {
-  const cases: Array<[string, ReturnType<typeof parseDriveLink>]> = [
-    [`https://drive.google.com/file/d/${ID}/view?usp=sharing`, { kind: "file", id: ID }],
-    [`https://drive.google.com/file/d/${ID}/view?usp=drive_link`, { kind: "file", id: ID }],
-    [`https://drive.google.com/file/u/1/d/${ID}/preview`, { kind: "file", id: ID }],
-    [`https://drive.google.com/a/berkeley.edu/file/d/${ID}/view`, { kind: "file", id: ID }],
-    [`https://drive.google.com/open?id=${ID}`, { kind: "file", id: ID }],
-    [`https://drive.google.com/uc?export=download&id=${ID}`, { kind: "file", id: ID }],
-    [`https://drive.usercontent.google.com/download?id=${ID}&export=download`, { kind: "file", id: ID }],
-    [`https://drive.google.com/drive/folders/${FOLDER}?usp=sharing`, { kind: "folder", id: FOLDER }],
-    [`https://drive.google.com/drive/u/0/folders/${FOLDER}`, { kind: "folder", id: FOLDER }],
-    [`https://drive.google.com/drive/mobile/folders/${FOLDER}`, { kind: "folder", id: FOLDER }],
-    [`https://drive.google.com/folderview?id=${FOLDER}`, { kind: "folder", id: FOLDER }],
-    [`https://docs.google.com/presentation/d/${ID}/edit?usp=sharing`, { kind: "file", id: ID, docType: "presentation" }],
-    [`https://docs.google.com/presentation/d/${ID}/edit#slide=id.p`, { kind: "file", id: ID, docType: "presentation" }],
-    [`https://docs.google.com/document/u/1/d/${ID}/edit`, { kind: "file", id: ID, docType: "document" }],
-    [`https://docs.google.com/a/berkeley.edu/document/d/${ID}/edit`, { kind: "file", id: ID, docType: "document" }],
-    [`https://docs.google.com/spreadsheets/d/${ID}/edit#gid=0`, { kind: "file", id: ID, docType: "spreadsheets" }],
-    [`drive.google.com/file/d/${ID}/view`, { kind: "file", id: ID }],
-    [`http://drive.google.com/file/d/${ID}/view`, { kind: "file", id: ID }],
-  ];
-  for (const [url, expected] of cases) assert.deepEqual(parseDriveLink(url), expected, url);
-});
-
-test("parseDriveLink keeps a resource key and decodes HTML-escaped ampersands", () => {
-  assert.deepEqual(
-    parseDriveLink(`https://drive.google.com/drive/folders/${FOLDER}?usp=sharing&amp;resourcekey=0-AbC_d-9`),
-    { kind: "folder", id: FOLDER, resourceKey: "0-AbC_d-9" },
-  );
-  assert.equal(parseDriveLink(`https://drive.google.com/file/d/${ID}/view?resourcekey=bad key`)?.resourceKey, undefined);
-});
-
-test("parseDriveLink refuses published copies, Forms, short ids, other hosts, and junk", () => {
-  for (const url of [
-    `https://docs.google.com/presentation/d/e/2PACX-1vT${ID}/pub`,
-    `https://docs.google.com/forms/d/${ID}/viewform`,
-    "https://drive.google.com/file/d/short/view",
-    "https://drive.google.com/drive/my-drive",
-    `https://evil.example/file/d/${ID}/view`,
-    `https://drive.google.com.evil.example/file/d/${ID}/view`,
-    `javascript:alert('${ID}')`,
-    "not a url",
-    "",
-  ]) {
-    assert.equal(parseDriveLink(url), undefined, url);
-  }
-});
 
 test("redirect URIs: Polya's callback path on https, or localhost http", () => {
   assert.equal(DRIVE_CALLBACK_PATH, CONNECT_CALLBACK_PATH, "web route and edge check agree");
@@ -103,33 +47,6 @@ test("redirect URIs: Polya's callback path on https, or localhost http", () => {
   ]) {
     assert.equal(isConnectRedirectUri(bad), false, String(bad));
   }
-});
-
-// --- export mapping -------------------------------------------------------------
-
-test("downloadPlan exports Google-native files and downloads the rest as-is", () => {
-  const pdf = { action: "export", mimeType: "application/pdf", extension: ".pdf" };
-  assert.deepEqual(downloadPlan("application/vnd.google-apps.document"), pdf);
-  assert.deepEqual(downloadPlan("application/vnd.google-apps.presentation"), pdf);
-  assert.deepEqual(downloadPlan("application/vnd.google-apps.drawing"), pdf);
-  assert.deepEqual(downloadPlan("application/vnd.google-apps.spreadsheet"), {
-    action: "export",
-    mimeType: "text/csv",
-    extension: ".csv",
-  });
-  assert.deepEqual(downloadPlan("application/vnd.google-apps.spreadsheet", "pdf"), pdf);
-  assert.deepEqual(downloadPlan("application/pdf"), { action: "download" });
-  assert.deepEqual(downloadPlan("application/x-ipynb+json"), { action: "download" });
-  assert.deepEqual(downloadPlan("application/vnd.google-apps.folder"), { action: "folder" });
-  assert.deepEqual(downloadPlan("application/vnd.google-apps.form"), { action: "unsupported" });
-  assert.deepEqual(downloadPlan("application/vnd.google-apps.shortcut"), { action: "unsupported" });
-});
-
-test("downloadName adds the export's extension once", () => {
-  const plan = downloadPlan("application/vnd.google-apps.presentation");
-  assert.equal(downloadName("Lecture 5", plan), "Lecture 5.pdf");
-  assert.equal(downloadName("Lecture 5.PDF", plan), "Lecture 5.PDF");
-  assert.equal(downloadName("lab01.ipynb", { action: "download" }), "lab01.ipynb");
 });
 
 // --- errors -----------------------------------------------------------------
@@ -246,47 +163,9 @@ test("token endpoint failures: dead grant, bad client, retryable, and never the 
 
 // --- Drive reads --------------------------------------------------------------
 
-test("helpers: query literals and resource-key headers", () => {
-  assert.equal(driveLiteral("a'b\\c"), "'a\\'b\\\\c'");
+test("resource-key headers", () => {
   assert.equal(resourceKeyHeader([["id1", "k1"], ["id2", undefined]]), "id1/k1");
   assert.equal(resourceKeyHeader([["id2", undefined]]), null);
-});
-
-test("toDriveItem resolves shortcuts and parses sizes", () => {
-  const item = toDriveItem(
-    { id: ID, name: "Lab 1/2", mimeType: "application/pdf", size: "2048", capabilities: { canDownload: false } },
-    "Week 1",
-    FOLDER,
-  );
-  assert.deepEqual(item, {
-    id: ID,
-    name: "Lab 1/2",
-    path: "Week 1/Lab 1_2",
-    parentId: FOLDER,
-    mimeType: "application/pdf",
-    isFolder: false,
-    size: 2048,
-    canDownload: false,
-  });
-  const shortcut = toDriveItem(
-    {
-      id: "shortcut0000001",
-      name: "Notes",
-      mimeType: "application/vnd.google-apps.shortcut",
-      shortcutDetails: { targetId: FOLDER, targetMimeType: "application/vnd.google-apps.folder", targetResourceKey: "0-k" },
-    },
-    "",
-  );
-  assert.deepEqual(shortcut, {
-    id: FOLDER,
-    name: "Notes",
-    path: "Notes",
-    mimeType: "application/vnd.google-apps.folder",
-    isFolder: true,
-    shortcutId: "shortcut0000001",
-    resourceKey: "0-k",
-  });
-  assert.equal(toDriveItem({ id: "bad id!", name: "x" }, ""), null);
 });
 
 type Handler = (url: URL, headers: Headers) => Response | undefined;
@@ -306,95 +185,13 @@ function drive(handler: Handler) {
 const meta = (id: string, mimeType: string, extra: Record<string, unknown> = {}) =>
   Response.json({ id, name: `name-${id.slice(0, 4)}`, mimeType, modifiedTime: "2026-10-01T00:00:00Z", ...extra });
 
-test("listFolder pages through results, recurses once per folder, and follows folder shortcuts", async () => {
-  const SUB = "1SubFolderSubFolder0000000000000";
-  const api = drive((url) => {
-    const fileMatch = url.pathname.match(/\/files\/([^/]+)$/);
-    if (fileMatch) return fileMatch[1] === FOLDER ? meta(FOLDER, "application/vnd.google-apps.folder") : undefined;
-    const q = url.searchParams.get("q") ?? "";
-    assert.equal(url.searchParams.get("supportsAllDrives"), "true");
-    assert.equal(url.searchParams.get("includeItemsFromAllDrives"), "true");
-    if (q.includes(FOLDER) && !url.searchParams.get("pageToken")) {
-      return Response.json({
-        nextPageToken: "p2",
-        files: [{ id: SUB, name: "Week 1", mimeType: "application/vnd.google-apps.folder" }],
-      });
-    }
-    if (q.includes(FOLDER)) {
-      return Response.json({
-        files: [
-          { id: ID, name: "Syllabus", mimeType: "application/vnd.google-apps.document" },
-          // A shortcut back to the root: listed, but not walked again.
-          {
-            id: "shortcutToRoot01",
-            name: "Home",
-            mimeType: "application/vnd.google-apps.shortcut",
-            shortcutDetails: { targetId: FOLDER, targetMimeType: "application/vnd.google-apps.folder" },
-          },
-        ],
-      });
-    }
-    if (q.includes(SUB)) {
-      return Response.json({ files: [{ id: "1LabFileLabFile00000000000", name: "lab01.ipynb", mimeType: "application/x-ipynb+json", size: "512" }] });
-    }
-  });
-  const client = createDriveClient(api.fn, "tok");
-
-  const top = await client.listFolder(FOLDER);
-  assert.deepEqual(top.map((i) => i.path), ["Week 1", "Syllabus", "Home"]);
-
-  const all = await client.listFolder(FOLDER, { recursive: true });
-  assert.deepEqual(all.map((i) => i.path), ["Week 1", "Syllabus", "Home", "Week 1/lab01.ipynb"]);
-  assert.equal(all[3]!.parentId, SUB);
-  await assert.rejects(client.listFolder(FOLDER, { recursive: true, maxItems: 2 }), DriveUnreadableError);
-});
-
-test("fetchFile exports Slides to PDF, Sheets to CSV, downloads the rest, and caps size", async () => {
-  const DECK = "1DeckDeckDeckDeckDeck000000000";
-  const SHEET = "1SheetSheetSheetSheet000000000";
-  const BIG = "1BigBigBigBigBigBigBig00000000";
-  const api = drive((url) => {
-    const m = url.pathname.match(/\/files\/([^/]+)(\/export)?$/);
-    if (!m) return undefined;
-    const [, id, exporting] = m;
-    if (exporting) {
-      return id === DECK && url.searchParams.get("mimeType") === "application/pdf"
-        ? new Response(PDF)
-        : id === SHEET && url.searchParams.get("mimeType") === "text/csv"
-        ? new Response("a,b\n1,2\n")
-        : undefined;
-    }
-    if (url.searchParams.get("alt") === "media") return id === ID ? new Response(PDF) : new Response("x".repeat(64));
-    if (id === DECK) return meta(DECK, "application/vnd.google-apps.presentation");
-    if (id === SHEET) return meta(SHEET, "application/vnd.google-apps.spreadsheet");
-    if (id === ID) return meta(ID, "application/pdf", { size: String(PDF.byteLength) });
-    if (id === BIG) return meta(BIG, "application/pdf", { size: "999999999" });
-    if (id === FOLDER) return meta(FOLDER, "application/vnd.google-apps.folder");
-  });
-  const client = createDriveClient(api.fn, "tok");
-
-  const deck = await client.fetchFile(DECK);
-  assert.equal(deck.exportedAs, "application/pdf");
-  assert.equal(deck.fileName, `name-${DECK.slice(0, 4)}.pdf`);
-  assert.deepEqual(deck.data, PDF);
-
-  const sheet = await client.fetchFile(SHEET);
-  assert.equal(sheet.exportedAs, "text/csv");
-  assert.equal(new TextDecoder().decode(sheet.data), "a,b\n1,2\n");
-
-  const pdf = await client.fetchFile(ID);
-  assert.equal(pdf.exportedAs, undefined);
-  assert.equal(pdf.modifiedTime, "2026-10-01T00:00:00Z");
-
-  const before = api.calls.length;
+test("fetchPdf refuses a file whose declared size is over the cap without downloading it", async () => {
+  const api = drive(() => meta(ID, "application/pdf", { size: "999999999" }));
   await assert.rejects(
-    client.fetchFile(BIG, { maxBytes: 1024 }),
+    createDriveClient(api.fn, "tok").fetchPdf(ID, { maxBytes: 1024 }),
     (e: unknown) => e instanceof DriveUnreadableError && e.reason === "too_large",
   );
-  assert.equal(api.calls.length, before + 1, "declared size over the cap: no download");
-
-  await assert.rejects(client.fetchFile("1MissingMissing000000000000"), DriveNotFoundError);
-  await assert.rejects(client.fetchFile(FOLDER), DriveUnreadableError);
+  assert.equal(api.calls.length, 1);
 });
 
 test("an oversized Slides export falls back to the Docs export link with the same token", async () => {
@@ -407,29 +204,78 @@ test("an oversized Slides export falls back to the Docs export link with the sam
     }
     return meta(DECK, "application/vnd.google-apps.presentation", { exportLinks: { "application/pdf": exportLink } });
   });
-  const file = await createDriveClient(api.fn, "tok").fetchFile(DECK);
-  assert.deepEqual(file.data, PDF);
+  const file = await createDriveClient(api.fn, "tok").fetchPdf(DECK);
+  assert.deepEqual(file.bytes, PDF);
   assert.equal(api.calls.at(-1)!.url, exportLink);
   assert.equal(api.calls.at(-1)!.auth, "Bearer tok");
+});
+
+test("fetchPdf downloads PDFs and exports Slides as PDF", async () => {
+  const api = drive((url) => {
+    if (url.pathname.endsWith("/export") || url.searchParams.get("alt") === "media") return new Response(PDF);
+    if (url.pathname.endsWith("/pdf1aaaaaaaa")) return meta("pdf1aaaaaaaa", "application/pdf");
+    if (url.pathname.endsWith("/deck1aaaaaaa")) {
+      return meta("deck1aaaaaaa", "application/vnd.google-apps.presentation", { name: "Lecture 12" });
+    }
+  });
+  const client = createDriveClient(api.fn, "tok");
+  const pdf = await client.fetchPdf("pdf1aaaaaaaa");
+  assert.deepEqual(pdf.bytes, PDF);
+  assert.equal(pdf.meta.modifiedTime, "2026-10-01T00:00:00Z");
+  const deck = await client.fetchPdf("deck1aaaaaaa");
+  assert.deepEqual(deck.bytes, PDF);
+  assert.equal(deck.meta.name, "Lecture 12");
+  assert.ok(api.calls.some((c) => c.url.includes("/deck1aaaaaaa/export?mimeType=application%2Fpdf")));
+  assert.ok(api.calls.every((c) => c.auth === "Bearer tok"));
+});
+
+test("fetchPdf follows a shortcut once and maps Drive refusals", async () => {
+  const files: Record<string, () => Response> = {
+    short1aaaaaa: () => meta("short1aaaaaa", "application/vnd.google-apps.shortcut", { shortcutDetails: { targetId: "pdf1aaaaaaaa" } }),
+    pdf1aaaaaaaa: () => meta("pdf1aaaaaaaa", "application/pdf", { name: "Real.pdf" }),
+    sheet1aaaaaa: () => meta("sheet1aaaaaa", "application/vnd.google-apps.spreadsheet"),
+    locked1aaaaa: () => meta("locked1aaaaa", "application/pdf"),
+  };
+  const api = drive((url) => {
+    const id = url.pathname.split("/").pop()!;
+    if (url.searchParams.get("alt") !== "media") return files[id]?.();
+    if (id === "pdf1aaaaaaaa") return new Response(PDF);
+    return Response.json({ error: { errors: [{ reason: "cannotDownloadFile" }] } }, { status: 403 });
+  });
+  const client = createDriveClient(api.fn, "tok");
+  assert.equal((await client.fetchPdf("short1aaaaaa")).meta.name, "Real.pdf");
+  await assert.rejects(client.fetchPdf("missing1aaaa"), DriveNotFoundError);
+  await assert.rejects(
+    client.fetchPdf("sheet1aaaaaa"),
+    (e: unknown) => e instanceof DriveUnreadableError && e.reason === "unsupported",
+  );
+  await assert.rejects(
+    client.fetchPdf("locked1aaaaa"),
+    (e: unknown) => e instanceof DriveUnreadableError && e.reason === "no_download",
+  );
 });
 
 test("resource keys travel in the header, and a 401 refreshes once", async () => {
   let refreshes = 0;
   const api = drive((url, headers) => {
     if (headers.get("Authorization") !== "Bearer fresh") return new Response("", { status: 401 });
-    return meta(ID, "application/pdf");
+    return url.searchParams.get("alt") === "media" ? new Response(PDF) : meta(ID, "application/pdf");
   });
+  let token = "stale";
   const client = createDriveClient(api.fn, async ({ forceRefresh }) => {
-    if (forceRefresh) refreshes++;
-    return forceRefresh ? "fresh" : "stale";
+    if (forceRefresh) {
+      refreshes++;
+      token = "fresh";
+    }
+    return token;
   });
-  const item = await client.stat(ID, { resourceKey: "0-key" });
-  assert.equal(item.id, ID);
+  const pdf = await client.fetchPdf(ID, { resourceKey: "0-key" });
+  assert.equal(pdf.meta.id, ID);
   assert.equal(refreshes, 1);
   assert.equal(api.calls[0]!.keys, `${ID}/0-key`);
 
   // A fixed token gets no second chance.
-  await assert.rejects(createDriveClient(api.fn, "stale").stat(ID), DriveAuthError);
+  await assert.rejects(createDriveClient(api.fn, "stale").fetchPdf(ID), DriveAuthError);
 });
 
 // --- grant token source + audit -------------------------------------------------
@@ -506,9 +352,8 @@ test("auditDriveClient writes a row before each read and fails closed without on
   });
   const { sink, rows } = memorySink();
   const client = auditDriveClient(createDriveClient(api.fn, "tok"), sink);
-  await client.fetchFile(ID);
+  await client.fetchPdf(ID);
   await assert.rejects(client.fetchPdf("1MissingMissing000000000000"), DriveNotFoundError);
-  await client.stat(ID);
   assert.deepEqual(rows, [
     { action: "read", fileId: ID, outcome: "ok", bytes: PDF.byteLength },
     { action: "read", fileId: "1MissingMissing000000000000", outcome: "not_found", bytes: null },
@@ -516,7 +361,7 @@ test("auditDriveClient writes a row before each read and fails closed without on
 
   const closed = memorySink({ works: false });
   const calls = api.calls.length;
-  await assert.rejects(auditDriveClient(createDriveClient(api.fn, "tok"), closed.sink).fetchFile(ID), TransientFetchError);
+  await assert.rejects(auditDriveClient(createDriveClient(api.fn, "tok"), closed.sink).fetchPdf(ID), TransientFetchError);
   assert.equal(api.calls.length, calls, "no audit row, no read");
-  await assert.rejects(client.fetchFile("not a drive id"), DriveNotFoundError);
+  await assert.rejects(client.fetchPdf("not a drive id"), DriveNotFoundError);
 });

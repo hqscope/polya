@@ -14,8 +14,6 @@ import CourseHeader from "@/components/course/CourseHeader";
 
 export const metadata = { title: "Course materials" };
 
-type Mode = "open" | "guided" | "practice" | "review";
-
 export default async function MaterialsPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -114,7 +112,7 @@ export default async function MaterialsPage({ params, searchParams }: {
           <div id="study-mode" className="scroll-mt-5 border-t border-line pt-6">
             <PolicyPanel
               courseId={id}
-              initialMode={(policy?.mode as Mode) ?? "guided"}
+              initialMode={policy?.mode ?? "guided"}
               initialNote={policy?.instructor_note ?? null}
             />
           </div>

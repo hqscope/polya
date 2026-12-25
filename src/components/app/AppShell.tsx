@@ -1,9 +1,10 @@
 import Logo from "@/components/Logo";
-import SidebarNav, { type SidebarCourse } from "@/components/app/SidebarNav";
+import SidebarNav from "@/components/app/SidebarNav";
 import ImportsIndicator from "@/components/app/ImportsIndicator";
 import ActivityReporter from "@/components/app/ActivityReporter";
 import AccountBlock from "@/components/app/AccountBlock";
 import { AppAppearance } from "@/components/app/Appearance";
+import type { NavCourse } from "@/lib/app-nav";
 import type { Appearance } from "@/lib/appearance";
 import MobileNav from "@/components/app/MobileNav";
 import { CourseSwitchButton, CourseSwitcher } from "@/components/app/CourseSwitcher";
@@ -20,7 +21,7 @@ export default function AppShell({
   appearance: Appearance;
   displayName: string;
   email: string;
-  courses: SidebarCourse[];
+  courses: NavCourse[];
   children: React.ReactNode;
 }) {
   return (

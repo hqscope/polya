@@ -19,9 +19,6 @@ import {
 import type { StudyPlan } from "@/lib/coach";
 import type { Inventory } from "../../../supabase/functions/_shared/study-inventory.ts";
 
-// ---------------------------------------------------------------------------
-// Stage badge and the four-step tracker
-// ---------------------------------------------------------------------------
 export function StageBadge({ stage }: { stage: MasteryStage }) {
   return (
     <span
@@ -63,7 +60,7 @@ export function MasteryTracker({
   onDrill,
 }: {
   topics: readonly TrackerTopic[];
-  onDrill?: (topicId: string) => void;
+  onDrill: (topicId: string) => void;
 }) {
   if (topics.length === 0) {
     return <p className="m-0 text-[12.5px] text-ink3">No topics yet. Polya suggests them when you open the coach.</p>;
@@ -83,15 +80,13 @@ export function MasteryTracker({
                 ? `${Math.round((topic.accuracy ?? 0) * 100)}% recently · ${topic.attempts} answered`
                 : "No questions yet"}
             </span>
-            {onDrill ? (
-              <button
-                type="button"
-                onClick={() => onDrill(topic.id)}
-                className="shrink-0 cursor-pointer text-[11.5px] font-semibold text-accent-ink hover:underline"
-              >
-                Drill
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => onDrill(topic.id)}
+              className="shrink-0 cursor-pointer text-[11.5px] font-semibold text-accent-ink hover:underline"
+            >
+              Drill
+            </button>
           </div>
         </li>
       ))}
@@ -111,9 +106,6 @@ export function StageLine({ title, stage, note }: { title: string; stage: Master
   );
 }
 
-// ---------------------------------------------------------------------------
-// The course inventory
-// ---------------------------------------------------------------------------
 export function InventoryBlock({
   inventory,
   onOpenSource,
@@ -206,9 +198,6 @@ export function InventoryBlock({
   );
 }
 
-// ---------------------------------------------------------------------------
-// The study plan
-// ---------------------------------------------------------------------------
 function dayLabel(date: string, today: string): string {
   if (date === today) return "Today";
   const d = new Date(`${date}T12:00:00`);
@@ -285,9 +274,6 @@ export function StudyPlanView({
   );
 }
 
-// ---------------------------------------------------------------------------
-// A logged mistake
-// ---------------------------------------------------------------------------
 export function MistakeCard({
   error,
   topicTitle,
@@ -329,9 +315,6 @@ export function MistakeCard({
   );
 }
 
-// ---------------------------------------------------------------------------
-// A mock exam card
-// ---------------------------------------------------------------------------
 function minutesLeft(dueAt: string | null, now: number): number | null {
   if (!dueAt) return null;
   return Math.max(0, Math.ceil((Date.parse(dueAt) - now) / 60_000));
@@ -416,9 +399,6 @@ export function MockCard({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Quick replies
-// ---------------------------------------------------------------------------
 export function QuickReplies({
   replies,
   disabled,

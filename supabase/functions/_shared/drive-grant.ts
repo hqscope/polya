@@ -23,13 +23,8 @@ import {
   DriveSetupError,
   DriveUnreadableError,
   grantTokenSource,
-  MAX_GOOGLE_FILE_BYTES,
-  TOKEN_URL,
 } from "./drive.ts";
 
-export type { DriveAuditOutcome } from "./drive.ts";
-
-export const GOOGLE_TOKEN_URL = TOKEN_URL;
 export const DRIVE_GRANT_KIND = "drive";
 export const DRIVE_FLAG_KEY = "google_drive_full_read";
 
@@ -88,7 +83,6 @@ export interface DriveReaderDeps {
   decrypt(ciphertext: string): Promise<string>;
   /** Milliseconds since the epoch (tests pin it). */
   now?: () => number;
-  maxBytes?: number;
 }
 
 /** A drive.ts error as what the student reads; transient errors pass through for a retry. */
@@ -162,7 +156,7 @@ export function createDriveReader(deps: DriveReaderDeps): DriveReader {
     async readPdf(userId, ref) {
       const client = await clientFor(userId);
       try {
-        const { bytes } = await client.fetchPdf(ref.id, { maxBytes: deps.maxBytes ?? MAX_GOOGLE_FILE_BYTES });
+        const { bytes } = await client.fetchPdf(ref.id);
         return bytes;
       } catch (error) {
         throw driveAccessErrorFor(error);

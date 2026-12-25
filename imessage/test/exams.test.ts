@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { CheckInLink } from "../agent/lib/check-ins.ts";
 import {
   classifyExam,
   daysUntilExam,
   describeExamDate,
   EXAM_PREFIX,
-  ExamKindUnavailableError,
   examItemKey,
   formatExamHandOff,
   isExamItemKey,
@@ -16,6 +14,7 @@ import {
   type ExamFacts,
 } from "../agent/lib/exams.ts";
 import { processExamReminders, type ExamReminderDeps } from "../agent/lib/exams-runner.ts";
+import { checkInLink } from "./check-in-link.ts";
 
 const TZ = "America/Los_Angeles";
 const EXAM_A = "00000000-0000-4000-8000-0000000000e1";
@@ -25,14 +24,7 @@ const USER = "00000000-0000-4000-8000-000000000001";
 /** 2026-10-21 at `hour`:00 Pacific (PDT, UTC-7). */
 const pacific = (hour: number, day = 21) => new Date(Date.UTC(2026, 9, day, hour + 7, 0, 0));
 
-const link: CheckInLink = {
-  userId: USER,
-  threadId: "thread-1",
-  timezone: TZ,
-  checkInsEnabled: true,
-  quietStart: 22,
-  quietEnd: 8,
-};
+const link = checkInLink({ userId: USER, threadId: "thread-1" });
 
 const facts: ExamFacts = {
   examId: EXAM_A,
@@ -182,7 +174,7 @@ describe("the exam pass", () => {
     const { deps: d, log } = deps();
     const counts = await processExamReminders(d, pacific(18));
     assert.deepEqual(log, [`claim ${examItemKey(EXAM_A, "2026-10-22")} exam_eve`, `send thread-1 ${EXAM_PREFIX}`]);
-    assert.deepEqual(counts, { students: 1, sent: 1, alreadyClaimed: 0, failed: 0, unavailable: false });
+    assert.deepEqual(counts, { students: 1, sent: 1, alreadyClaimed: 0, failed: 0 });
   });
 
   it("an overlapping run's claim means no text", async () => {
@@ -190,21 +182,6 @@ describe("the exam pass", () => {
     const counts = await processExamReminders(d, pacific(18));
     assert.equal(counts.alreadyClaimed, 1);
     assert.ok(!log.some((line) => line.startsWith("send")));
-  });
-
-  it("sends nothing until the database accepts exam reminders", async () => {
-    const { deps: d, log } = deps({
-      claim: async () => {
-        throw new ExamKindUnavailableError();
-      },
-    });
-    const counts = await processExamReminders(d, pacific(18));
-    assert.equal(counts.unavailable, true);
-    assert.equal(counts.sent, 0);
-    assert.deepEqual(log, []);
-
-    const missingTable = await processExamReminders(deps({ loadSends: async () => null }).deps, pacific(18));
-    assert.equal(missingTable.unavailable, true);
   });
 
   it("a failed send frees the claim for the next run", async () => {

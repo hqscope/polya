@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import {
   describeChatFailure,
   POLYA_CHAT_FAILED,
-  POLYA_ERROR_OFFLINE,
 } from "../src/lib/chat-failure.ts";
 import { AI_BUSY_POLYA_TUTOR, AI_BUSY_POLYA_TUTOR_SHORT } from "../src/lib/ai-busy.ts";
+import { POLYA_ERROR_OFFLINE } from "../src/lib/user-message.ts";
 
 test("an unknown failure gets the fixed line, never the raw text", () => {
   for (const message of [undefined, "", "TypeError: Failed to fetch", "The tutor connection dropped."]) {

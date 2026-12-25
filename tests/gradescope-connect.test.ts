@@ -26,9 +26,7 @@ import {
   type ConnectErrorCode,
   type GradescopeStatus,
 } from "../src/lib/gradescope-connect.ts";
-import { loginPathFor, sanitizeNextPath } from "../src/lib/auth/next-path.ts";
 
-const SITE = "https://askpolya.com";
 const COOKIE = "signed_token=abc123; remember_me=xyz; _gradescope_session=def456";
 
 test("the agent URL falls back to the default and drops trailing slashes", () => {
@@ -286,11 +284,8 @@ test("the success line counts courses", () => {
   assert.match(connectedSummary(0), /doesn't see any courses/);
 });
 
-test("sign-in comes back to this page", () => {
+test("the connect page keeps its path", () => {
   assert.equal(GRADESCOPE_CONNECT_PATH, "/connect/gradescope");
-  assert.equal(sanitizeNextPath(GRADESCOPE_CONNECT_PATH), GRADESCOPE_CONNECT_PATH);
-  const next = new URL(loginPathFor(GRADESCOPE_CONNECT_PATH), SITE).searchParams.get("next");
-  assert.equal(next, GRADESCOPE_CONNECT_PATH);
 });
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");

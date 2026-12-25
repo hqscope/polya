@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-  CheckInKindUnavailableError,
   classifyDue,
   describeTimeLeft,
   formatCheckInMessage,
@@ -11,12 +10,12 @@ import {
   selectCheckIns,
   type CheckInAssignment,
   type CheckInItem,
-  type CheckInKind,
   type CheckInLink,
   type SentCheckIn,
 } from "../agent/lib/check-ins.ts";
 import { processCheckIns, type CheckInDeps } from "../agent/lib/check-ins-runner.ts";
 import { isAuthorizedTrigger } from "../agent/lib/check-ins-trigger.ts";
+import { checkInLink } from "./check-in-link.ts";
 
 const LA_STUDENT = "11111111-1111-4111-8111-111111111111";
 const NY_STUDENT = "22222222-2222-4222-8222-222222222222";
@@ -24,17 +23,8 @@ const NY_STUDENT = "22222222-2222-4222-8222-222222222222";
 // Thu Oct 15 2026, 9:00 AM in Los Angeles (PDT, UTC-7) and 12:00 PM in New York (EDT, UTC-4).
 const THU_9AM_LA = new Date("2026-10-15T16:00:00Z");
 
-function link(overrides: Partial<CheckInLink> = {}): CheckInLink {
-  return {
-    userId: LA_STUDENT,
-    threadId: "imessage:thread-la",
-    timezone: "America/Los_Angeles",
-    checkInsEnabled: true,
-    quietStart: 22,
-    quietEnd: 8,
-    ...overrides,
-  };
-}
+const link = (overrides: Partial<CheckInLink> = {}) =>
+  checkInLink({ userId: LA_STUDENT, threadId: "imessage:thread-la", ...overrides });
 
 function assignment(sourceId: string, dueAt: string | null, overrides: Partial<CheckInAssignment> = {}): CheckInAssignment {
   return { sourceId, userId: LA_STUDENT, courseName: "BIO 1A", title: `Assignment ${sourceId}`, dueAt, ...overrides };
@@ -75,18 +65,6 @@ describe("check-in windows", () => {
     assert.deepEqual(picks({ assignments: [assignment("a", "2026-10-15T16:29:00Z")] }), [], "under 30m");
   });
 
-  it("keeps the old 2-hour due_today rule while last_call is unavailable", () => {
-    const unavailableKinds = new Set<CheckInKind>(["last_call"]);
-    const pick = (dueAt: string) =>
-      selectCheckIns({ links: [link()], assignments: [assignment("a", dueAt)], sent: [], now: THU_9AM_LA, unavailableKinds })[0]?.items.map(
-        (item) => item.kind,
-      ) ?? [];
-    assert.deepEqual(pick("2026-10-15T17:30:00Z"), []);
-    assert.deepEqual(pick("2026-10-15T18:00:00Z"), [], "exactly 2h is not more than 2h");
-    assert.deepEqual(pick("2026-10-15T18:01:00Z"), ["due_today"]);
-    assert.deepEqual(pick("2026-10-15T22:00:00Z"), ["due_today"]);
-  });
-
   it("sends due_soon when due 24 to 48 hours away, inclusive", () => {
     assert.deepEqual(picks({ assignments: [assignment("a", "2026-10-17T06:59:00Z")] }), [["a", "due_soon"]]);
     assert.deepEqual(picks({ assignments: [assignment("a", "2026-10-16T16:00:00Z")] }), [["a", "due_soon"]], "24h");
@@ -114,9 +92,8 @@ describe("check-in windows", () => {
     assert.equal(classifyDue(new Date("2026-10-16T06:59:00Z"), now, "America/New_York"), null);
     assert.equal(classifyDue(new Date("2026-10-17T06:59:00Z"), now, "America/New_York"), "due_soon");
     assert.equal(classifyDue(new Date("2026-10-15T15:59:00Z"), now, "America/Los_Angeles"), null);
-    // Due in 5 hours: last_call in any zone, or due_today in Los Angeles without last_call.
+    // Due in 5 hours: last_call in any zone.
     assert.equal(classifyDue(new Date("2026-10-15T21:00:00Z"), now, "America/New_York"), "last_call");
-    assert.equal(classifyDue(new Date("2026-10-15T21:00:00Z"), now, "America/Los_Angeles", new Set(["last_call"])), "due_today");
   });
 });
 
@@ -312,8 +289,6 @@ describe("graded and new-assignment selection", () => {
     assert.deepEqual(picks({ assignments: [graded] }), [["g", "graded"]]);
     assert.deepEqual(picks({ assignments: [{ ...graded, score: "" }] }), [], "no score shown");
     assert.deepEqual(picks({ assignments: [graded], sent: [sent("g", "graded", "2026-10-14T16:00:00Z")] }), [], "once");
-    const unavailableKinds = new Set<CheckInKind>(["graded"]);
-    assert.equal(selectCheckIns({ links: [link()], assignments: [graded], sent: [], now: THU_9AM_LA, unavailableKinds }).length, 0);
   });
 
   it("announces a new assignment only while it's due more than 48 hours out", () => {
@@ -399,7 +374,7 @@ describe("check-in message", () => {
     assert.ok(plan);
     assert.equal(plan.threadId, "imessage:thread-la");
     assert.equal(
-      plan.message,
+      formatCheckInMessage(plan.items, plan.timezone, THU_9AM_LA),
       [
         "[polya check-in]",
         "",
@@ -552,73 +527,6 @@ describe("check-in run", () => {
     const counts = await processCheckIns(fake.deps, THU_9AM_LA);
     assert.equal(counts.students, 0);
     assert.deepEqual(fake.events, []);
-  });
-});
-
-describe("check-in run with kinds the database doesn't accept yet", () => {
-  const students = [1, 2, 3, 4, 5].map((n) => `${n}${n}${n}${n}${n}${n}${n}${n}-0000-4000-8000-00000000000${n}`);
-  const links = students.map((userId, index) => link({ userId, threadId: `imessage:thread-${index + 1}` }));
-
-  function rejectingDeps(assignments: CheckInAssignment[], rejected: readonly CheckInKind[]) {
-    const claims: string[] = [];
-    const sentMessages: { userId: string; message: string }[] = [];
-    const deps: CheckInDeps = {
-      async loadLinks() {
-        return links;
-      },
-      async loadStudent(userId) {
-        return { assignments: assignments.filter((a) => a.userId === userId), sent: [] };
-      },
-      async claim(userId, sourceId, kind) {
-        claims.push(`${students.indexOf(userId) + 1} ${sourceId}:${kind}`);
-        if (rejected.includes(kind)) throw new CheckInKindUnavailableError(kind);
-        return `id-${sourceId}:${kind}`;
-      },
-      async release() {},
-      async send(_threadId, userId, message) {
-        sentMessages.push({ userId, message });
-      },
-      logError() {},
-    };
-    return { deps, claims, sentMessages };
-  }
-
-  it("falls back to due_today when last_call is rejected, and later students skip last_call", async () => {
-    // Due Thu 2:00 PM PDT, 5 hours after THU_9AM_LA. Students 1 and 5 run in different batches.
-    const due = "2026-10-15T21:00:00Z";
-    const fake = rejectingDeps(
-      [assignment("a", due, { userId: students[0] as string }), assignment("e", due, { userId: students[4] as string })],
-      ["last_call"],
-    );
-    const counts = await processCheckIns(fake.deps, THU_9AM_LA);
-    assert.deepEqual(fake.claims, ["1 a:last_call", "1 a:due_today", "5 e:due_today"]);
-    assert.equal(fake.sentMessages.length, 2);
-    assert.ok(fake.sentMessages.every((m) => m.message.includes("type: due today")));
-    assert.equal(counts.messagesSent, 2);
-  });
-
-  it("sends nothing when the only check-in is a kind that's rejected", async () => {
-    const fake = rejectingDeps([assignment("g", "2026-10-10T06:59:00Z", { userId: students[0] as string, score: "8 / 10" })], ["graded"]);
-    const counts = await processCheckIns(fake.deps, THU_9AM_LA);
-    assert.deepEqual(fake.claims, ["1 g:graded"]);
-    assert.equal(fake.sentMessages.length, 0);
-    assert.deepEqual(counts, { students: 5, messagesSent: 0, assignmentsSent: 0, alreadyClaimed: 0, failed: 0 });
-  });
-
-  it("keeps the 2-per-run cap across fallback rounds and orders the message by urgency", async () => {
-    const userId = students[0] as string;
-    const fake = rejectingDeps(
-      [
-        assignment("a", "2026-10-15T21:00:00Z", { userId }), // 5h: last_call, then due_today
-        assignment("b", "2026-10-16T22:00:00Z", { userId }), // 30h: due_soon
-        assignment("c", "2026-10-17T06:00:00Z", { userId }), // 38h: due_soon
-      ],
-      ["last_call"],
-    );
-    const counts = await processCheckIns(fake.deps, THU_9AM_LA);
-    assert.deepEqual(fake.claims, ["1 a:last_call", "1 b:due_soon", "1 a:due_today"]);
-    assert.equal(counts.assignmentsSent, 2);
-    assert.match(fake.sentMessages[0]?.message ?? "", /^\[polya check-in\]\n\ntype: due today\nassignment: Assignment a[\s\S]*type: due soon\nassignment: Assignment b/);
   });
 });
 

@@ -29,7 +29,7 @@ those files, because it isn't a member of the school's Google domain.
 | Pure flow helpers (PKCE, cookie, results) | `src/lib/google-drive-connect.ts` |
 | `status` / `connect` / `disconnect` | `supabase/functions/polya-google/index.ts` |
 | Grant storage, flag check, revoke | `supabase/functions/_shared/drive-connection.ts` |
-| Links, token calls, Drive reads (list, fetch, export) | `supabase/functions/_shared/drive.ts` |
+| Token calls, Drive reads (fetch, export) | `supabase/functions/_shared/drive.ts` |
 | Import pump's reader (refresh, audit, student-facing errors) | `supabase/functions/_shared/drive-grant.ts` |
 
 The browser never sees a Google token. It only sees the one-time authorization code on the
@@ -140,7 +140,7 @@ After both pass, set `google_drive_full_read` to `on`.
 | Google review | Restricted: verification + yearly CASA | Non-sensitive; already on the consent screen, no assessment |
 | What Polya can read | Every linked file the student can see | Only files the student picked, one by one |
 | Course-site import | Automatic: the crawler follows links | The student opens a picker and finds each file; new files each week need new picks |
-| Folders | Listable and recursive | Picking a folder doesn't grant the files inside it |
+| Folders | Could be listed (not built) | Picking a folder doesn't grant the files inside it |
 | Extra setup | None beyond this doc | Picker API enabled, a browser API key, and a picker UI in Polya |
 
 The Picker path suits "add this one file". It doesn't suit a course site that links dozens of
@@ -186,6 +186,4 @@ change, and they can differ per organizational unit (students vs staff).
 - No real consent → callback → `connect` round trip has run against Google. Only unit tests and
   type checks have run.
 - `polya-google` isn't deployed. The new redirect URIs aren't registered.
-- Listing a folder in a shared drive the student isn't a member of. It uses
-  `includeItemsFromAllDrives` without `corpora=drive`; confirm on a real shared-drive link.
 - The fallback for Docs exports over 10 MB (`exportLinks`) has only been tested with fakes.

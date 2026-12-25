@@ -1,15 +1,11 @@
 // Database side of reconnect notices (reconnect.ts). serviceDb() bypasses RLS, so every query
 // filters by the student's user_id, which comes from the link row (the loop), the session's auth
 // (tools), or the authenticated web route, never from the model.
-//
-// Until polya_imessage_reconnect_notices exists (its migration isn't applied), the loop texts
-// nothing: loadReconnectNotices returns null and the pass stops.
 import { z } from "zod";
 
 import { parseRows } from "./check-ins-db.ts";
 import { serviceDb } from "./db.ts";
 import { clearGradescopeCache, loadGradescopeConnectionStatus } from "./gradescope/store.ts";
-import { isMissingTableError } from "./notes.ts";
 import {
   canvasHealth,
   gradescopeHealth,
@@ -34,10 +30,9 @@ const FOREIGN_KEY_VIOLATION = "23503";
 const noticeRow = z.object({ service: z.enum(["canvas", "gradescope"]), texted_at: z.string() });
 const statusRow = z.object({ status: z.string() });
 
-/** The student's notice rows, or null when the table doesn't exist yet. */
-export async function loadReconnectNotices(userId: string): Promise<ReconnectNotice[] | null> {
+/** The student's notice rows. */
+export async function loadReconnectNotices(userId: string): Promise<ReconnectNotice[]> {
   const { data, error } = await serviceDb().from(NOTICES_TABLE).select("service, texted_at").eq("user_id", userId);
-  if (isMissingTableError(error)) return null;
   if (error) throw new Error(`Couldn't load reconnect notices: ${error.message}`);
   return parseRows(noticeRow, data).map((row) => ({ service: row.service, textedAt: row.texted_at }));
 }
@@ -58,7 +53,6 @@ export async function claimReconnectNotice(
     const { error } = await db.from(NOTICES_TABLE).insert({ user_id: userId, service, texted_at: now.toISOString() });
     if (!error) return "won";
     if (error.code === UNIQUE_VIOLATION || error.code === FOREIGN_KEY_VIOLATION) return "lost";
-    if (isMissingTableError(error)) return "unavailable";
     throw new Error(`Couldn't record reconnect notice: ${error.message}`);
   }
   const { data, error } = await db
@@ -68,12 +62,11 @@ export async function claimReconnectNotice(
     .eq("service", service)
     .lte("texted_at", new Date(now.getTime() - RECONNECT_NOTICE_GAP_MS).toISOString())
     .select("service");
-  if (isMissingTableError(error)) return "unavailable";
   if (error) throw new Error(`Couldn't record reconnect notice: ${error.message}`);
   return Array.isArray(data) && data.length > 0 ? "won" : "lost";
 }
 
-/** Deletes the student's notice rows for these services. A missing table counts as done. */
+/** Deletes the student's notice rows for these services. */
 export async function clearReconnectNotices(userId: string, services: readonly ReconnectService[]): Promise<void> {
   if (services.length === 0) return;
   const { error } = await serviceDb()
@@ -81,7 +74,7 @@ export async function clearReconnectNotices(userId: string, services: readonly R
     .delete()
     .eq("user_id", userId)
     .in("service", [...services]);
-  if (error && !isMissingTableError(error)) throw new Error(`Couldn't clear reconnect notices: ${error.message}`);
+  if (error) throw new Error(`Couldn't clear reconnect notices: ${error.message}`);
 }
 
 /** Statuses of the student's Canvas connections ('active' or 'invalid'), or null when unreadable. */

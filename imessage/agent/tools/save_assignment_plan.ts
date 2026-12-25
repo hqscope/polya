@@ -6,12 +6,9 @@ import { serviceDb } from "../lib/db.ts";
 import { findLinkByUser } from "../lib/link.ts";
 import { cleanSteps, PLAN_RULES, planView } from "../lib/plans.ts";
 import { deletePlan, findPlanForAssignment, savePlan } from "../lib/plans-db.ts";
-import { assignmentView } from "../lib/reminders.ts";
+import { pickMiss } from "../lib/reminders.ts";
 import { findStudentAssignment } from "../lib/reminders-db.ts";
 import { requireStudentId } from "../lib/student.ts";
-
-const MAX_MATCHES = 5;
-const UNAVAILABLE = "Plans can't be saved right now. Tell the student you can still go over the steps together here.";
 
 export default defineTool({
   description:
@@ -40,27 +37,17 @@ export default defineTool({
     ]);
     const timeZone = safeTimeZone(link?.timezone);
 
-    if (pick.kind === "none") {
-      return { saved: false, reason: "No recent or upcoming assignment matches. Ask the student for the name as it appears in their course." };
-    }
-    if (pick.kind === "ambiguous") {
-      return {
-        saved: false,
-        reason: "Several assignments match. Ask the student which one they meant.",
-        matches: pick.items.slice(0, MAX_MATCHES).map((item) => assignmentView(item, [], now, timeZone)),
-      };
-    }
+    if (pick.kind !== "found") return { saved: false, ...pickMiss(pick, now, timeZone) };
     const item = pick.item;
     if (item.dueAt && Date.parse(item.dueAt) <= now.getTime()) {
       return { saved: false, reason: "That assignment's due time has already passed, so there's nothing left to plan." };
     }
 
     const existing = await findPlanForAssignment(userId, item);
-    if (existing === "unavailable") return { saved: false, reason: UNAVAILABLE };
 
     if (steps.length === 0) {
       if (!existing) return { saved: false, reason: "There's no plan for that assignment." };
-      if ((await deletePlan(userId, existing.planId)) === "unavailable") return { saved: false, reason: UNAVAILABLE };
+      await deletePlan(userId, existing.planId);
       return { saved: true, removed: true };
     }
 
@@ -75,7 +62,6 @@ export default defineTool({
     if (!cleaned.ok) return { saved: false, reason: cleaned.reason, today, due_date: dueDate };
 
     const plan = await savePlan(userId, item, cleaned.steps, existing);
-    if (plan === "unavailable") return { saved: false, reason: UNAVAILABLE };
     return {
       saved: true,
       plan: planView(plan, now, timeZone),

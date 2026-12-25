@@ -4,7 +4,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  ocrTextFromParts,
   pageTextFromItems,
   sanitizeDbText,
 } from "../supabase/functions/_shared/db-text.ts";
@@ -38,12 +37,6 @@ test("pdf.js items: NULs removed before whitespace collapse, odd items tolerated
   assert.equal(pageTextFromItems(items), "Enzyme kinetics Vmax");
 });
 
-test("OCR parts are joined, sanitized, and trimmed", () => {
-  const text = ocrTextFromParts([{ text: `H2O${NUL} + ATP  \n` }, {}, { text: "\uD83Dend" }]);
-  assert.equal(text, "H2O + ATP\n�end");
-  assert.ok(isDbSafe(text));
-});
-
 test("every chunk is DB-safe even when a caller hands raw text to the chunker", () => {
   const dirty = `Intro${NUL}. `.repeat(400) + "tail\uD800";
   const chunks = splitTextIntoChunks(dirty);
@@ -51,7 +44,7 @@ test("every chunk is DB-safe even when a caller hands raw text to the chunker", 
   for (const chunk of chunks) assert.ok(isDbSafe(chunk));
 
   const pageChunks = chunkPages([{ pageNum: 3, text: `Page${NUL} three` }]);
-  assert.deepEqual(pageChunks, [{ pageStart: 3, pageEnd: 3, ordinalOnPage: 0, text: "Page three" }]);
+  assert.deepEqual(pageChunks, [{ pageStart: 3, pageEnd: 3, text: "Page three" }]);
   assert.deepEqual(splitTextIntoChunks(NUL.repeat(10)), []);
 });
 

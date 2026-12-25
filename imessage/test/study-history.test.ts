@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { clip, describeWhen, HISTORY_LIMITS, summarizeStudyHistory } from "../agent/lib/study-history.ts";
+import { describeWhen, HISTORY_LIMITS, summarizeStudyHistory } from "../agent/lib/study-history.ts";
+import { oneLine } from "../agent/lib/text.ts";
 
 const TZ = "America/Los_Angeles";
 const NOW = new Date("2026-10-15T19:00:00Z"); // Thu, Oct 15, 12:00 PM PDT
@@ -19,10 +20,10 @@ describe("describeWhen", () => {
   });
 });
 
-describe("clip", () => {
+describe("oneLine", () => {
   it("flattens and caps", () => {
-    assert.equal(clip("  what is\n\na  pKa? ", 50), "what is a pKa?");
-    assert.equal(clip("abcdefghij", 5), "abcd…");
+    assert.equal(oneLine("  what is\n\na  pKa? ", 50), "what is a pKa?");
+    assert.equal(oneLine("abcdefghij", 5), "abcd…");
   });
 });
 

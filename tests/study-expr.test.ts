@@ -8,7 +8,6 @@ import {
   evaluateExpr,
   expressionToLatex,
   parseExpr,
-  toLatex,
 } from "../supabase/functions/_shared/study-expr.ts";
 
 function value(input: string): number {
@@ -345,7 +344,4 @@ test("toLatex", () => {
 
 test("expressionToLatex reports parse errors", () => {
   assert.deepEqual(expressionToLatex("2pi"), { ok: false, error: IMPLICIT });
-  const parsed = parseExpr("1/(2+3)");
-  if (!parsed.ok) assert.fail(parsed.error);
-  assert.equal(toLatex(parsed.expr), "\\frac{1}{2 + 3}");
 });

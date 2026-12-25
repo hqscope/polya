@@ -52,7 +52,7 @@ async function main(): Promise<void> {
   }
   const { session, tool } = media;
   secrets.add(session.widgetKs);
-  console.log(`  tool ${tool.id} "${tool.name}" → partner ${session.partnerId}, category ${session.categoryId}`);
+  console.log(`  tool ${tool.id} "${tool.name}" → partner ${session.partnerId}`);
   console.log(`  dance: ${session.diagnostics.join(" → ")}`);
   console.log(`  scraped ${session.entryIds.length} entry ids`);
   dump(
@@ -61,7 +61,6 @@ async function main(): Promise<void> {
       {
         serviceUrl: session.serviceUrl,
         partnerId: session.partnerId,
-        categoryId: session.categoryId,
         entryCount: session.entryIds.length,
         entryIds: session.entryIds,
         diagnostics: session.diagnostics,

@@ -1,0 +1,15 @@
+import { POLYA_CHAT_RETRY } from "@/lib/chat-failure";
+
+/** Shown where the reply would be when a turn didn't get an answer. */
+export default function FailedReply({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div role="status" className="flex flex-col items-start gap-2.5 rounded-lg border border-line bg-rail px-3.5 py-3 sm:flex-row sm:items-center">
+      <p className="m-0 min-w-0 flex-1 text-[13px] leading-[1.6] text-ink2">{message}</p>
+      {onRetry ? (
+        <button type="button" onClick={onRetry} className="button-secondary h-8 shrink-0 rounded-md px-3 text-[12.5px]">
+          {POLYA_CHAT_RETRY}
+        </button>
+      ) : null}
+    </div>
+  );
+}

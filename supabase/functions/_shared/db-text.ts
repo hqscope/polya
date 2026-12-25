@@ -26,10 +26,3 @@ export function pageTextFromItems(items: ReadonlyArray<unknown>): string {
     .replace(/\s+/g, " ")
     .trim();
 }
-
-// Join Gemini response parts into one OCR'd page string.
-export function ocrTextFromParts(parts: ReadonlyArray<{ text?: string }>): string {
-  return sanitizeDbText(parts.map((part) => part.text ?? "").join(""))
-    .replace(/\s+\n/g, "\n")
-    .trim();
-}

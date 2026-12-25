@@ -2,8 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  canMarkExamReady,
+  dueReviews,
+  effectiveStage,
+  errorStatus,
   pickNext,
+  progressByTopic,
   RETRY_AFTER_MS,
+  REVIEW_AFTER_MS,
+  stagesByTopic,
   topicProgress,
   type ProgressAttempt,
   type ProgressQuestion,
@@ -177,19 +184,6 @@ test("the chat seed lays out the question and the student's answers", () => {
   const long = buildPracticeSeed({ stem: "x".repeat(20_000), parts: [] });
   assert.equal(long.length, PRACTICE_SEED_MAX_CHARS);
 });
-
-// ---------------------------------------------------------------------------
-// Mastery stages, spaced review and mistakes (the exam coach).
-// ---------------------------------------------------------------------------
-import {
-  canMarkExamReady,
-  dueReviews,
-  effectiveStage,
-  errorStatus,
-  progressByTopic,
-  REVIEW_AFTER_MS,
-  stagesByTopic,
-} from "../supabase/functions/_shared/study-progress.ts";
 
 test("a mixed question counts toward every topic it covered", () => {
   const progress = progressByTopic(

@@ -1,6 +1,7 @@
 // Phase 9 A-9: the body cap polya-import applies before parsing.
 import { assertEquals } from "jsr:@std/assert@1";
 import { readJsonCapped } from "./read-json-capped.ts";
+import { streamedPost } from "./test-serve.ts";
 
 const URL_ = "https://example.invalid/fn";
 
@@ -51,31 +52,11 @@ Deno.test("a declared Content-Length over the cap is refused without parsing, an
 });
 
 Deno.test("a chunked body with no Content-Length is refused once it passes the cap, then drained", async () => {
-  const chunk = new TextEncoder().encode("x".repeat(1000));
   const total = 50;
-  let sent = 0;
-  const stream = new ReadableStream<Uint8Array>(
-    {
-      pull(controller) {
-        if (sent >= total) {
-          controller.close();
-          return;
-        }
-        sent++;
-        controller.enqueue(chunk);
-      },
-    },
-    { highWaterMark: 0 },
-  );
-  const request = new Request(URL_, {
-    method: "POST",
-    body: stream,
-    // @ts-ignore: duplex is required for a streamed request body.
-    duplex: "half",
-  });
+  const { request, sent } = streamedPost(URL_, 1000, total);
   const result = await readJsonCapped(request, 10_000);
   assertEquals(result, { ok: false, status: 413, code: "too_large" });
-  assertEquals(sent, total, "the rest of the body was read and discarded");
+  assertEquals(sent(), total, "the rest of the body was read and discarded");
 });
 
 Deno.test("a Content-Length smaller than the real body can't sneak more through", async () => {

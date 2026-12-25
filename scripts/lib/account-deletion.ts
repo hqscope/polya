@@ -121,7 +121,7 @@ export const USER_TABLES: readonly UserTable[] = [
   // Kept with the author nulled: content inside someone else's shared item.
   { table: "lectra_notifications", column: "actor_user_id", onDelete: "set null" },
   { table: "lectra_shared_versions", column: "created_by", onDelete: "set null" },
-  // Activity pings: deleted explicitly by the script (see ACTIVITY_* below).
+  // Activity pings: deleted explicitly by removeLeftoverRows in delete-account.ts.
   { table: "activity_installs", column: "user_id", onDelete: "set null" },
   { table: "activity_hours", column: "user_id", onDelete: "none" },
 ];

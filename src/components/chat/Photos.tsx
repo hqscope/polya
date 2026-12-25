@@ -37,21 +37,25 @@ async function uploadFailure(err: unknown): Promise<string> {
   return "That photo couldn't be added. Please try again.";
 }
 
+function withoutPhoto(items: PendingPhoto[], id: string): PendingPhoto[] {
+  const gone = items.find((item) => item.id === id);
+  if (gone?.preview) URL.revokeObjectURL(gone.preview);
+  return items.filter((item) => item.id !== id);
+}
+
 /** The photos waiting in a message box: added by picking, pasting or dropping, then sent with the message. */
 export function useChatPhotos() {
   const [items, setItems] = useState<PendingPhoto[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const count = useRef(0);
+  const itemsRef = useRef(items);
 
   useEffect(() => {
     count.current = items.length;
+    itemsRef.current = items;
   }, [items]);
 
   // Previews of photos still in the box are released when the box goes away.
-  const itemsRef = useRef(items);
-  useEffect(() => {
-    itemsRef.current = items;
-  }, [items]);
   useEffect(
     () => () => {
       for (const item of itemsRef.current) if (item.preview) URL.revokeObjectURL(item.preview);
@@ -94,11 +98,7 @@ export function useChatPhotos() {
           const path = await uploadJpeg(blob, chatPhotoPath(userId));
           setItems((prev) => prev.map((item) => (item.id === id ? { ...item, path } : item)));
         } catch (err) {
-          setItems((prev) => {
-            const gone = prev.find((item) => item.id === id);
-            if (gone?.preview) URL.revokeObjectURL(gone.preview);
-            return prev.filter((item) => item.id !== id);
-          });
+          setItems((prev) => withoutPhoto(prev, id));
           setNotice(await uploadFailure(err));
         }
       }),
@@ -106,11 +106,7 @@ export function useChatPhotos() {
   }, []);
 
   const remove = useCallback((id: string) => {
-    setItems((prev) => {
-      const gone = prev.find((item) => item.id === id);
-      if (gone?.preview) URL.revokeObjectURL(gone.preview);
-      return prev.filter((item) => item.id !== id);
-    });
+    setItems((prev) => withoutPhoto(prev, id));
     setNotice(null);
   }, []);
 
@@ -143,7 +139,6 @@ export function useChatPhotos() {
     ready,
     uploading: items.some((item) => item.path === null),
     notice,
-    clearNotice: () => setNotice(null),
     add,
     remove,
     release,
@@ -238,45 +233,42 @@ export function AddPhotoButton({ photos, disabled }: { photos: ChatPhotos; disab
 /** Lets photos be dropped anywhere on the conversation, with a hint while one is dragged over it. */
 export function PhotoDropZone({
   onFiles,
-  disabled,
   className = "",
   children,
 }: {
   onFiles: (files: File[]) => void;
-  disabled?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   const [over, setOver] = useState(false);
   const depth = useRef(0);
-  const carriesFiles = (types: readonly string[] | DOMStringList | undefined) =>
-    Array.from((types ?? []) as ArrayLike<string>).includes("Files");
+  const carriesFiles = (types: readonly string[]) => types.includes("Files");
 
   return (
     <div
       className={`relative ${className}`}
       onDragEnter={(event) => {
-        if (disabled || !carriesFiles(event.dataTransfer?.types)) return;
+        if (!carriesFiles(event.dataTransfer.types)) return;
         event.preventDefault();
         depth.current += 1;
         setOver(true);
       }}
       onDragOver={(event) => {
-        if (disabled || !carriesFiles(event.dataTransfer?.types)) return;
+        if (!carriesFiles(event.dataTransfer.types)) return;
         event.preventDefault();
         event.dataTransfer.dropEffect = "copy";
       }}
       onDragLeave={(event) => {
-        if (!carriesFiles(event.dataTransfer?.types)) return;
+        if (!carriesFiles(event.dataTransfer.types)) return;
         depth.current = Math.max(0, depth.current - 1);
         if (depth.current === 0) setOver(false);
       }}
       onDrop={(event) => {
-        if (!carriesFiles(event.dataTransfer?.types)) return;
+        if (!carriesFiles(event.dataTransfer.types)) return;
         event.preventDefault();
         depth.current = 0;
         setOver(false);
-        if (!disabled) onFiles(Array.from(event.dataTransfer.files));
+        onFiles(Array.from(event.dataTransfer.files));
       }}
     >
       {children}
@@ -309,7 +301,6 @@ export function MessagePhotos({ photos }: { photos: readonly ChatPhoto[] }) {
     };
   }, [missingKey]);
 
-  if (photos.length === 0) return null;
   return (
     <div className="flex flex-wrap justify-end gap-1.5">
       {photos.map((photo, i) => {

@@ -336,7 +336,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
       case "start":
         return await handleStart(user.id, body);
       case "kick":
-        return await handleKick(user.id);
+        return json({ kicked: await kickPump(user.id) });
       case "status":
         return await handleStatus(user.id, body.course_id);
       case "status_all":
@@ -382,8 +382,6 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return json({ error: "Something went wrong importing your course.", code: "internal" }, 500);
   }
 });
-
-type QueuedSource = EnumeratedSource;
 
 async function handleStart(userId: string, body: StartBody): Promise<Response> {
   const connection = await loadConnectionWithToken(userId, body.connection_id, {
@@ -475,13 +473,10 @@ async function enumerateCourse(
   userId: string,
   connection: { id: string; base_url: string },
   client: CanvasClient,
-  canvasCourseId: string,
-  courseMeta: { name?: string; code?: string | null; termName?: string | null } | undefined,
+  courseId: string,
+  meta: { name?: string; code?: string | null; termName?: string | null } | undefined,
   force: boolean,
 ): Promise<EnumeratedResult> {
-  const courseId = canvasCourseId;
-  const meta = courseMeta;
-
   const { data: courseRow, error: courseError } = await service
     .from("polya_courses")
     .upsert(
@@ -527,12 +522,26 @@ async function enumerateCourse(
     .then((tabs) => tabs.filter((t) => t.hidden || t.type === "external").map((t) => t.id))
     .catch(() => [] as string[]);
 
-  const sources: QueuedSource[] = [];
-
-  for (const entry of mediaEntries) {
+  const sources: EnumeratedSource[] = [];
+  const addSource = (
+    row:
+      & Pick<EnumeratedSource, "origin" | "source_kind" | "canvas_id" | "title" | "canvas_url" | "content_role">
+      & Partial<EnumeratedSource>,
+  ) =>
     sources.push({
       user_id: userId,
       course_id: polyaCourseId,
+      module_name: null,
+      folder_path: null,
+      size_bytes: null,
+      canvas_updated_at: null,
+      due_at: null,
+      status: "queued",
+      ...row,
+    });
+
+  for (const entry of mediaEntries) {
+    addSource({
       origin: "canvas_media",
       // Provisional; the fetch stage overwrites it with the real transcript
       // format (routing is by origin, so this never mis-routes).
@@ -540,20 +549,14 @@ async function enumerateCourse(
       canvas_id: entry.entryId,
       title: entry.title,
       module_name: "Lecture videos",
-      folder_path: null,
       canvas_url: entry.canvasUrl,
       content_role: "material",
-      size_bytes: null,
       canvas_updated_at: entry.updatedAt,
-      due_at: null,
-      status: "queued",
     });
   }
 
   for (const file of pdfFiles) {
-    sources.push({
-      user_id: userId,
-      course_id: polyaCourseId,
+    addSource({
       origin: "canvas_file",
       source_kind: "pdf",
       canvas_id: file.fileId,
@@ -569,66 +572,43 @@ async function enumerateCourse(
       }),
       size_bytes: file.sizeBytes,
       canvas_updated_at: file.updatedAt,
-      due_at: null,
-      status: "queued",
     });
   }
 
   for (const page of pages) {
-    sources.push({
-      user_id: userId,
-      course_id: polyaCourseId,
+    addSource({
       origin: "canvas_page",
       source_kind: "html",
       canvas_id: page.urlSlug,
       title: page.title,
-      module_name: null,
-      folder_path: null,
       canvas_url: page.htmlUrl,
       content_role: "material",
-      size_bytes: null,
       canvas_updated_at: page.updatedAt,
-      due_at: null,
-      status: "queued",
     });
   }
 
   for (const assignment of assignments) {
     if (!assignment.descriptionHtml) continue; // nothing to index
-    sources.push({
-      user_id: userId,
-      course_id: polyaCourseId,
+    addSource({
       origin: "canvas_assignment",
       source_kind: "html",
       canvas_id: assignment.assignmentId,
       title: assignment.title,
-      module_name: null,
-      folder_path: null,
       canvas_url: assignment.htmlUrl,
       content_role: "assignment",
-      size_bytes: null,
       canvas_updated_at: assignment.updatedAt,
       due_at: assignment.dueAt ?? null,
-      status: "queued",
     });
   }
 
   if (syllabusText) {
-    sources.push({
-      user_id: userId,
-      course_id: polyaCourseId,
+    addSource({
       origin: "canvas_syllabus",
       source_kind: "html",
       canvas_id: "syllabus",
       title: "Course syllabus",
-      module_name: null,
-      folder_path: null,
       canvas_url: `${connection.base_url}/courses/${courseId}/assignments/syllabus`,
       content_role: "syllabus",
-      size_bytes: null,
-      canvas_updated_at: null,
-      due_at: null,
-      status: "queued",
     });
   }
 
@@ -640,21 +620,14 @@ async function enumerateCourse(
     const key = `canvas_page:${item.pageUrl}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    sources.push({
-      user_id: userId,
-      course_id: polyaCourseId,
+    addSource({
       origin: "canvas_page",
       source_kind: "html",
       canvas_id: item.pageUrl,
       title: item.title || item.pageUrl,
       module_name: item.moduleName,
-      folder_path: null,
       canvas_url: item.htmlUrl,
       content_role: "material",
-      size_bytes: null,
-      canvas_updated_at: null,
-      due_at: null,
-      status: "queued",
     });
   }
 
@@ -668,21 +641,14 @@ async function enumerateCourse(
     const key = `canvas_media:${entryId}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    sources.push({
-      user_id: userId,
-      course_id: polyaCourseId,
+    addSource({
       origin: "canvas_media",
       source_kind: "transcript_txt",
       canvas_id: entryId,
       title: item.title || "Lecture video",
       module_name: item.moduleName ?? "Lecture videos",
-      folder_path: null,
       canvas_url: item.htmlUrl ?? item.externalUrl,
       content_role: "material",
-      size_bytes: null,
-      canvas_updated_at: null,
-      due_at: null,
-      status: "queued",
     });
   }
 
@@ -702,15 +668,12 @@ async function enumerateCourse(
     if (seen.has(key)) continue;
     seen.add(key);
     const extra = moduleFileMeta.get(meta.fileId);
-    sources.push({
-      user_id: userId,
-      course_id: polyaCourseId,
+    addSource({
       origin: "canvas_file",
       source_kind: "pdf",
       canvas_id: meta.fileId,
       title: extra?.title || meta.title,
       module_name: extra?.moduleName ?? null,
-      folder_path: null,
       canvas_url: meta.downloadUrl,
       content_role: classifyContentRole({
         origin: "canvas_file",
@@ -718,9 +681,6 @@ async function enumerateCourse(
         moduleName: extra?.moduleName,
       }),
       size_bytes: meta.sizeBytes,
-      canvas_updated_at: null,
-      due_at: null,
-      status: "queued",
     });
   }
 
@@ -761,8 +721,8 @@ async function enumerateCourse(
 
   return {
     course_id: polyaCourseId,
-    canvas_course_id: canvasCourseId,
-    name: meta?.name ?? `Course ${canvasCourseId}`,
+    canvas_course_id: courseId,
+    name: meta?.name ?? `Course ${courseId}`,
     source_count: sources.length,
     queued: diff.toInsert.length,
     refreshed: diff.toRefresh.length,
@@ -1204,11 +1164,6 @@ async function kickPump(userId: string): Promise<boolean> {
   return true;
 }
 
-async function handleKick(userId: string): Promise<Response> {
-  const kicked = await kickPump(userId);
-  return json({ kicked });
-}
-
 // Internal worker entrypoint. Authenticated by the service-role key (used by the
 // self-invoke chain) OR the pump secret in a header (used by the pg_cron
 // sweeper) — never a user JWT. The browser holds neither. Returns immediately;
@@ -1425,19 +1380,17 @@ async function finalizeAndComputeWait(userId: string): Promise<number | null> {
   const importing = (courses ?? []).map((c) => c.id as string);
   if (importing.length === 0) return null;
 
-  let allDone = true;
   let soonest: number | null = null;
   for (const courseId of importing) {
     const res = await finishOrWait(userId, courseId);
     if (!res.done) {
-      allDone = false;
       // Prefer the uncapped wait so long backoffs park the worker instead of
       // being clamped to the lease window and spinning.
-      const w = res.next_work_in_ms ?? res.retry_after_ms ?? 1500;
+      const w = res.next_work_in_ms ?? 1500;
       soonest = soonest === null ? w : Math.min(soonest, w);
     }
   }
-  return allDone ? null : (soonest ?? 1500);
+  return soonest;
 }
 
 // Progress for every course the caller is importing, plus whether a worker is
@@ -1810,7 +1763,6 @@ async function handleExtensionRegisterSource(
   return json({ source_id: data.id });
 }
 
-// ---------------------------------------------------------------------------
 function httpErrorCode(status: number): string {
   if (status === 404) return "not_found";
   if (status === 403) return "forbidden";

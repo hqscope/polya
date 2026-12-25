@@ -130,7 +130,7 @@ export interface Excerpt {
   text: string;
 }
 
-function clip(text: string, max: number): string {
+export function clip(text: string, max: number): string {
   const trimmed = text.trim();
   return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max)}…`;
 }

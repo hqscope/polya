@@ -25,8 +25,3 @@ export function practiceClock(clock: Clock, { type, now }: Action): Clock {
   if (!left || type === "pause") return { left, runningSince: null };
   return elapsed > 0 ? { left, runningSince: now } : clock;
 }
-
-export function timeLeft(ms: number) {
-  const seconds = Math.ceil(ms / 1000);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}

@@ -47,10 +47,6 @@ function failsWith(result: ValidationResult, code: string) {
   if (!result.ok) assert.equal(result.code, code, result.error);
 }
 
-// ---------------------------------------------------------------------------
-// Validation
-// ---------------------------------------------------------------------------
-
 test("each kind validates from JSON text", () => {
   const specs = [
     plot,
@@ -119,10 +115,6 @@ test("html visuals only when the flag allows them", () => {
   failsWith(validateVisual(JSON.stringify(html), OPEN), "kind_off");
   ok(validateVisual(JSON.stringify(html), { ...OPEN, allowHtml: true }));
 });
-
-// ---------------------------------------------------------------------------
-// Quiz keys
-// ---------------------------------------------------------------------------
 
 test("quiz items whose key doesn't check out are dropped and listed", () => {
   const quiz = {
@@ -202,10 +194,6 @@ test("quizzes are graded by fixed rules, right and wrong", () => {
   assert.ok(some.ok && !some.correct);
 });
 
-// ---------------------------------------------------------------------------
-// Study mode: guided and practice never give the answer away
-// ---------------------------------------------------------------------------
-
 test("a turn that shows no visuals still keeps their blocks out of the text", () => {
   const turn = new VisualTurn(true, OPEN, false);
   const outs = turnAll(turn, [`Think it through [1].\n\`\`\`polya-visual\n${JSON.stringify(plot)}\n\`\`\`\nDone.`]);
@@ -250,10 +238,6 @@ test("guided: a known answer shown as a value or stated in text is a leak", () =
   ok(validateVisual(JSON.stringify(plot), known), "a plot that doesn't reveal the answer is fine");
   ok(validateVisual(JSON.stringify(markAt), { ...OPEN, knownAnswers: known.knownAnswers }), "open mode may show it");
 });
-
-// ---------------------------------------------------------------------------
-// Streaming: text flows, visuals split out
-// ---------------------------------------------------------------------------
 
 function splitAll(chunks: string[]): SplitEvent[] {
   const splitter = new VisualStreamSplitter();
@@ -355,10 +339,6 @@ test("the visuals guide lists html only when allowed", () => {
   assert.match(visualsGuide({ allowHtml: true }), /^html —/m);
 });
 
-// ---------------------------------------------------------------------------
-// Math behind the charts
-// ---------------------------------------------------------------------------
-
 test("expressions: trig and named variables, no free names", () => {
   const parsed = parseExpr("A*sin(k*x)", ["A", "k", "x"]);
   assert.ok(parsed.ok);
@@ -390,10 +370,6 @@ test("plot geometry: ticks, samples with gaps, a y range that ignores one asympt
   assert.ok(hi - lo < 300, "the asymptote doesn't flatten the curve");
   assert.equal(compileCurve("x +* 2", []), null);
 });
-
-// ---------------------------------------------------------------------------
-// The sandboxed frame
-// ---------------------------------------------------------------------------
 
 test("html frame: the CSP comes before any model markup and blocks the network", () => {
   const doc = htmlVisualDocument("<script>fetch('https://evil.test')</script>");

@@ -9,6 +9,7 @@ import {
   authRoute,
   jsonResponse,
   loadHandler,
+  postJson,
   rpcName,
   setBackend,
   TEST_SERVICE_ROLE_KEY,
@@ -117,13 +118,7 @@ function backend(options: Options = {}): Call[] {
   return calls;
 }
 
-function post(body: unknown, auth = true): Request {
-  return new Request(URL_, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", ...(auth ? { Authorization: `Bearer ${TEST_USER_JWT}` } : {}) },
-    body: JSON.stringify(body),
-  });
-}
+const post = (body: unknown, auth = true) => postJson(URL_, body, auth);
 
 const GENERATE = { action: "generate_questions", exam_id: EXAM_ID, topic_id: TOPIC_ID };
 const names = (calls: Call[]) => calls.map((c) => c.what);

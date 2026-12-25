@@ -23,12 +23,7 @@ export default defineTool({
     const rules = studyRulesFor(await getCourseMode(db, userId, row.id));
     return {
       course_name: row.name,
-      mode: rules.mode,
-      label: rules.label,
-      summary: rules.summary,
-      allowed: rules.allowed,
-      not_allowed: rules.not_allowed,
-      how_to_help: rules.how_to_help,
+      ...rules,
       citation_style: CITATION_STYLE,
     };
   },

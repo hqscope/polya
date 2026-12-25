@@ -4,14 +4,13 @@ import { z } from "zod";
 import { formatLocalDateTime, safeTimeZone } from "../lib/dates.ts";
 import { serviceDb } from "../lib/db.ts";
 import { findLinkByUser } from "../lib/link.ts";
-import { assignmentView } from "../lib/reminders.ts";
+import { assignmentView, pickMiss } from "../lib/reminders.ts";
 import { findStudentAssignment, saveMarks } from "../lib/reminders-db.ts";
 import { requireStudentId } from "../lib/student.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
 const MAX_SNOOZE_MS = 14 * 24 * HOUR_MS;
 const MIN_SNOOZE_MS = 10 * 60 * 1000;
-const MAX_MATCHES = 5;
 
 export default defineTool({
   description:
@@ -46,19 +45,7 @@ export default defineTool({
     ]);
     const timeZone = safeTimeZone(link?.timezone);
 
-    if (pick.kind === "none") {
-      return {
-        snoozed: false,
-        reason: "No recent or upcoming assignment matches. Ask the student for the name as it appears in their course.",
-      };
-    }
-    if (pick.kind === "ambiguous") {
-      return {
-        snoozed: false,
-        reason: "Several assignments match. Ask the student which one they meant.",
-        matches: pick.items.slice(0, MAX_MATCHES).map((item) => assignmentView(item, [], now, timeZone)),
-      };
-    }
+    if (pick.kind !== "found") return { snoozed: false, ...pickMiss(pick, now, timeZone) };
 
     const saved = await saveMarks(userId, pick.item.keys, "snoozed", resume);
     const assignment = assignmentView(pick.item, [], now, timeZone);

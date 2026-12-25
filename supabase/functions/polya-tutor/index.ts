@@ -18,6 +18,7 @@ import { GEMINI_TUTOR_THINKING, modelChain, providerFor, teachingConfig } from "
 import { createTeachingClient, shouldFallBack, type CallOutcome } from "../_shared/teaching-client.ts";
 import type { TeachingMessage } from "../_shared/gemini-stream.ts";
 import { assistantHistoryText, VisualTurn, type VisualOut } from "../_shared/visual-turn.ts";
+import { logVisualFailures } from "../_shared/visual-events.ts";
 import type { StreamUsage } from "../_shared/anthropic-stream.ts";
 import { claimRateLimit, withinDailyCap } from "../_shared/rate-limit.ts";
 import {
@@ -65,8 +66,7 @@ import {
   type PolicyMode,
 } from "../_shared/prompts.ts";
 
-const env = (name: string) =>
-  (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get(name);
+const env = (name: string) => Deno.env.get(name);
 const TEACHING = teachingConfig(env);
 if (TEACHING.unknownModel) {
   console.warn(`[polya-tutor] POLYA_TEACHING_MODEL "${TEACHING.unknownModel}" isn't a teaching model; using ${TEACHING.model}`);
@@ -620,7 +620,7 @@ function streamTutor(args: StreamArgs): Response {
 
       // Persist both turns (and the mastery outcome) before signalling done.
       const messageId = await persist(args, displayText, usage, answeredBy, turn);
-      await logVisualFailures(args, messageId, answeredBy, turn);
+      await logVisualFailures("tutor", args, messageId, answeredBy, turn);
       const masteryCheckId = await persistMastery(args, displayText, verdict);
       await trackServer(args.userId, "tutor_turn", args.courseId, {
         mode: args.mode,
@@ -735,28 +735,4 @@ async function persist(
     console.error("[polya-tutor] persist failed:", error);
     return null;
   }
-}
-
-// Visuals that failed validation, for polya_visual_events (no text, codes only).
-async function logVisualFailures(
-  args: StreamArgs,
-  messageId: string | null,
-  model: string,
-  turn: VisualTurn,
-): Promise<void> {
-  if (turn.failures.length === 0) return;
-  const { error } = await service.from("polya_visual_events").insert(
-    turn.failures.map((failure) => ({
-      user_id: args.userId,
-      conversation_id: args.conversationId,
-      message_id: messageId,
-      surface: "tutor",
-      visual_index: Math.min(failure.index, 9),
-      kind: failure.kind,
-      model,
-      event: "validation_error",
-      error_code: failure.code,
-    })),
-  );
-  if (error) console.error("[polya-tutor] visual event log failed:", error.message);
 }

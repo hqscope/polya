@@ -23,7 +23,6 @@ export default defineTool({
     if (done === undefined && date === undefined) throw new Error("Pass done, date, or both.");
     const now = new Date();
     const [plan, link] = await Promise.all([findPlan(userId, plan_id), findLinkByUser(serviceDb(), userId)]);
-    if (plan === "unavailable") return { updated: false, reason: "Plans can't be changed right now." };
     if (!plan) return { updated: false, reason: "No plan with that id. Call assignment_plans to find it." };
     const timeZone = safeTimeZone(link?.timezone);
     const today = localDateKey(now, timeZone);
@@ -31,9 +30,7 @@ export default defineTool({
 
     const next = updateStep(plan.steps, step_number, { done, date }, today, dueDate);
     if (!next.ok) return { updated: false, reason: next.reason, today, due_date: dueDate };
-    if ((await saveSteps(userId, plan.planId, next.steps)) === "unavailable") {
-      return { updated: false, reason: "Plans can't be changed right now." };
-    }
+    await saveSteps(userId, plan.planId, next.steps);
     const updated = { ...plan, steps: next.steps };
     return {
       updated: true,

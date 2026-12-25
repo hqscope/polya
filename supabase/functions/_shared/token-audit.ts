@@ -8,7 +8,7 @@ import { CanvasAuthError, CanvasHttpError } from "./canvas.ts";
 
 export const AUDIT_TABLE = "canvas_connection_audit";
 // The audit table's `client` column: which product used the token.
-export const AUDIT_CLIENT = "polya";
+const AUDIT_CLIENT = "polya";
 
 // Must stay within the audit table's check constraints
 // (lectra-ios/backend/migrations/20260924034309_canvas_connections_platform.sql).

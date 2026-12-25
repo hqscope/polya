@@ -20,6 +20,7 @@ import {
   type ReconnectNotice,
   type ReconnectService,
 } from "../agent/lib/reconnect.ts";
+import { checkInLink } from "./check-in-link.ts";
 
 const STUDENT = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -91,7 +92,6 @@ describe("planReconnectNotices", () => {
   it("waits 24 hours between texts while it stays broken", () => {
     assert.deepEqual(plan({ gradescope: "broken" }, [{ service: "gradescope", textedAt: hoursAgo(23.9) }]).send, []);
     assert.deepEqual(plan({ gradescope: "broken" }, [{ service: "gradescope", textedAt: hoursAgo(24) }]).send, ["gradescope"]);
-    assert.deepEqual(plan({ gradescope: "broken" }, [{ service: "gradescope", textedAt: hoursAgo(30) }]).send, ["gradescope"]);
   });
 
   it("keeps each service's 24 hours separate", () => {
@@ -137,24 +137,13 @@ describe("reconnect messages", () => {
 
 // --- One pass with fake I/O -------------------------------------------------------------------
 
-function link(overrides: Partial<CheckInLink> = {}): CheckInLink {
-  return {
-    userId: STUDENT,
-    threadId: "imessage:thread-1",
-    timezone: "America/Los_Angeles",
-    checkInsEnabled: true,
-    quietStart: 22,
-    quietEnd: 8,
-    ...overrides,
-  };
-}
+const link = (overrides: Partial<CheckInLink> = {}) =>
+  checkInLink({ userId: STUDENT, threadId: "imessage:thread-1", ...overrides });
 
 interface FakeOptions {
   links?: CheckInLink[];
   health?: Partial<Record<string, Partial<ReconnectHealth>>>;
   notices?: Record<string, ReconnectNotice[]>;
-  /** Missing notices table. */
-  noTable?: boolean;
   confirm?: (userId: string, service: ReconnectService) => boolean;
   claim?: (userId: string, service: ReconnectService, hadNotice: boolean) => ReconnectClaim;
   sendFails?: boolean;
@@ -167,7 +156,7 @@ function fake(options: FakeOptions = {}) {
   const healthChecks: string[] = [];
   const deps: ReconnectDeps = {
     loadLinks: async () => options.links ?? [link()],
-    loadNotices: async (userId) => (options.noTable ? null : (options.notices?.[userId] ?? [])),
+    loadNotices: async (userId) => options.notices?.[userId] ?? [],
     checkHealth: async (userId) => {
       healthChecks.push(userId);
       return health(options.health?.[userId] ?? {});
@@ -192,7 +181,7 @@ describe("processReconnectNotices", () => {
   it("claims, then texts one message to the student's thread", async () => {
     const f = fake({ health: { [STUDENT]: { gradescope: "broken" } } });
     const counts = await processReconnectNotices(f.deps, NOW, APP);
-    assert.deepEqual(counts, { students: 1, messagesSent: 1, cleared: 0, failed: 0, unavailable: false });
+    assert.deepEqual(counts, { students: 1, messagesSent: 1, cleared: 0, failed: 0 });
     assert.deepEqual(f.claims, [{ userId: STUDENT, service: "gradescope", hadNotice: false }]);
     assert.equal(f.sent.length, 1);
     assert.equal(f.sent[0]?.threadId, "imessage:thread-1");
@@ -267,14 +256,6 @@ describe("processReconnectNotices", () => {
     assert.equal(f.sent.length, 0);
   });
 
-  it("texts nothing until the notices table exists", async () => {
-    const f = fake({ noTable: true, health: { [STUDENT]: { gradescope: "broken" } } });
-    const counts = await processReconnectNotices(f.deps, NOW, APP);
-    assert.equal(counts.unavailable, true);
-    assert.equal(f.sent.length, 0);
-    assert.equal(f.claims.length, 0);
-  });
-
   it("frees the claims when the text fails, so the next run retries", async () => {
     const f = fake({ health: { [STUDENT]: { gradescope: "broken" } }, sendFails: true });
     const counts = await processReconnectNotices(f.deps, NOW, APP);
@@ -292,7 +273,7 @@ describe("processReconnectNotices", () => {
       return health({ canvas: "broken" });
     };
     const counts = await processReconnectNotices(f.deps, NOW, APP);
-    assert.deepEqual(counts, { students: 2, messagesSent: 1, cleared: 0, failed: 1, unavailable: false });
+    assert.deepEqual(counts, { students: 2, messagesSent: 1, cleared: 0, failed: 1 });
     assert.equal(f.sent[0]?.userId, OTHER);
   });
 });

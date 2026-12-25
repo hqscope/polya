@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { emptyCard, readyToRecall, updateCard } from "../src/lib/recall-card.ts";
-import { PARTNER_DRAFT_FILE, PARTNER_DRAFTS } from "../src/lib/study-session.ts";
 
 const written = {
   ...emptyCard,
@@ -50,10 +49,5 @@ test("the exercise is owned by one user and course and stays separate from the f
   assert.match(read("components/study/StudySession.tsx"), /<PartnerQuestion \/>\s*<RecallCard \/>/);
   for (const path of ["components/study/RecallCard.tsx", "lib/recall-card.ts"]) {
     assert.doesNotMatch(read(path), /fetch\(|clipboard|[sS]torage|href=|<form|userId|courseId|PARTNER_DRAFT/);
-  }
-  for (const text of [written.question, written.note, attempted.answer]) {
-    for (const output of [PARTNER_DRAFTS.Perch, PARTNER_DRAFTS.Mesh, decodeURIComponent(PARTNER_DRAFT_FILE.href)]) {
-      assert.ok(!output.includes(text));
-    }
   }
 });

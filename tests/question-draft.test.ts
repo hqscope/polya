@@ -4,20 +4,12 @@ import {
   clearDrafts, courseDrafts, draftKey, draftRestriction, DRAFT_MAX_AGE, DRAFT_STORAGE, leaveReadingDraft,
   latestDraftShortcut, readDraft, retryDraft, saveDraft, threadLocation,
 } from "../src/lib/question-draft.ts";
+import { memoryStorage } from "./helpers/memory-storage.ts";
 
 const now = Date.parse("2026-12-24T09:00:00.000Z");
 const key = draftKey("course-a");
 const material = { source_id: "reading-a", unit_id: "chapter-2" };
 const text = "How does this relate to\nwhat we covered last week? ";
-
-function tab() {
-  const data = new Map<string, string>();
-  return {
-    getItem: (key: string) => data.get(key) ?? null,
-    setItem: (key: string, value: string) => { data.set(key, value); },
-    removeItem: (key: string) => { data.delete(key); },
-  };
-}
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [user, course, thread, source, unit, practice] = [1, 2, 3, 4, 5, 6].map(uuid);
@@ -27,7 +19,7 @@ const courseKey = draftKey(course);
 const previous = "My course question";
 
 function conflictingDrafts(question = text, destination = previous) {
-  const store = tab();
+  const store = memoryStorage();
   saveDraft(user, courseKey, destination, store, now);
   saveDraft(user, passageKey, question, store, now);
   const notice = leaveReadingDraft(user, passageKey, question, undefined, store, now);
@@ -109,7 +101,7 @@ test("a quota error, unsuitable edit, or oversized combined question cannot eras
 });
 
 test("blank seeds, matching text and a lone reading draft resolve in one click and respect the thread", () => {
-  const store = tab();
+  const store = memoryStorage();
   saveDraft(user, courseKey, previous, store, now);
   for (const seed of ["", " \n", previous]) {
     assert.deepEqual(leaveReadingDraft(user, passageKey, seed, undefined, store, now),
@@ -128,7 +120,7 @@ test("blank seeds, matching text and a lone reading draft resolve in one click a
 });
 
 test("draft history opens the original context without putting a question in the URL", () => {
-  const store = tab();
+  const store = memoryStorage();
   const cases = [
     [draftKey(course), "New question", ""],
     [draftKey(course, thread), "Follow-up", `?c=${thread}`],
@@ -152,7 +144,7 @@ test("draft history opens the original context without putting a question in the
 });
 
 test("draft shortcuts select the most recent eligible course without retaining text or extending expiry", () => {
-  const store = tab();
+  const store = memoryStorage();
   const other = uuid(7);
   const both = [{ id: course }, { id: other }];
   saveDraft(user, passageKey, text, store, now);
@@ -177,7 +169,7 @@ test("draft shortcuts select the most recent eligible course without retaining t
 });
 
 test("an edited tab cannot supply a shortcut URL, label or foreign context", () => {
-  const store = tab();
+  const store = memoryStorage();
   const entries = [
     { key: JSON.stringify([course, null, null, unit, null]), at: now + 1 },
     { key: draftKey(course, "https://elsewhere.example"), at: now + 2 },
@@ -192,7 +184,7 @@ test("an edited tab cannot supply a shortcut URL, label or foreign context", () 
 });
 
 test("draft history excludes other accounts and courses, expired edits and blocked storage", () => {
-  const store = tab();
+  const store = memoryStorage();
   saveDraft(user, draftKey(course), text, store, now);
   saveDraft(user, draftKey(uuid(9)), "Another course", store, now);
   assert.equal(courseDrafts(user, course, store, now + DRAFT_MAX_AGE - 1).length, 1);
@@ -203,7 +195,7 @@ test("draft history excludes other accounts and courses, expired edits and block
 });
 
 test("draft history skips malformed keys and impossible context mixes without hiding valid questions", () => {
-  const store = tab();
+  const store = memoryStorage();
   const keys = [
     "not JSON", " " + draftKey(course), JSON.stringify([course]),
     draftKey(course, "../other?redirect=1"), draftKey(course, thread, { source_id: source + "#foo" }),
@@ -217,11 +209,11 @@ test("draft history skips malformed keys and impossible context mixes without hi
 });
 
 test("preserves the exact unsent question only for the matching account in that tab", () => {
-  const store = tab();
+  const store = memoryStorage();
   assert.ok(saveDraft("a", key, text, store, now));
   assert.equal(readDraft("a", key, store, now + 1), text);
   assert.equal(readDraft("b", key, store, now + 1), null);
-  assert.equal(readDraft("a", key, tab(), now + 1), null);
+  assert.equal(readDraft("a", key, memoryStorage(), now + 1), null);
   saveDraft("b", key, "Can we make a diagram?", store, now + 2);
   assert.equal(readDraft("a", key, store, now + 3), null);
   clearDrafts(store);
@@ -229,7 +221,7 @@ test("preserves the exact unsent question only for the matching account in that 
 });
 
 test("course, practice, conversation, reading and passage drafts have independent keys", () => {
-  const store = tab();
+  const store = memoryStorage();
   const names = [
     key, draftKey("course-b"), draftKey("course-a", "thread"), draftKey("course-a", undefined, material),
     draftKey("course-a", "thread", material), draftKey("course-a", undefined, { source_id: "reading-a" }),
@@ -245,7 +237,7 @@ test("course, practice, conversation, reading and passage drafts have independen
 });
 
 test("drops expired, future and corrupt records without blocking the next edit", () => {
-  const store = tab();
+  const store = memoryStorage();
   saveDraft("a", key, text, store, now);
   assert.equal(readDraft("a", key, store, now + DRAFT_MAX_AGE - 1), text);
   assert.equal(readDraft("a", key, store, now + DRAFT_MAX_AGE), null);
@@ -258,7 +250,7 @@ test("drops expired, future and corrupt records without blocking the next edit",
 });
 
 test("updates recency, limits saved drafts and clears a prior copy on a blank or unsuitable edit", () => {
-  const store = tab();
+  const store = memoryStorage();
   for (let i = 0; i < 12; i++) saveDraft("a", String(i), text, store, now);
   saveDraft("a", "0", "newest", store, now + 1);
   saveDraft("a", "12", text, store, now + 2);
@@ -279,7 +271,7 @@ test("storage denial and quota errors leave composer and sign-out working", () =
     assert.equal(saveDraft("a", key, text, store), false);
     clearDrafts(store);
   }
-  const store = tab();
+  const store = memoryStorage();
   saveDraft("a", key, "initial", store, now);
   assert.equal(saveDraft("a", key, text, { ...store, setItem: denied }, now), false);
   assert.equal(readDraft("a", key, store, now), null);
@@ -345,7 +337,7 @@ test("clearing the question after writes resume removes its blocked version acro
 });
 
 test("retry uses the same privacy and size filters and never stores rejected text", () => {
-  const store = tab();
+  const store = memoryStorage();
   assert.equal(draftRestriction("x".repeat(8000)), null);
   assert.equal(draftRestriction("x".repeat(8001)), "too_long");
   assert.equal(draftRestriction("password: [omitted]"), "sensitive");

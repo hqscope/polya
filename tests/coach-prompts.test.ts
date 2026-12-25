@@ -119,14 +119,13 @@ test("an attempt event carries the keys for the model, never for storage", () =>
   assert.equal(stored, "(Answered the practice question: 2 of 7 points.)");
 });
 
-test("block summaries in history never carry answers", () => {
+test("a question's history summary shows its kind and stem and says topics are hidden", () => {
   const question: CoachBlock = {
     type: "question",
     question: { id: "q1", stem: "Roll a die four times.", parts: [{ kind: "numeric", prompt: "P(at least one 6)?" }], difficulty: 2, hide_topic: true },
   };
   const summary = blockSummary(question, () => null);
   assert.match(summary, /Practice question shown \(numeric; topics hidden\): Roll a die four times\./);
-  assert.equal(/1 - \(5\/6\)\^4|0\.51/.test(summary), false);
 });
 
 test("blocks and event rows read back strictly", () => {

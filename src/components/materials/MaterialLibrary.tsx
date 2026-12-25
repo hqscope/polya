@@ -16,6 +16,7 @@ import {
 } from "@/lib/materials";
 import { sourceKindBadge, sourceStatusClass, sourceStatusLabel } from "@/lib/sources";
 import { availableMaterialStatus } from "@/lib/course-readiness";
+import { storageSubscriber } from "@/lib/storage-events";
 
 const PAGE_SIZE = 8;
 const FILTERS: [MaterialStatus, string][] = [
@@ -25,14 +26,7 @@ const ACTIVITY = { all: "Any activity", opened: "Opened here", passages: "With s
 const selectStyle = "h-10 w-full min-w-0 rounded-lg border border-line bg-surface px-2 text-[13px] font-medium text-ink";
 const buttonStyle = "inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-line bg-surface px-2 text-[13px] font-semibold hover:bg-rail disabled:cursor-default disabled:opacity-40";
 
-function subscribe(notify: () => void) {
-  window.addEventListener("storage", notify);
-  window.addEventListener("polya-saved-materials", notify);
-  return () => {
-    window.removeEventListener("storage", notify);
-    window.removeEventListener("polya-saved-materials", notify);
-  };
-}
+const subscribe = storageSubscriber("polya-saved-materials");
 
 // Only ids live on this device. In a private session where storage is disabled
 // the student can still use the Saved list until they leave the page.

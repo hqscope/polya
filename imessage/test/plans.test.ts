@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { CheckInLink } from "../agent/lib/check-ins.ts";
 import {
   cleanSteps,
   formatPlanHandOff,
   isIsoDate,
   isPlanItemKey,
   PLAN_PREFIX,
-  PlanKindUnavailableError,
   planItemKey,
   planView,
   selectPlanReminder,
@@ -16,6 +14,7 @@ import {
   type AssignmentPlan,
 } from "../agent/lib/plans.ts";
 import { processPlanReminders, type PlanReminderDeps } from "../agent/lib/plans-runner.ts";
+import { checkInLink } from "./check-in-link.ts";
 
 const TZ = "America/Los_Angeles";
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -25,14 +24,7 @@ const PLAN_B = "00000000-0000-4000-8000-0000000000b2";
 /** 2026-11-16 (a Monday) at `hour`:00 Pacific (PST, UTC-8). */
 const pacific = (hour: number, day = 16) => new Date(Date.UTC(2026, 10, day, hour + 8, 0, 0));
 
-const link: CheckInLink = {
-  userId: USER,
-  threadId: "thread-1",
-  timezone: TZ,
-  checkInsEnabled: true,
-  quietStart: 22,
-  quietEnd: 8,
-};
+const link = checkInLink({ userId: USER, threadId: "thread-1" });
 
 function plan(overrides: Partial<AssignmentPlan> = {}): AssignmentPlan {
   return {
@@ -240,19 +232,6 @@ describe("processPlanReminders", () => {
     const counts = await processPlanReminders(d, pacific(10));
     assert.equal(counts.alreadyClaimed, 1);
     assert.equal(d.sentMessages.length, 0);
-  });
-
-  it("stops when the database doesn't accept plan texts yet", async () => {
-    const d = deps({
-      claim: async () => {
-        throw new PlanKindUnavailableError();
-      },
-    });
-    const counts = await processPlanReminders(d, pacific(10));
-    assert.equal(counts.unavailable, true);
-    assert.equal(counts.sent, 0);
-    const noTable = await processPlanReminders(deps({ loadPlans: async () => null }), pacific(10));
-    assert.equal(noTable.unavailable, true);
   });
 
   it("releases the claim when the send fails", async () => {

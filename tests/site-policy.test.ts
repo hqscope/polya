@@ -8,7 +8,6 @@ import {
   isPrivateAddress,
   notebookLinkToRaw,
   parseRobotsTxt,
-  parseSitemapLocs,
   robotsAllows,
 } from "../supabase/functions/_shared/site-policy.ts";
 
@@ -49,16 +48,6 @@ test("robots.txt: longest rule wins, Allow wins a tie, our own group beats *", (
 test("robots.txt: an empty Disallow and a missing file both allow everything", () => {
   assert.equal(robotsAllows(parseRobotsTxt("User-agent: *\nDisallow:\n"), "/anything"), true);
   assert.equal(robotsAllows(parseRobotsTxt(""), "/anything"), true);
-});
-
-test("sitemap <loc>s come back decoded", () => {
-  const xml = readFileSync(join(fixtures, "sitemap.xml"), "utf8");
-  const locs = parseSitemapLocs(xml);
-  assert.ok(locs.includes("https://ds100.org/fa26/lectures/07/"));
-  assert.ok(locs.includes("https://ds100.org/fa26/assets/other/sqlReview.pdf"));
-  assert.deepEqual(parseSitemapLocs("<urlset><url><loc>https://x.edu/a?b=1&amp;c=2</loc></url></urlset>"), [
-    "https://x.edu/a?b=1&c=2",
-  ]);
 });
 
 test("private, loopback, link-local and mapped addresses are refused; public ones pass", () => {

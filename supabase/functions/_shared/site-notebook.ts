@@ -1,9 +1,8 @@
-// Jupyter notebooks and plain-text files linked from a course website, turned
-// into the small HTML documents the import pump already knows how to read
-// (advanceHtml strips them to text, chunks, and embeds). Not wired into the
-// pump yet: see site-policy.ts notebookLinkToRaw for where the files come from. Outputs are dropped:
-// a handout notebook's questions and code are the course text; plots and
-// tables of results are not. Pure module, so Node's test runner covers it.
+// Jupyter notebooks linked from a course website, turned into the small HTML
+// documents the import pump already knows how to read (advanceHtml strips them
+// to text, chunks, and embeds). Outputs are dropped: a handout notebook's
+// questions and code are the course text; plots and tables of results are not.
+// Pure module, so Node's test runner covers it.
 import { escapeHtml } from "./site-assignments.ts";
 
 interface NotebookCell {
@@ -61,9 +60,4 @@ export function notebookToHtml(raw: string, title: string): string | null {
   }
   if (blocks.length === 0) return null;
   return documentShell(title, blocks.join("\n"));
-}
-
-/** HTML for a plain-text or Markdown file. */
-export function textToHtml(raw: string, title: string): string {
-  return documentShell(title, `<div>${escapeHtml(dropInlineData(raw))}</div>`);
 }

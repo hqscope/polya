@@ -14,7 +14,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export const LINK_CODE_TTL_MS = 15 * 60 * 1000;
 /** Fresh codes one handle may hold at once. Past this, the sender is pointed at the last link. */
 export const MAX_OPEN_CODES_PER_HANDLE = 3;
-export const DEFAULT_TIMEZONE = "America/Los_Angeles";
 
 const CODE_BYTES = 24; // 192 bits -> 32 base64url characters
 
@@ -28,10 +27,6 @@ export function hashLinkCode(code: string): string {
 
 export function linkCodeExpiry(now: Date): Date {
   return new Date(now.getTime() + LINK_CODE_TTL_MS);
-}
-
-export function isLinkCodeLive(row: { expires_at: string; used_at: string | null }, now: Date): boolean {
-  return row.used_at === null && new Date(row.expires_at).getTime() > now.getTime();
 }
 
 /** `${POLYA_APP_URL}/connect/imessage?code=...`, tolerant of a trailing slash on the base URL. */

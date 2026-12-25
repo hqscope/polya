@@ -17,7 +17,6 @@ const RECALL_GATE = 0.8;
 interface GoldenItem {
   question: string;
   expect_source: string;
-  expect_terms: string[];
 }
 interface SearchResult {
   title: string;

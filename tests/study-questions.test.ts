@@ -14,7 +14,7 @@ import {
 } from "../supabase/functions/_shared/study-questions.ts";
 import { suggestExamFileKind } from "../supabase/functions/_shared/study-files.ts";
 
-// A fixed "random" so shuffles are reproducible: always swap with index 0.
+// A fixed "random" that leaves the order as written.
 const noShuffle = () => 0.999999;
 
 function numericQ(answer_expr: string): WriterQuestion {

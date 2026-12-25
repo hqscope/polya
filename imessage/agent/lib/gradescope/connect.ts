@@ -17,6 +17,7 @@
 import { z } from "zod";
 
 import { isAuthorizedTrigger } from "../check-ins-trigger.ts";
+import { errorMessage } from "../text.ts";
 import { GradescopeClient, GradescopeError, type GradescopeClientOptions } from "./client.ts";
 import type { SaveConnectionInput } from "./store.ts";
 import type { GsCourse, GsSession } from "./types.ts";
@@ -160,7 +161,7 @@ export async function handleGradescopeConnect(request: Request, deps: ConnectDep
       const status = await deps.status(req.userId);
       return ok({ ok: true, connected: status.connected, last_error: status.last_error });
     } catch (error) {
-      deps.logError?.("status read failed", { userId: req.userId, error: describe(error) });
+      deps.logError?.("status read failed", { userId: req.userId, error: errorMessage(error) });
       return fail(503, "unavailable", MESSAGES.status_failed);
     }
   }
@@ -168,7 +169,7 @@ export async function handleGradescopeConnect(request: Request, deps: ConnectDep
   try {
     deps.checkReady();
   } catch (error) {
-    deps.logError?.("not ready to store connections", { error: describe(error) });
+    deps.logError?.("not ready to store connections", { error: errorMessage(error) });
     return fail(503, "unavailable", MESSAGES.not_ready);
   }
 
@@ -190,7 +191,7 @@ export async function handleGradescopeConnect(request: Request, deps: ConnectDep
       password: req.kind === "password" ? req.password : null,
     });
   } catch (error) {
-    deps.logError?.("saving the connection failed", { userId: req.userId, error: describe(error) });
+    deps.logError?.("saving the connection failed", { userId: req.userId, error: errorMessage(error) });
     return fail(503, "unavailable", MESSAGES.save_failed);
   }
 
@@ -253,9 +254,5 @@ function fail(status: 400 | 422 | 503, code: ConnectErrorCode, message: string):
 }
 
 function errorCode(error: unknown): string {
-  return error instanceof GradescopeError ? error.code : describe(error);
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return error instanceof GradescopeError ? error.code : errorMessage(error);
 }

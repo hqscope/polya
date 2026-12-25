@@ -31,13 +31,13 @@ function updatesFoundNote(count: number): string {
 // imports indicator shows progress, and it refreshes this page when it's done.
 export default function RefreshMaterials({ canvasCourseId, connectionId }: Props) {
   const router = useRouter();
-  const [state, setState] = useState<"idle" | "checking" | "done">("idle");
+  const [checking, setChecking] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [storageFull, setStorageFull] = useState<StorageFull | null>(null);
 
   const handleRefresh = useCallback(async () => {
-    setState("checking");
+    setChecking(true);
     setError(null);
     setStorageFull(null);
     setSummary(null);
@@ -56,7 +56,6 @@ export default function RefreshMaterials({ canvasCourseId, connectionId }: Props
       const changed = (started.queued ?? 0) + (started.refreshed ?? 0);
       if (changed > 0) announceImportStarted();
       setSummary(changed === 0 ? "Everything is already up to date." : updatesFoundNote(changed)); // polya.refresh.upToDate
-      setState("done");
       router.refresh();
     } catch (err) {
       const full = await detectStorageFull(err);
@@ -70,8 +69,8 @@ export default function RefreshMaterials({ canvasCourseId, connectionId }: Props
         console.error("[polya] check for updates failed:", err);
         setError(userMessage(err));
       }
-      setState("idle");
     }
+    setChecking(false);
   }, [canvasCourseId, connectionId, router]);
 
   return (
@@ -80,10 +79,10 @@ export default function RefreshMaterials({ canvasCourseId, connectionId }: Props
         <button
           type="button"
           onClick={handleRefresh}
-          disabled={state === "checking"}
+          disabled={checking}
           className="shrink-0 self-start rounded-lg border border-line bg-surface px-3 py-1.5 text-[12.5px] font-semibold whitespace-nowrap text-ink hover:border-ink3 hover:bg-rail disabled:cursor-default disabled:opacity-60"
         >
-          {state === "checking" ? "Checking Canvas…" : "Check for updates"}
+          {checking ? "Checking Canvas…" : "Check for updates"}
         </button>
         {summary ? <span className="text-[12px] text-ink3">{summary}</span> : null}
       </div>

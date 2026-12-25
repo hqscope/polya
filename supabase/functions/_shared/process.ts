@@ -12,6 +12,8 @@ import {
   CanvasClient,
   extractCanvasFileIds,
   extractKalturaEntryIds,
+  normalizeRichText,
+  stripHtmlToText,
 } from "./canvas.ts";
 import { classifyContentRole } from "./content-roles.ts";
 import {
@@ -296,7 +298,6 @@ function errMessage(err: unknown): string {
 }
 
 function isTransient(err: unknown): boolean {
-  if (err instanceof GeminiTransientError) return true;
   // Duck-typed so other adapters (e.g. the lecture-video fetcher) can mark
   // their own errors retryable without importing Gemini's class.
   if (typeof err === "object" && err !== null && (err as { transient?: boolean }).transient === true) {
@@ -621,13 +622,12 @@ async function advanceHtml(source: SourceRow, connection: Connection | null): Pr
   if (source.storage_path) {
     const bytes = await downloadFromStorage(source.storage_path);
     rawHtml = new TextDecoder().decode(bytes);
-    const { stripHtmlToText } = await import("./canvas.ts");
     text = stripHtmlToText(rawHtml);
   } else if (connection) {
     const client = new CanvasClient(connection.base_url, connection.access_token, {
       allowInsecure: connection.allow_insecure,
     });
-    const [, courseId] = await courseCanvasId(source.course_id);
+    const courseId = await courseCanvasId(source.course_id);
     if (source.origin === "canvas_page" && source.canvas_id) {
       const raw = await client.getPageRaw(courseId, source.canvas_id);
       text = raw.text;
@@ -639,9 +639,8 @@ async function advanceHtml(source: SourceRow, connection: Connection | null): Pr
     } else if (source.origin === "canvas_assignment" && source.canvas_id) {
       const assignments = await client.listAssignments(courseId);
       const match = assignments.find((a) => a.assignmentId === source.canvas_id);
-      const { normalizeRichText } = await import("./canvas.ts");
       rawHtml = match?.descriptionHtml ?? null;
-      text = match ? normalizeRichText(match.descriptionHtml).text : null;
+      text = match ? normalizeRichText(match.descriptionHtml) : null;
     }
 
     // Pull in PDFs and lecture videos linked inside a page/assignment/syllabus
@@ -696,9 +695,6 @@ async function finishTextSource(source: SourceRow, text: string | null): Promise
   return "ready";
 }
 
-// Remove a source's derived output before a rebuild. Units first (they can
-// reference procedures), then procedures (steps cascade) — same order as
-// retry_failed.
 // A refresh may keep a source's existing units only when the bytes are
 // unchanged AND there are units to keep. A source that failed (or needs OCR)
 // before the refresh has none, so unchanged bytes still get a full rebuild;
@@ -707,6 +703,9 @@ function unchangedOutput(source: SourceRow, sha: string): boolean {
   return Boolean(source.content_sha256) && sha === source.content_sha256 && source.chunks_embedded > 0;
 }
 
+// Remove a source's derived output before a rebuild. Units first (they can
+// reference procedures), then procedures (steps cascade) — same order as
+// retry_failed.
 async function clearSourceOutput(sourceId: string): Promise<void> {
   await service.from("polya_content_units").delete().eq("source_id", sourceId);
   await service.from("polya_procedures").delete().eq("source_id", sourceId);
@@ -779,7 +778,7 @@ async function advanceMediaFetch(
     return "failed";
   }
 
-  const [, canvasCourseId] = await courseCanvasId(source.course_id);
+  const canvasCourseId = await courseCanvasId(source.course_id);
   const session = await getMediaSession(source.course_id, canvasCourseId, connection, ctx);
   if (!session) {
     // Tool vanished or the session couldn't be opened for a non-transient
@@ -909,13 +908,13 @@ async function advanceTranscript(source: SourceRow): Promise<string> {
   return "ready";
 }
 
-async function courseCanvasId(polyaCourseId: string): Promise<[string, string]> {
+async function courseCanvasId(polyaCourseId: string): Promise<string> {
   const { data } = await service
     .from("polya_courses")
     .select("canvas_course_id")
     .eq("id", polyaCourseId)
     .single();
-  return [polyaCourseId, String(data?.canvas_course_id ?? "")];
+  return String(data?.canvas_course_id ?? "");
 }
 
 async function failSource(sourceId: string, message: string, attempts?: number): Promise<void> {

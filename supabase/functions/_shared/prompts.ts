@@ -3,6 +3,7 @@
 // block. Plus a cheap heuristic intent classifier.
 import { visualsGuide } from "./visual-prompt.ts";
 import type { RetrievedUnit } from "./retrieval-types.ts";
+import { timeLabel, UNIT_TYPE_LABELS } from "./source-labels.ts";
 
 // ---------------------------------------------------------------------------
 // Untrusted-text hygiene. Every channel we wrap in a tag and hand to the model
@@ -284,7 +285,6 @@ export function lectureContextBlock(context: LectureContext | null): string {
   if (context.typed) {
     sections.push(`TYPED BY THE STUDENT:\n${context.typed}`);
   }
-  if (sections.length === 0) return "";
 
   // The machine-produced clause only applies when a capture client was involved;
   // text the student typed carries none of that doubt.
@@ -314,27 +314,12 @@ ${sections.join("\n\n")}
 // ---------------------------------------------------------------------------
 // Evidence block — untrusted-content framing (prompt-injection hygiene).
 // ---------------------------------------------------------------------------
-function timeLabel(ms: number | null): string {
-  if (ms === null) return "";
-  const total = Math.round(ms / 1000);
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
-}
-
 // Mirrors src/lib/citations.ts sourceLocation so the model and the UI describe
 // evidence the same honest way (untimed transcript = "passage", not a moment).
-const UNIT_TYPE_LABELS: Record<string, string> = {
-  chunk: "passage",
-  transcript_segment: "transcript passage",
-  procedure: "method",
-  procedure_step: "step",
-};
-
 function locationLabel(unit: EvidenceSource): string {
   if (unit.t_start_ms !== null) {
     const start = timeLabel(unit.t_start_ms);
-    const end = unit.t_end_ms !== null ? timeLabel(unit.t_end_ms) : "";
+    const end = timeLabel(unit.t_end_ms);
     return end ? `transcript ${start}–${end}` : `transcript ${start}`;
   }
   if (unit.page_start !== null) {

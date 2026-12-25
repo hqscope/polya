@@ -14,6 +14,8 @@ import {
   useChatPhotos,
   type ChatPhoto,
 } from "@/components/chat/Photos";
+import FailedReply from "@/components/chat/FailedReply";
+import SendButton from "@/components/chat/SendButton";
 import ExamFiles from "@/components/study/ExamFiles";
 import ExamForm from "@/components/study/ExamForm";
 import PracticeSession from "@/components/study/PracticeSession";
@@ -25,7 +27,6 @@ import MaterialUpload from "@/components/import/MaterialUpload";
 import BottomSheet from "@/components/ui/BottomSheet";
 import SourceSheet from "@/components/viewer/SourceSheet";
 import { AI_BUSY_POLYA_STUDY } from "@/lib/ai-busy";
-import { POLYA_CHAT_RETRY, POLYA_CHAT_STOP } from "@/lib/chat-failure";
 import {
   appendBlock,
   appendDelta,
@@ -50,6 +51,7 @@ import type { TutorSource } from "@/lib/sse";
 import {
   examDateLabel,
   scoreLabel,
+  TOPIC_SELECT,
   type AttemptRow,
   type CourseFile,
   type ExamFileMark,
@@ -88,7 +90,6 @@ interface Props {
 type Turn = { message: string; photos?: ChatPhoto[] } | { event: CoachEvent; label: string | null };
 type Failure = { message: string; canRetry: boolean; turn: Turn };
 
-const TOPIC_SELECT = "id, position, title, summary, key_formulas, source_ids, origin, stage";
 const PASSTHROUGH = new Set(["too_long", "rate_limited", "unauthorized", "busy"]);
 
 function failureFor(code: string | undefined, message: string, turn: Turn): Failure {
@@ -198,7 +199,6 @@ export default function CoachView(props: Props) {
     setNow(Date.now());
   }, [exam.id]);
 
-  // --- one coach turn ------------------------------------------------------------
   const runTurn = useCallback(
     async (turn: Turn) => {
       if (busyRef.current) {
@@ -389,7 +389,6 @@ export default function CoachView(props: Props) {
     box.style.height = `${box.scrollHeight}px`;
   }, [input]);
 
-  // --- handlers the thread and rail call -----------------------------------------
   const onGraded = useCallback(
     (question: CoachQuestion, graded: GradedAttempt, responses: PartResponse[]) => {
       setCards((current) => ({ ...current, [question.id]: { graded, responses } }));
@@ -514,7 +513,6 @@ export default function CoachView(props: Props) {
     }
   }
 
-  // --- derived ---------------------------------------------------------------
   const stages = useMemo(() => stagesByTopic(rail.topics, attempts, now), [rail.topics, attempts, now]);
   const progress = useMemo(() => progressByTopic(rail.topics, attempts), [rail.topics, attempts]);
   const tracker: TrackerTopic[] = rail.topics.map((t) => {
@@ -848,14 +846,7 @@ export default function CoachView(props: Props) {
               ) : null}
               <CoachThread messages={messages} busy={busy} status={status} activeCitation={activeCitation} shared={shared} />
               {failure && !busy ? (
-                <div role="status" className="flex flex-col items-start gap-2.5 rounded-lg border border-line bg-rail px-3.5 py-3 sm:flex-row sm:items-center">
-                  <p className="m-0 min-w-0 flex-1 text-[13px] leading-[1.6] text-ink2">{failure.message}</p>
-                  {failure.canRetry ? (
-                    <button type="button" onClick={() => void runTurn(failure.turn)} className="button-secondary h-8 shrink-0 rounded-md px-3 text-[12.5px]">
-                      {POLYA_CHAT_RETRY}
-                    </button>
-                  ) : null}
-                </div>
+                <FailedReply message={failure.message} onRetry={failure.canRetry ? () => void runTurn(failure.turn) : undefined} />
               ) : null}
               {notice ? (
                 <p role="status" className="m-0 rounded-lg bg-rail px-3.5 py-3 text-[12.5px] text-ink2">
@@ -909,25 +900,11 @@ export default function CoachView(props: Props) {
                   <span className="hidden min-w-0 flex-1 truncate text-[11px] text-ink3 sm:block">
                     Teach → practice → mix it up → mock exam.
                   </span>
-                  {busy ? (
-                    <button
-                      type="button"
-                      onClick={() => abortRef.current?.abort()}
-                      className="ml-auto flex h-[26px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink hover:border-ink3"
-                    >
-                      <span aria-hidden="true" className="h-2 w-2 rounded-[2px] bg-ink" />
-                      {POLYA_CHAT_STOP}
-                    </button>
-                  ) : (
-                    <button
-                      type="submit"
-                      disabled={(!input.trim() && photos.ready.length === 0) || photos.uploading}
-                      aria-label="Send"
-                      className="ml-auto h-[26px] w-7 shrink-0 cursor-pointer rounded-md bg-btn text-[13px] text-btn-text hover:bg-btn-hover disabled:cursor-default disabled:opacity-40"
-                    >
-                      ↑
-                    </button>
-                  )}
+                  <SendButton
+                    busy={busy}
+                    disabled={(!input.trim() && photos.ready.length === 0) || photos.uploading}
+                    onStop={() => abortRef.current?.abort()}
+                  />
                 </div>
               </form>
             </div>

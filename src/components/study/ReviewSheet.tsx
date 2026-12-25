@@ -3,6 +3,7 @@
 import { ChevronDown, Download, NotebookPen } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { downloadText } from "@/lib/download-text";
 import { buildReviewSheet, hasReviewNote, type ReviewNote } from "@/lib/review-sheet";
 
 // The set/report owns these drafts so a detour to a skipped question or
@@ -60,17 +61,7 @@ export default function ReviewSheet({ items, sheet }: Props) {
   function download() {
     setFailed(false);
     try {
-      const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "polya-review.txt";
-      document.body.appendChild(link);
-      try {
-        link.click();
-      } finally {
-        link.remove();
-        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      }
+      downloadText(text, "text/plain;charset=utf-8", "polya-review.txt");
     } catch {
       setFailed(true);
     }

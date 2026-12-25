@@ -28,6 +28,8 @@ import {
   useChatPhotos,
   type ChatPhoto,
 } from "@/components/chat/Photos";
+import FailedReply from "@/components/chat/FailedReply";
+import SendButton from "@/components/chat/SendButton";
 import SourceRail from "@/components/chat/SourceRail";
 import SourcePanel from "@/components/viewer/SourcePanel";
 import SourceSheet from "@/components/viewer/SourceSheet";
@@ -36,12 +38,7 @@ import CourseReadiness from "@/components/app/CourseReadiness";
 import type { Readiness } from "@/lib/course-readiness";
 import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
 import type { RecentConversation } from "@/lib/conversations";
-import {
-  describeChatFailure,
-  POLYA_CHAT_RETRY,
-  POLYA_CHAT_STOP,
-  type ChatFailure,
-} from "@/lib/chat-failure";
+import { describeChatFailure, type ChatFailure } from "@/lib/chat-failure";
 
 interface Props {
   userId: string;
@@ -665,23 +662,7 @@ export default function ChatView({
               ) : null}
 
               {failedTurn && !busy ? (
-                <div
-                  role="status"
-                  className="flex flex-col items-start gap-2.5 rounded-lg border border-line bg-rail px-3.5 py-3 sm:flex-row sm:items-center"
-                >
-                  <p className="m-0 min-w-0 flex-1 text-[13px] leading-[1.6] text-ink2">
-                    {failedTurn.message}
-                  </p>
-                  {failedTurn.canRetry ? (
-                    <button
-                      type="button"
-                      onClick={retry}
-                      className="button-secondary h-8 shrink-0 rounded-md px-3 text-[12.5px]"
-                    >
-                      {POLYA_CHAT_RETRY}
-                    </button>
-                  ) : null}
-                </div>
+                <FailedReply message={failedTurn.message} onRetry={failedTurn.canRetry ? retry : undefined} />
               ) : null}
             </div>
           </div>
@@ -829,25 +810,11 @@ export default function ChatView({
                     </span>
                   </>
                 )}
-                {busy ? (
-                  <button
-                    type="button"
-                    onClick={stop}
-                    className="ml-auto flex h-[26px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-line px-2.5 text-[12px] font-semibold text-ink hover:border-ink3"
-                  >
-                    <span aria-hidden="true" className="h-2 w-2 rounded-[2px] bg-ink" />
-                    {POLYA_CHAT_STOP}
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled={(!input.trim() && photos.ready.length === 0) || photos.uploading}
-                    aria-label="Send"
-                    className="ml-auto h-[26px] w-7 shrink-0 cursor-pointer rounded-md bg-btn text-[13px] text-btn-text hover:bg-btn-hover disabled:cursor-default disabled:opacity-40"
-                  >
-                    ↑
-                  </button>
-                )}
+                <SendButton
+                  busy={busy}
+                  disabled={(!input.trim() && photos.ready.length === 0) || photos.uploading}
+                  onStop={stop}
+                />
               </div>
             </form>
           </div>

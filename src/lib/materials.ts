@@ -5,7 +5,7 @@ import { courseMatches, courseWords } from "./course-search.ts";
 import type { ReadingHistory } from "./reading-history.ts";
 import { sourceKindBadge } from "./sources.ts";
 
-export { allowsKeys, canReadMaterial } from "../../supabase/functions/_shared/material-access.ts";
+export { canReadMaterial } from "../../supabase/functions/_shared/material-access.ts";
 
 export interface Material {
   id: string;
@@ -179,7 +179,7 @@ function passageRange(unit: LocationFields): Passage["range"] {
   if (unit.page_start !== null) return { kind: "Page", start: unit.page_start, end: unit.page_end };
 }
 
-function time(seconds: number): string {
+export function time(seconds: number): string {
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
 

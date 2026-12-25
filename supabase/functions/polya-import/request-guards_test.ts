@@ -11,6 +11,7 @@ import {
   loadHandler,
   rpcName,
   setBackend,
+  streamedPost,
   TEST_PUMP_SECRET,
   TEST_SERVICE_ROLE_KEY,
   TEST_USER_ID,
@@ -80,38 +81,19 @@ Deno.test("a declared Content-Length over the cap is refused before reading", as
 
 Deno.test("a streamed body with no Content-Length over the cap is a 413", async () => {
   const calls = backend(() => jsonResponse(true));
-  const chunk = new TextEncoder().encode("x".repeat(64 * 1024));
-  const chunks = Math.ceil((IMPORT_MAX_BODY_BYTES * 1.5) / chunk.byteLength);
-  let sent = 0;
-  const stream = new ReadableStream<Uint8Array>(
-    {
-      pull(controller) {
-        if (sent >= chunks) {
-          controller.close();
-          return;
-        }
-        sent++;
-        controller.enqueue(chunk);
-      },
-    },
-    { highWaterMark: 0 },
-  );
-  const request = new Request(URL_, {
-    method: "POST",
-    body: stream,
-    // @ts-ignore: duplex is required for a streamed request body in Deno/undici.
-    duplex: "half",
-  });
+  const chunkBytes = 64 * 1024;
+  const chunks = Math.ceil((IMPORT_MAX_BODY_BYTES * 1.5) / chunkBytes);
+  const { request, sent } = streamedPost(URL_, chunkBytes, chunks);
   assertEquals(request.headers.get("content-length"), null);
   const response = await handler(request);
   assertEquals(response.status, 413);
   assertEquals((await response.json()).code, "too_large");
-  assertEquals(sent, chunks, "the refused body is drained so the response can be delivered");
+  assertEquals(sent(), chunks, "the refused body is drained so the response can be delivered");
   assertEquals(calls.length, 0, "nothing past the cap reaches the database");
 });
 
 Deno.test("malformed, empty or non-object JSON is a 400, not a 500", async () => {
-  backend(() => jsonResponse(true));
+  setBackend(() => null); // R-21: parsing fails before any outbound call; one would throw
   for (const body of ["{not json", "", "null", "42"]) {
     const response = await handler(post(body));
     assertEquals(response.status, 400, JSON.stringify(body));

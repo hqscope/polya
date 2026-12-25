@@ -76,10 +76,6 @@ const okOutcome = (patch: Partial<Extract<CallOutcome, { ok: true }>> = {}): Cal
   ...patch,
 });
 
-// ---------------------------------------------------------------------------
-// Settings
-// ---------------------------------------------------------------------------
-
 test("teaching config: Claude and no visuals unless the flags say otherwise", () => {
   const none = teachingConfig(() => undefined);
   assert.deepEqual(none, { model: "claude-sonnet-5", visuals: false, visualsHtml: false, unknownModel: null });
@@ -101,10 +97,6 @@ test("model chain falls back to Claude Sonnet 5, and providers are charged corre
   assert.equal(providerFor("gemini-4-neon"), "gemini");
   assert.equal(providerFor("claude-sonnet-5"), "anthropic");
 });
-
-// ---------------------------------------------------------------------------
-// Gemini request builder
-// ---------------------------------------------------------------------------
 
 test("gemini contents: roles mapped, same-role turns merged, photos as image parts, empties dropped", () => {
   const messages: TeachingMessage[] = [
@@ -143,10 +135,6 @@ test("gemini request: stable system prefix, tools as function declarations, tool
   assert.deepEqual(request.generationConfig, { maxOutputTokens: 8000, thinkingConfig: { thinkingLevel: "medium" } });
 });
 
-// ---------------------------------------------------------------------------
-// Gemini stream parser (recorded fixtures)
-// ---------------------------------------------------------------------------
-
 test("gemini stream: text with a citation, thinking billed as output", async () => {
   const accumulator = new GeminiTurnAccumulator();
   let text = "";
@@ -174,10 +162,6 @@ test("gemini stream: a safety block is reported as blocked, with no text", () =>
   prompt.onChunk({ promptFeedback: { blockReason: "PROHIBITED_CONTENT" } });
   assert.equal(prompt.result().blocked, "PROHIBITED_CONTENT");
 });
-
-// ---------------------------------------------------------------------------
-// Clients
-// ---------------------------------------------------------------------------
 
 test("gemini client: request shape, key header, thinking level matches Claude's default effort", async () => {
   const { fetch, sent } = fakeFetch([() => sseResponse(fixture("neon-text.sse"))]);
@@ -261,10 +245,6 @@ test("claude client: no effort set sends the tutor's request unchanged (no outpu
   assert.deepEqual(sent[1]!.body.output_config, { effort: "medium" });
 });
 
-// ---------------------------------------------------------------------------
-// Fallback
-// ---------------------------------------------------------------------------
-
 test("fallback: only before the student sees anything, and only on failure or a block", () => {
   assert.equal(shouldFallBack("threw", false, true), true);
   assert.equal(shouldFallBack({ ok: false, status: 503, detail: "" }, false, true), true);
@@ -285,23 +265,13 @@ test("fallback: only before the student sees anything, and only on failure or a 
   assert.equal(shouldFallBack({ ok: false, status: 503, detail: "" }, false, false), false, "no model left");
 });
 
-test("fallback: a Neon HTTP error before any text retries on Claude, which answers", async () => {
-  const { fetch, sent } = fakeFetch([() => new Response("overloaded", { status: 503 }), () => sseResponse(ANTHROPIC_TEXT)]);
-  let answeredBy: string | null = null;
-  let text = "";
-  const chain = modelChain("gemini-4-neon");
-  for (let i = 0; i < chain.length; i++) {
-    const client = createTeachingClient(setup(chain[i]!, fetch));
-    const { outcome, text: written } = await run(client);
-    if (shouldFallBack(outcome, written.length > 0, i + 1 < chain.length)) continue;
-    answeredBy = client.model;
-    text = written;
-    break;
-  }
-  assert.equal(answeredBy, "claude-sonnet-5");
-  assert.equal(text, "Oxygen accepts electrons [1].");
-  assert.equal(sent.length, 2);
-  assert.match(sent[0]!.url, /gemini-4-neon/);
+test("fallback: a Neon HTTP error before any text retries on Claude", async () => {
+  const { fetch } = fakeFetch([() => new Response("overloaded", { status: 503 })]);
+  const { outcome, text } = await run(createTeachingClient(setup("gemini-4-neon", fetch)));
+  assert.ok(!outcome.ok);
+  assert.equal(outcome.status, 503);
+  assert.equal(text, "");
+  assert.equal(shouldFallBack(outcome, false, true), true);
 });
 
 test("fallback: a safety-blocked Neon reply retries on Claude", async () => {

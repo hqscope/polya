@@ -77,12 +77,7 @@ export class TurnAccumulator {
   private blocks = new Map<number, OpenBlock>();
   private stopReason: string | null = null;
   private error: string | null = null;
-  private usage: StreamUsage = {
-    input_tokens: 0,
-    output_tokens: 0,
-    cache_creation_input_tokens: 0,
-    cache_read_input_tokens: 0,
-  };
+  private usage: StreamUsage = { ...ZERO_USAGE };
 
   onEvent(event: StreamEvent): { text?: string; toolStarted?: string } {
     switch (event.type) {

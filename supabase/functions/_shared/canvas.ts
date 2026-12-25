@@ -142,18 +142,11 @@ export function stripHtmlToText(value: unknown): string {
 export function normalizeRichText(
   value: unknown,
   maxChars = 60_000,
-): { text: string | null; truncated: boolean } {
+): string | null {
   const stripped = stripHtmlToText(value);
-  if (!stripped) {
-    return { text: null, truncated: false };
-  }
-  if (stripped.length <= maxChars) {
-    return { text: stripped, truncated: false };
-  }
-  return {
-    text: `${stripped.slice(0, maxChars).trimEnd()}…`,
-    truncated: true,
-  };
+  if (!stripped) return null;
+  if (stripped.length <= maxChars) return stripped;
+  return `${stripped.slice(0, maxChars).trimEnd()}…`;
 }
 
 // Pull Canvas file ids referenced inside a page/assignment HTML body. Recovers
@@ -209,12 +202,6 @@ export function splitPathSegments(rawPath: string): string[] {
     .filter(Boolean);
 }
 
-export interface CanvasFolderMeta {
-  folderPath: string;
-  pathSegments: string[];
-  name: string;
-}
-
 // ---------------------------------------------------------------------------
 // Client
 // ---------------------------------------------------------------------------
@@ -223,8 +210,6 @@ export interface CanvasCourse {
   name: string;
   code: string;
   termName: string | null;
-  startAt: string | null;
-  endAt: string | null;
 }
 
 export interface CanvasPdfFile {
@@ -263,7 +248,6 @@ export interface CanvasModuleItem {
   moduleName: string | null;
   pageUrl: string | null; // slug, for type === "Page"
   fileId: string | null; // content_id, for type === "File"
-  contentId: string | null; // content_id for Assignment/Quiz/Discussion
   htmlUrl: string | null;
   externalUrl: string | null; // for ExternalUrl/ExternalTool items (e.g. a lecture-video link)
 }
@@ -293,7 +277,6 @@ export interface CanvasFileMeta {
   fileId: string;
   title: string;
   downloadUrl: string;
-  contentType: string;
   sizeBytes: number | null;
   isPdf: boolean;
 }
@@ -397,8 +380,6 @@ export class CanvasClient {
       name?: string;
       course_code?: string;
       term?: { name?: string };
-      start_at?: string | null;
-      end_at?: string | null;
     }
     const data = await this.fetchAllPages<RawCourse>(
       `${this.baseUrl}/api/v1/courses?per_page=100&enrollment_state=active&include[]=term`,
@@ -410,8 +391,6 @@ export class CanvasClient {
         name: String(course.name),
         code: String(course.course_code ?? ""),
         termName: course.term?.name ?? null,
-        startAt: course.start_at ?? null,
-        endAt: course.end_at ?? null,
       }));
   }
 
@@ -428,7 +407,7 @@ export class CanvasClient {
       `${this.baseUrl}/api/v1/courses/${courseId}?include[]=term&include[]=syllabus_body`,
     );
     const html = detail?.syllabus_body ?? null;
-    return { text: normalizeRichText(html).text, html };
+    return { text: normalizeRichText(html), html };
   }
 
   // LTI tools reachable from this course (include_parents pulls in the
@@ -500,7 +479,7 @@ export class CanvasClient {
       modified_at?: string;
     }
 
-    const folderMap = new Map<string, CanvasFolderMeta>();
+    const folderMap = new Map<string, string>();
     try {
       const folders = await this.fetchAllPages<RawFolder>(
         `${this.baseUrl}/api/v1/courses/${courseId}/folders?per_page=100`,
@@ -514,11 +493,7 @@ export class CanvasClient {
         if (segments.length === 0 && !isRoot && folder.name) {
           segments.push(String(folder.name).trim());
         }
-        folderMap.set(String(folder.id), {
-          folderPath: segments.join(" > "),
-          pathSegments: segments,
-          name: isRoot ? "Files" : String(folder.name || segments[segments.length - 1] || "Files"),
-        });
+        folderMap.set(String(folder.id), segments.join(" > "));
       }
     } catch {
       // Folder metadata is best-effort; files still import without paths.
@@ -538,12 +513,11 @@ export class CanvasClient {
       const isPdf = ext === "pdf" || contentType.includes("pdf");
       if (!isPdf) continue;
 
-      const folder = folderMap.get(String(item.folder_id ?? ""));
       files.push({
         fileId: String(item.id),
         title: name.replace(/\.pdf$/i, "").trim() || name,
         downloadUrl: `${this.baseUrl}/files/${item.id}/download?download_frd=1`,
-        folderPath: folder?.folderPath ?? "",
+        folderPath: folderMap.get(String(item.folder_id ?? "")) ?? "",
         moduleName: moduleNameByFileId.get(String(item.id)) ?? null,
         sizeBytes: typeof item.size === "number" ? item.size : null,
         updatedAt: item.updated_at ?? item.modified_at ?? null,
@@ -586,7 +560,6 @@ export class CanvasClient {
           moduleName,
           pageUrl: type === "Page" && item.page_url ? String(item.page_url) : null,
           fileId: type === "File" ? contentId : null,
-          contentId,
           htmlUrl: item.html_url ?? null,
           externalUrl: item.external_url ? String(item.external_url) : null,
         });
@@ -636,7 +609,6 @@ export class CanvasClient {
           fileId,
           title: name.replace(/\.pdf$/i, "").trim() || name || `File ${fileId}`,
           downloadUrl: `${this.baseUrl}/files/${fileId}/download?download_frd=1`,
-          contentType,
           sizeBytes: typeof file.size === "number" ? file.size : null,
           isPdf: ext === "pdf" || contentType.includes("pdf"),
         };
@@ -680,11 +652,7 @@ export class CanvasClient {
       `${this.baseUrl}/api/v1/courses/${courseId}/pages/${encodeURIComponent(urlSlug)}`,
     );
     const html = page?.body ?? null;
-    return { text: normalizeRichText(html).text, html };
-  }
-
-  async getPageText(courseId: string, urlSlug: string): Promise<string | null> {
-    return (await this.getPageRaw(courseId, urlSlug)).text;
+    return { text: normalizeRichText(html), html };
   }
 
   async listAssignments(courseId: string): Promise<CanvasAssignmentStub[]> {

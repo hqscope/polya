@@ -3,11 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import QuestionCard from "@/components/study/QuestionCard";
-import SourcePanel from "@/components/viewer/SourcePanel";
-import SourceSheet from "@/components/viewer/SourceSheet";
+import CitationViewer from "@/components/viewer/CitationViewer";
 import { FunctionError, invokeFunction } from "@/lib/functions";
 import { AI_BUSY_POLYA_STUDY } from "@/lib/ai-busy";
-import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
 import { userMessage } from "@/lib/user-message";
 import { withWriteRetry } from "@/lib/write-retry";
 import type { TutorSource } from "@/lib/sse";
@@ -56,7 +54,6 @@ export default function PracticeSession({
   const [viewing, setViewing] = useState<TutorSource | null>(null);
   const [answered, setAnswered] = useState(0);
   const skip = useRef(new Set<string>(reservedIds));
-  const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
   const topicTitle = topicId ? topics.find((t) => t.id === topicId)?.title : null;
 
   const writeFor = useCallback(
@@ -217,12 +214,7 @@ export default function PracticeSession({
         </div>
       </div>
 
-      {viewing && wide ? (
-        <aside className="hidden min-h-0 w-[360px] shrink-0 flex-col border-l border-line bg-rail lg:flex">
-          <SourcePanel source={viewing} onBack={closeViewer} backLabel="Close" />
-        </aside>
-      ) : null}
-      {viewing && !wide ? <SourceSheet source={viewing} onClose={closeViewer} /> : null}
+      <CitationViewer source={viewing} onClose={closeViewer} />
     </div>
   );
 }

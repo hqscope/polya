@@ -47,6 +47,7 @@ import {
   estimateModelUnits,
 } from "../_shared/ai-budget.ts";
 import { retrieve } from "../_shared/retrieval.ts";
+import { isRecordId } from "../_shared/material-focus.ts";
 import {
   CHAT_IMAGE_INPUT_CHARS,
   CHAT_IMAGES_MAX,
@@ -70,7 +71,8 @@ import { modelChain, providerFor, teachingConfig } from "../_shared/teaching-mod
 import { createTeachingClient, shouldFallBack, type CallOutcome, type TeachingClient } from "../_shared/teaching-client.ts";
 import type { TeachingMessage } from "../_shared/gemini-stream.ts";
 import { visualNote, VisualTurn, type VisualOut } from "../_shared/visual-turn.ts";
-import { COACH_TOOLS, decideNext, TOOL_KIND, validateToolInput, type ToolContext, type ToolInput, type ToolName } from "../_shared/coach-tools.ts";
+import { logVisualFailures } from "../_shared/visual-events.ts";
+import { COACH_TOOLS, decideNext, validateToolInput, type ToolContext, type ToolInput } from "../_shared/coach-tools.ts";
 import {
   attemptEventText,
   buildCoachSystemBlocks,
@@ -106,8 +108,7 @@ import type { MockReport } from "../_shared/study-mock.ts";
 // POLYA_TEACHING_MODEL picks gemini-4-neon. Both have rows in ai-budget.ts
 // MODEL_PRICES (a file that must stay byte-identical across three repos), so
 // budget estimates are exact.
-const env = (name: string) =>
-  (globalThis as { Deno?: { env: { get(k: string): string | undefined } } }).Deno?.env.get(name);
+const env = (name: string) => Deno.env.get(name);
 const TEACHING = teachingConfig(env);
 if (TEACHING.unknownModel) {
   console.warn(`[polya-coach] POLYA_TEACHING_MODEL "${TEACHING.unknownModel}" isn't a teaching model; using ${TEACHING.model}`);
@@ -127,7 +128,6 @@ const ANTHROPIC_KEY = env("ANTHROPIC_API_KEY") ?? "";
 const GEMINI_KEY = env("GEMINI_API_KEY") ?? "";
 
 const UNAVAILABLE = "Polya couldn't answer just now. Please try again in a moment.";
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 type CoachEvent =
@@ -168,14 +168,12 @@ interface AttemptRow extends ProgressAttempt {
   id: string;
 }
 
-const isUuid = (value: unknown): value is string => typeof value === "string" && UUID_RE.test(value);
-
 function readEvent(raw: unknown): CoachEvent | null {
   if (!raw || typeof raw !== "object") return null;
   const e = raw as Record<string, unknown>;
   if (e.kind === "open") return { kind: "open" };
-  if (e.kind === "attempt" && isUuid(e.attempt_id)) return { kind: "attempt", attempt_id: e.attempt_id };
-  if (e.kind === "mock_submitted" && isUuid(e.mock_id)) return { kind: "mock_submitted", mock_id: e.mock_id };
+  if (e.kind === "attempt" && isRecordId(e.attempt_id)) return { kind: "attempt", attempt_id: e.attempt_id };
+  if (e.kind === "mock_submitted" && isRecordId(e.mock_id)) return { kind: "mock_submitted", mock_id: e.mock_id };
   return null;
 }
 
@@ -188,9 +186,7 @@ function studentToday(raw: unknown, now = new Date()): string {
 }
 
 function httpErrorResponse(error: HttpError): Response {
-  const code = error.status === 401
-    ? "unauthorized"
-    : error.status === 404
+  const code = error.status === 404
     ? "not_found"
     : error.status === 409
     ? "conflict"
@@ -230,8 +226,8 @@ Deno.serve(async (request: Request): Promise<Response> => {
 
 async function handleTurn(request: Request, userId: string, body: CoachBody, isAnonymous: boolean): Promise<Response> {
   // --- shape -------------------------------------------------------------------
-  if (!isUuid(body.exam_id)) throw new HttpError("Missing or invalid exam.", 400);
-  if (body.conversation_id !== undefined && body.conversation_id !== null && !isUuid(body.conversation_id)) {
+  if (!isRecordId(body.exam_id)) throw new HttpError("Missing or invalid exam.", 400);
+  if (body.conversation_id !== undefined && body.conversation_id !== null && !isRecordId(body.conversation_id)) {
     throw new HttpError("Missing or invalid conversation.", 400);
   }
   const event = body.event === undefined || body.event === null ? null : readEvent(body.event);
@@ -279,7 +275,7 @@ async function handleTurn(request: Request, userId: string, body: CoachBody, isA
   const exam = examData as ExamRow;
 
   let conversationId: string | null = null;
-  if (isUuid(body.conversation_id)) {
+  if (isRecordId(body.conversation_id)) {
     const { data } = await service
       .from("polya_conversations")
       .select("id, exam_id")
@@ -553,8 +549,6 @@ interface CoachContext {
   mode: PolicyMode;
   studyNote: string | null;
   topics: TopicRow[];
-  topicNumber: Map<string, number>;
-  attempts: AttemptRow[];
   plan: StudyPlan | null;
   inventory: ReturnType<typeof buildInventory>;
   examState: string;
@@ -702,8 +696,6 @@ async function loadContext(
     mode,
     studyNote: (policy.data as { instructor_note?: string | null } | null)?.instructor_note ?? null,
     topics: topicRows,
-    topicNumber,
-    attempts: attemptRows,
     plan,
     inventory,
     examState,
@@ -1009,7 +1001,6 @@ function streamTurn(args: TurnArgs): Response {
               onSearch: () => searches++,
               pushBlock,
               send,
-              last,
               model: answeredBy,
             });
             outcomes.push({ name: use.name, ok: ran.ok });
@@ -1047,7 +1038,7 @@ function streamTurn(args: TurnArgs): Response {
         cache_read_tokens: usage.cache_read_input_tokens,
         cache_write_tokens: usage.cache_creation_input_tokens,
       });
-      await logVisualFailures(args, messageId, answeredBy, visuals);
+      await logVisualFailures("coach", args, messageId, answeredBy, visuals);
       if (failure) send("error", failure);
       send("done", { message_id: messageId, usage });
       if (open) {
@@ -1076,7 +1067,6 @@ interface RunHooks {
   onSearch: () => void;
   pushBlock: (block: CoachBlock) => void;
   send: (event: string, data: unknown) => void;
-  last: boolean;
   /** The model answering this turn, saved with any question it writes. */
   model: string;
 }
@@ -1095,8 +1085,6 @@ async function runTool(
   }
   const checked = validateToolInput(use.name, use.input, ctx);
   if (!checked.ok) return { ok: false, content: checked.error };
-  // A data tool on the last call has no next call to read its result.
-  if (hooks.last && TOOL_KIND[use.name as ToolName] === "data") return { ok: false, content: "No more lookups this turn." };
   try {
     return await execute(checked.value, args, sources, hooks);
   } catch (error) {
@@ -1183,8 +1171,6 @@ async function execute(input: ToolInput, args: TurnArgs, sources: EvidenceSource
         .eq("id", input.topicId)
         .eq("user_id", userId);
       if (error) throw error;
-      const topic = args.context.topics.find((t) => t.id === input.topicId);
-      if (topic) topic.stage = input.stage;
       hooks.pushBlock({ type: "stage", topic_id: input.topicId, title: input.title, stage: input.stage, note: input.note });
       return { ok: true, content: "Recorded." };
     }
@@ -1319,23 +1305,4 @@ async function persist(
     console.error("[polya-coach] persist failed:", error);
     return null;
   }
-}
-
-// Visuals that failed validation, for polya_visual_events (no text, codes only).
-async function logVisualFailures(args: TurnArgs, messageId: string | null, model: string, turn: VisualTurn): Promise<void> {
-  if (turn.failures.length === 0) return;
-  const { error } = await service.from("polya_visual_events").insert(
-    turn.failures.map((failure) => ({
-      user_id: args.userId,
-      conversation_id: args.conversationId,
-      message_id: messageId,
-      surface: "coach",
-      visual_index: Math.min(failure.index, 9),
-      kind: failure.kind,
-      model,
-      event: "validation_error",
-      error_code: failure.code,
-    })),
-  );
-  if (error) console.error("[polya-coach] visual event log failed:", error.message);
 }

@@ -85,7 +85,6 @@ export type StreamOut = { text?: string; toolStarted?: string };
 
 export interface TeachingClient {
   readonly model: string;
-  readonly provider: "anthropic" | "gemini";
   /** Characters in the next request's prompt (system, tools, messages), for the budget estimate. */
   requestChars(options?: CallOptions): number;
   /** Streams one call. Throws on a network error or abort; an HTTP error comes back as `ok: false`. */
@@ -116,7 +115,6 @@ const errorDetail = async (response: Response) => (await response.text().catch((
 
 class AnthropicClient implements TeachingClient {
   readonly model: string;
-  readonly provider = "anthropic" as const;
   private readonly setup: TeachingSetup;
   private readonly messages: unknown[];
   private rounds = 0;
@@ -202,7 +200,6 @@ class AnthropicClient implements TeachingClient {
 
 class GeminiClient implements TeachingClient {
   readonly model: string;
-  readonly provider = "gemini" as const;
   private readonly setup: TeachingSetup;
   private readonly contents: GeminiContent[];
   private readonly tools: ReturnType<typeof toGeminiTools> | undefined;

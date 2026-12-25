@@ -125,7 +125,6 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
   const handingRef = useRef(false);
   const autoTried = useRef(false);
 
-  // --- building ---------------------------------------------------------------
   useEffect(() => {
     if (phase.kind !== "building") return;
     let live = true;
@@ -280,7 +279,6 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
     else heading.current?.focus({ preventScroll: true });
   }, [index, reviewing, phase.kind]);
 
-  // --- report -------------------------------------------------------------------
   if (phase.kind === "report") {
     return review ? (
       <MockReport key={mock.id} courseId={courseId} examId={examId} mockId={mock.id} title={mock.title}
@@ -306,20 +304,18 @@ export default function MockRunner({ courseId, examId, examTitle, userId, mock, 
         <h2 className="text-[21px]">{mock.title}</h2>
 
         {phase.kind === "building" ? (
-          <>
-            <div role="status" className="flex items-center gap-3 rounded-[10px] border border-line-soft bg-rail px-4 py-5">
-              <span className="flex gap-1" aria-hidden>
-                <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent" />
-                <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent [animation-delay:150ms]" />
-                <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent [animation-delay:300ms]" />
-              </span>
-              <span className="text-[13px] text-ink2">
-                Writing your questions
-                {progress && progress.total > 0 ? `… ${progress.built} of ${progress.total}` : "…"} Every answer is
-                checked twice, so this can take a few minutes. You can leave and come back.
-              </span>
-            </div>
-          </>
+          <div role="status" className="flex items-center gap-3 rounded-[10px] border border-line-soft bg-rail px-4 py-5">
+            <span className="flex gap-1" aria-hidden>
+              <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent" />
+              <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent [animation-delay:150ms]" />
+              <span className="h-1.5 w-1.5 animate-dot-pulse rounded-full bg-accent [animation-delay:300ms]" />
+            </span>
+            <span className="text-[13px] text-ink2">
+              Writing your questions
+              {progress && progress.total > 0 ? `… ${progress.built} of ${progress.total}` : "…"} Every answer is
+              checked twice, so this can take a few minutes. You can leave and come back.
+            </span>
+          </div>
         ) : null}
 
         {phase.kind === "intro" ? (

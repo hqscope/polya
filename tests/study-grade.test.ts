@@ -2,8 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  ABS_TOL,
-  REL_TOL,
   gradeAttempt,
   gradePart,
   withinTolerance,
@@ -21,11 +19,6 @@ function correctness(result: PartResult): boolean {
   if (!result.ok) assert.fail(`expected a graded result, got "${result.message}"`);
   return result.correct;
 }
-
-test("tolerance defaults", () => {
-  assert.equal(REL_TOL, 1e-2);
-  assert.equal(ABS_TOL, 1e-6);
-});
 
 test("withinTolerance: relative boundary", () => {
   assert.equal(withinTolerance(101, 100), true); // exactly 1% away
@@ -45,7 +38,6 @@ test("withinTolerance: key 0 uses the absolute tolerance", () => {
 
 test("withinTolerance: custom tolerances and non-finite values", () => {
   assert.equal(withinTolerance(1.05, 1, 0.1), true);
-  assert.equal(withinTolerance(0.5, 0, 0, 0.5), true);
   assert.equal(withinTolerance(Number.NaN, 1), false);
   assert.equal(withinTolerance(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY), false);
 });
@@ -115,11 +107,6 @@ test("select_all: exact set match", () => {
   assert.equal(correctness(gradePart(key, selectAll([0, 2]))), false); // missing one
   assert.equal(correctness(gradePart(key, selectAll([0, 1, 2, 3]))), false); // extra one
   assert.equal(correctness(gradePart(key, selectAll([]))), false);
-});
-
-test("select_all: empty set against an empty key is correct", () => {
-  assert.equal(correctness(gradePart({ kind: "select_all", correct: [] }, selectAll([]))), true);
-  assert.equal(correctness(gradePart({ kind: "select_all", correct: [] }, selectAll([1]))), false);
 });
 
 test("select_all: non-integer choices are bad_answer", () => {

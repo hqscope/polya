@@ -62,12 +62,6 @@ export async function saveGradescopeConnection(
   cache.delete(userId);
 }
 
-export async function deleteGradescopeConnection(userId: string, db: SupabaseClient = serviceDb()): Promise<void> {
-  const { error } = await db.from(TABLE).delete().eq("user_id", userId);
-  if (error && !isMissingTableError(error)) throw new Error(`Removing the Gradescope connection failed: ${error.message}`);
-  cache.delete(userId);
-}
-
 async function loadConnection(db: SupabaseClient, userId: string): Promise<ConnectionRow | null> {
   const { data, error } = await db
     .from(TABLE)
@@ -260,8 +254,7 @@ export async function listGradescopeAssignments(userId: string): Promise<GsAssig
   return task;
 }
 
-/** Test and reconnect hook: forget cached assignments for one student, or everyone. */
-export function clearGradescopeCache(userId?: string): void {
-  if (userId) cache.delete(userId);
-  else cache.clear();
+/** Forgets one student's cached assignments. */
+export function clearGradescopeCache(userId: string): void {
+  cache.delete(userId);
 }

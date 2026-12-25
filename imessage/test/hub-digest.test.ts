@@ -345,7 +345,7 @@ function fakeReader(results: Partial<Record<string, HubCallResult>>): { reader: 
     reader: {
       async call(name, args) {
         calls.push({ name, args });
-        return results[name] ?? { ok: false, structured: null, errorCode: "NOT_FOUND" };
+        return results[name] ?? { ok: false, structured: null };
       },
     },
   };
@@ -355,9 +355,9 @@ describe("collecting from the hub", () => {
   it("reads each Google account with small limits and only digest read tools", async () => {
     const recent = new Date(TUE_2PM.getTime() - HOUR).toISOString();
     const { reader, calls } = fakeReader({
-      hub_connections: { ok: true, errorCode: null, structured: { connections: [{ id: "google", status: "ready", accounts: [{ id: "g1" }, { id: "g2" }] }] } },
-      gmail_search: { ok: true, errorCode: null, structured: { messages: [{ id: "m1", subject: "Hi", from: "A", date: recent, snippet: "", labels: [], unread: true }] } },
-      calendar_list_events: { ok: true, errorCode: null, structured: { events: [] } },
+      hub_connections: { ok: true, structured: { connections: [{ id: "google", status: "ready", accounts: [{ id: "g1" }, { id: "g2" }] }] } },
+      gmail_search: { ok: true, structured: { messages: [{ id: "m1", subject: "Hi", from: "A", date: recent, snippet: "", labels: [], unread: true }] } },
+      calendar_list_events: { ok: true, structured: { events: [] } },
     });
     const snapshot = await collectHubSnapshot(reader, { now: TUE_2PM, calendarUntil: new Date(TUE_2PM.getTime() + 3 * HOUR) });
     assert.ok(calls.every((call) => (DIGEST_HUB_TOOLS as readonly string[]).includes(call.name)));
@@ -406,8 +406,8 @@ describe("collecting from the hub", () => {
     const reader: HubReader = {
       async call(name, args) {
         calls.push({ name, args });
-        if (name === "gmail_search") return { ok: true, errorCode: null, structured: args.query === GMAIL_SENT_QUERY ? sent : inbox };
-        return { ok: false, structured: null, errorCode: "NOT_FOUND" };
+        if (name === "gmail_search") return { ok: true, structured: args.query === GMAIL_SENT_QUERY ? sent : inbox };
+        return { ok: false, structured: null };
       },
     };
     const snapshot = await collectHubSnapshot(reader, { now: TUE_2PM, calendarUntil: new Date(TUE_2PM.getTime() + 3 * HOUR) });
@@ -426,9 +426,9 @@ describe("collecting from the hub", () => {
     const reader: HubReader = {
       async call(name, args) {
         if (name === "gmail_search" && args.query === GMAIL_DIGEST_QUERY) {
-          return { ok: true, errorCode: null, structured: { messages: [{ id: "m1", threadId: "t1", subject: "Hi", from: "A", date: recent, labels: [], unread: true }] } };
+          return { ok: true, structured: { messages: [{ id: "m1", threadId: "t1", subject: "Hi", from: "A", date: recent, labels: [], unread: true }] } };
         }
-        return { ok: false, structured: null, errorCode: "NOT_FOUND" };
+        return { ok: false, structured: null };
       },
     };
     const snapshot = await collectHubSnapshot(reader, { now: TUE_2PM, calendarUntil: new Date(TUE_2PM.getTime() + 3 * HOUR) });
@@ -479,7 +479,6 @@ function harness(options: {
   hub?: HubConfig | null;
   link?: CheckInLink | null;
   snapshot?: Partial<HubSnapshot>;
-  tableMissing?: boolean;
   seen?: Record<string, string>;
   failSend?: boolean;
   /** Keys an overlapping run claims between this run's read and its claim. */
@@ -497,7 +496,6 @@ function harness(options: {
     },
     async loadDigestSends(userId) {
       calls.push(`sends:${userId}`);
-      if (options.tableMissing) return null;
       return [...seen.entries()].filter(([key]) => key.startsWith("digest:sent:")).map(([, at]) => at);
     },
     async loadSeen(_userId, keys) {
@@ -565,13 +563,6 @@ describe("one digest pass", () => {
     const quiet = harness({ snapshot: { gmail: [mail("a")] } });
     assert.equal((await processHubDigest(quiet.deps, new Date("2026-10-21T06:00:00Z"))).status, "quiet-hours");
     assert.ok(!quiet.calls.includes("collect"));
-  });
-
-  it("does nothing while the table is missing", async () => {
-    const run = harness({ tableMissing: true, snapshot: { gmail: [mail("a")] } });
-    assert.equal((await processHubDigest(run.deps, TUE_2PM)).status, "unavailable");
-    assert.ok(!run.calls.includes("collect"));
-    assert.equal(run.sent.length, 0);
   });
 
   it("stops at six digests a day without reading the hub", async () => {

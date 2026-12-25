@@ -42,7 +42,6 @@ export interface Fix {
   readonly lesson: string;
   readonly status: FixStatus;
   readonly issueRef: string | null;
-  readonly issueUrl: string | null;
   readonly prUrl: string | null;
   readonly prNumber: number | null;
   readonly headSha: string | null;

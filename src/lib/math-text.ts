@@ -77,8 +77,3 @@ export function splitMath(text: string): MathSegment[] {
   if (text.length > textStart) segments.push({ kind: "text", text: text.slice(textStart) });
   return segments;
 }
-
-/** True when the text contains at least one complete math run. */
-export function hasMath(text: string): boolean {
-  return mathRanges(text).length > 0;
-}

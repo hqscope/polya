@@ -7,8 +7,7 @@ import { ConfidencePicker, ConfidenceRecap, ConfidenceReflection } from "@/compo
 import PracticeRetry from "@/components/study/PracticeRetry";
 import QuestionCard from "@/components/study/QuestionCard";
 import ReviewSheet, { ReviewNoteButton, useReviewSheet } from "@/components/study/ReviewSheet";
-import SourcePanel from "@/components/viewer/SourcePanel";
-import SourceSheet from "@/components/viewer/SourceSheet";
+import CitationViewer from "@/components/viewer/CitationViewer";
 import type { PracticeMinutes } from "@/lib/practice-clock";
 import { confidenceSummary, type Confidence } from "@/lib/practice-confidence";
 import { retryIds } from "@/lib/practice-retry";
@@ -16,7 +15,6 @@ import type { PracticeItem } from "@/lib/practice-set";
 import { reviewScore } from "@/lib/review-queue";
 import type { TutorSource } from "@/lib/sse";
 import type { AttemptRow, GradedAttempt, PartResponse } from "@/lib/study";
-import { useMediaQuery, WIDE_LAYOUT_QUERY } from "@/lib/use-media-query";
 
 interface Props {
   courseId: string;
@@ -50,7 +48,6 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
   const heading = useRef<HTMLHeadingElement>(null);
   const firstReflection = useRef<HTMLButtonElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const wide = useMediaQuery(WIDE_LAYOUT_QUERY);
   const closeViewer = useCallback(() => setViewing(null), []);
   const question = queue[index];
   const graded = answers.get(question?.id)?.graded ?? null;
@@ -339,12 +336,7 @@ export default function PracticeSet({ courseId, items, timerMinutes, previousSco
         </div>
       </div>
 
-      {viewing && wide ? (
-        <aside className="hidden min-h-0 w-[360px] shrink-0 flex-col border-l border-line bg-rail lg:flex">
-          <SourcePanel source={viewing} onBack={closeViewer} backLabel="Close" />
-        </aside>
-      ) : null}
-      {viewing && !wide ? <SourceSheet source={viewing} onClose={closeViewer} /> : null}
+      <CitationViewer source={viewing} onClose={closeViewer} />
     </div>
   );
 }

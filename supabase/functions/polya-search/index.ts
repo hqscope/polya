@@ -1,12 +1,10 @@
 // polya-search — hybrid retrieval as JSON (no LLM). Used by the eval harness
 // and the source panel's "related passages".
 //
-// R-11 (early review, 2026-09-24): this had no rate limit, no query-length
-// cap and no method check. Each call pays for a Gemini embedding
-// (retrieval.ts's embedQuery) on the GEMINI_API_KEY Polya and the extension
-// share. Added: the Task 2.2 shared limiter (120/hr per user, fail-closed),
-// a 2,000-char query cap, and a POST-only check. verify_jwt stays true.
-// Phase 9 A-17 added a daily window (600/day per user) over the hourly one.
+// Each call pays for a Gemini embedding (retrieval.ts's embedQuery) on the
+// GEMINI_API_KEY Polya and the extension share, so it is POST only, the query
+// is capped at 2,000 characters, and each user gets 120 calls an hour and 600
+// a day (both fail closed). verify_jwt stays true.
 import { corsHeaders, json } from "../_shared/cors.ts";
 import { HttpError, requireAuthUser, createUserClient } from "../_shared/auth-user.ts";
 import { retrieve } from "../_shared/retrieval.ts";

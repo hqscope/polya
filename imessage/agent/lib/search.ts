@@ -9,19 +9,18 @@
 // functions (polya_match_units, polya_search_units_fts) select `where u.user_id = auth.uid()`.
 // The service-role client has no auth.uid(), so they return nothing here. This file calls
 // service-role-only twins that take the student id explicitly (polya_match_units_for_user,
-// polya_search_units_fts_for_user; SQL proposed separately, not applied). Until those exist it
-// falls back to full-text search over polya_content_units directly (no semantic ranking).
+// polya_search_units_fts_for_user; supabase/migrations/20261015195047_polya_imessage.sql).
 //
 // The service role bypasses RLS, so every read below filters by the student's user_id, and the
 // course is resolved only from that student's own courses before any search runs.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getCourseMode } from "./courses.ts";
+import { appUrl as polyaUrl } from "./link.ts";
 import {
   courseChoices,
   matchCourse,
   PASSAGES_MAX,
-  polyaAppUrl,
   toSearchFound,
   type CourseChoice,
   type CourseRow,
@@ -36,12 +35,8 @@ import {
   FTS_CANDIDATES,
   fuseHits,
   isEmbedding,
-  isMissingFunction,
   l2Normalize,
-  lexicalQueries,
   parseUsageTotal,
-  rankLexical,
-  searchTerms,
   toVectorLiteral,
   VECTOR_CANDIDATES,
   withoutRoles,
@@ -65,14 +60,6 @@ const FTS_RPC = "polya_search_units_fts_for_user";
 const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents";
 const GEMINI_TIMEOUT_MS = 8_000;
-
-// Fallback candidate pools: every-term matches first, then any-term matches.
-const FALLBACK_ALL_CANDIDATES = 12;
-const FALLBACK_ANY_CANDIDATES = 40;
-
-// retrieval.ts unitSelect(): the RetrievedUnit columns minus title and score.
-const UNIT_COLUMNS =
-  "unit_id:id, source_id, unit_type, content_role, ordinal, heading_path, page_start, page_end, t_start_ms, t_end_ms, procedure_id, step_number, content";
 
 const SEARCH_FAILED = "Search failed. Try again in a moment.";
 
@@ -102,7 +89,7 @@ export async function searchCourseMaterials(
   query: string,
   signal?: AbortSignal,
 ): Promise<SearchToolResult> {
-  const appUrl = polyaAppUrl(process.env.POLYA_APP_URL);
+  const appUrl = polyaUrl().replace(/\/+$/, "");
 
   const queryCheck = checkSearchQuery(query);
   if (queryCheck === "too_long") {
@@ -194,9 +181,6 @@ async function retrieve(
     p_limit: FTS_CANDIDATES,
     p_exclude_roles: excludeRoles,
   });
-  if (isMissingFunction(fts.error)) {
-    return lexicalFallback(db, studentId, courseId, query, excludeRoles);
-  }
   if (fts.error) throw failure(SEARCH_FAILED, "full-text search", fts.error);
 
   // Semantic half. Any problem here (no key, budget spent, Gemini down) leaves the lexical half.
@@ -265,44 +249,6 @@ async function queryEmbedding(
     console.error(`[search] query embedding failed (${errorCode(error)})`);
     return null;
   }
-}
-
-/** Full-text search straight over the student's units, for when the *_for_user functions are missing. */
-async function lexicalFallback(
-  db: SupabaseClient,
-  studentId: string,
-  courseId: string,
-  query: string,
-  excludeRoles: string[],
-): Promise<RetrievedUnit[]> {
-  const terms = searchTerms(query);
-  const queries = lexicalQueries(terms);
-  if (!queries) return [];
-
-  const run = (text: string, limit: number) => {
-    let request = db
-      .from("polya_content_units")
-      .select(UNIT_COLUMNS)
-      .eq("user_id", studentId)
-      .eq("course_id", courseId)
-      .textSearch("search_vector", text, { type: "websearch", config: "english" });
-    if (excludeRoles.length > 0) request = request.not("content_role", "in", `(${excludeRoles.join(",")})`);
-    return request.limit(limit);
-  };
-
-  const [all, any] = await Promise.all([
-    run(queries.all, FALLBACK_ALL_CANDIDATES),
-    terms.length > 1 ? run(queries.any, FALLBACK_ANY_CANDIDATES) : Promise.resolve(null),
-  ]);
-  if (all.error) throw failure(SEARCH_FAILED, "fallback search", all.error);
-  if (any?.error) throw failure(SEARCH_FAILED, "fallback search", any.error);
-
-  type UnitRow = Omit<RetrievedUnit, "title" | "score">;
-  const byId = new Map<string, RetrievedUnit>();
-  for (const row of [...rows<UnitRow>(all.data), ...rows<UnitRow>(any?.data)]) {
-    if (!byId.has(row.unit_id)) byId.set(row.unit_id, { ...row, title: null, score: 0 });
-  }
-  return rankLexical(terms, Array.from(byId.values()), PASSAGES_MAX);
 }
 
 /** Titles and links for the passages' sources, read under the same student filter. PDFs get a signed

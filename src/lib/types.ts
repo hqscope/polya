@@ -26,18 +26,6 @@ export interface CanvasCourseOption {
   term_name: string | null;
 }
 
-export interface SourceRow {
-  id: string;
-  title: string;
-  origin: string;
-  source_kind: string;
-  module_name: string | null;
-  status: string;
-  error: string | null;
-  page_count: number;
-  chunks_embedded: number;
-}
-
 // One course started by an import (polya-import `start` response).
 export interface StartedCourse {
   course_id: string;
@@ -58,13 +46,6 @@ export interface ImportCourseStatus {
 export interface StatusAllResponse {
   courses: ImportCourseStatus[];
   worker_alive: boolean;
-}
-
-export const IMPORT_TERMINAL_STATUSES = new Set(["ready", "failed", "skipped", "needs_ocr"]);
-
-export function importIsComplete(progress: ImportProgress): boolean {
-  const pending = progress.queued + progress.fetching + progress.parsing + progress.embedding;
-  return progress.total > 0 && pending === 0;
 }
 
 // Count of sources still moving through the pump (queued/fetching/parsing/embedding).

@@ -29,7 +29,7 @@ export type ToolName =
  * terminal: once it succeeds the turn ends (the student acts next).
  * bookkeeping: records something; the turn can end right after.
  */
-export const TOOL_KIND: Record<ToolName, "data" | "terminal" | "bookkeeping"> = {
+const TOOL_KIND: Record<ToolName, "data" | "terminal" | "bookkeeping"> = {
   search_course: "data",
   show_inventory: "data",
   ask_question: "terminal",

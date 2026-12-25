@@ -147,7 +147,7 @@ export class CookieJar {
    * Cookies from a pasted `Cookie:` header ("signed_token=...; remember_me=...;
    * _gradescope_session=..."), scoped to `.gradescope.com`.
    */
-  static fromCookieHeader(header: string, domain = ".gradescope.com"): CookieJar {
+  static fromCookieHeader(header: string): CookieJar {
     const jar = new CookieJar();
     const body = header.trim().replace(/^cookie:\s*/i, "");
     for (const part of body.split(";")) {
@@ -156,7 +156,7 @@ export class CookieJar {
       const name = part.slice(0, eq).trim();
       const value = part.slice(eq + 1).trim();
       if (!name || !value) continue;
-      jar.put({ name, value, domain, path: "/", expires_at: null, secure: true, http_only: true });
+      jar.put({ name, value, domain: ".gradescope.com", path: "/", expires_at: null, secure: true, http_only: true });
     }
     return jar;
   }
@@ -166,9 +166,7 @@ export class CookieJar {
 // Client
 
 export interface GradescopeClientOptions {
-  baseUrl?: string;
   fetch?: typeof fetch;
-  userAgent?: string;
   /** Per request, including redirects. Default 20 s. */
   timeoutMs?: number;
   /** Minimum gap between requests. Default 400 ms. */
@@ -182,7 +180,7 @@ interface PageResponse {
   html: string;
 }
 
-const DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; PolyaAssistant/0.1; +https://askpolya.com)";
+const USER_AGENT = "Mozilla/5.0 (compatible; PolyaAssistant/0.1; +https://askpolya.com)";
 const MAX_REDIRECTS = 6;
 
 function sleep(ms: number): Promise<void> {
@@ -190,11 +188,10 @@ function sleep(ms: number): Promise<void> {
 }
 
 export class GradescopeClient {
-  readonly baseUrl: URL;
+  readonly baseUrl = new URL(GRADESCOPE_BASE_URL);
   private jar: CookieJar;
   private csrfToken: string | null = null;
   private readonly fetchImpl: typeof fetch;
-  private readonly userAgent: string;
   private readonly timeoutMs: number;
   private readonly minIntervalMs: number;
   private readonly now: () => number;
@@ -204,9 +201,7 @@ export class GradescopeClient {
   private accountHtml: string | null = null;
 
   constructor(options: GradescopeClientOptions = {}, jar?: CookieJar) {
-    this.baseUrl = new URL(options.baseUrl ?? GRADESCOPE_BASE_URL);
     this.fetchImpl = options.fetch ?? fetch;
-    this.userAgent = options.userAgent ?? DEFAULT_USER_AGENT;
     this.timeoutMs = options.timeoutMs ?? 20_000;
     this.minIntervalMs = options.minIntervalMs ?? 400;
     this.now = options.now ?? Date.now;
@@ -222,13 +217,11 @@ export class GradescopeClient {
 
   /**
    * For SSO accounts (e.g. CalNet) with no Gradescope password: a `Cookie` header copied from a
-   * signed-in browser (signed_token / remember_me / _gradescope_session), or saved cookies.
+   * signed-in browser (signed_token / remember_me / _gradescope_session).
    * Call verify() before trusting it.
    */
-  static fromSessionCookies(cookies: string | readonly GsCookie[], options: GradescopeClientOptions = {}): GradescopeClient {
-    const now = options.now ?? Date.now;
-    const jar = typeof cookies === "string" ? CookieJar.fromCookieHeader(cookies) : new CookieJar(cookies, now);
-    return new GradescopeClient(options, jar);
+  static fromSessionCookies(cookieHeader: string, options: GradescopeClientOptions = {}): GradescopeClient {
+    return new GradescopeClient(options, CookieJar.fromCookieHeader(cookieHeader));
   }
 
   exportSession(): GsSession {
@@ -260,7 +253,7 @@ export class GradescopeClient {
         this.lastRequestAt = this.now();
 
         const headers: Record<string, string> = {
-          "User-Agent": this.userAgent,
+          "User-Agent": USER_AGENT,
           Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
           "Accept-Language": "en-US,en;q=0.9",
           Referer: referer,
@@ -403,31 +396,15 @@ export class GradescopeClient {
     return parseAccountCourses(html);
   }
 
-  /** Assignments on one course page. Pass the course from listCourses() for its name and role. */
-  async listAssignments(
-    courseId: string,
-    course?: Pick<GsCourse, "name" | "short_name" | "role"> | null,
-    options: { timeZone?: string } = {},
-  ): Promise<GsAssignment[]> {
+  /** Assignments on one student course page. Pass the course from listCourses() for its name. */
+  async listAssignments(courseId: string, course: Pick<GsCourse, "name" | "short_name">): Promise<GsAssignment[]> {
     if (!/^\d+$/.test(courseId)) throw new GradescopeError("http", "Invalid Gradescope course id");
-    const courseName = course ? course.short_name || course.name : null;
-    const paths = course?.role === "instructor" ? [`/courses/${courseId}/assignments`, `/courses/${courseId}`] : [`/courses/${courseId}`];
-
-    let lastStatus = 0;
-    for (const path of paths) {
-      const page = await this.send("GET", path);
-      lastStatus = page.status;
-      if (page.status === 401 || page.status === 403) continue;
-      if (this.isSignedOut(page)) throw new GradescopeError("session_expired", "Gradescope session expired");
-      if (page.status !== 200) continue;
-      this.remember(page);
-      return parseCourseAssignments(page.html, {
-        courseId,
-        courseName,
-        timeZone: options.timeZone,
-        baseUrl: this.baseUrl.toString(),
-      });
-    }
-    throw new GradescopeError("http", `Gradescope course ${courseId} returned ${lastStatus}`);
+    const page = await this.send("GET", `/courses/${courseId}`);
+    // 401 and 403 mean this course is off limits, not that the session ended (isSignedOut counts them).
+    const denied = page.status === 401 || page.status === 403;
+    if (!denied && this.isSignedOut(page)) throw new GradescopeError("session_expired", "Gradescope session expired");
+    if (page.status !== 200) throw new GradescopeError("http", `Gradescope course ${courseId} returned ${page.status}`);
+    this.remember(page);
+    return parseCourseAssignments(page.html, { courseId, courseName: course.short_name || course.name });
   }
 }

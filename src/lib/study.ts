@@ -1,7 +1,7 @@
 // Study tab: row shapes read under RLS, and the labels the UI shows for them.
 // Pure and dependency-free so `tests/` can import it under Node's test runner.
 
-import type { MasteryStage, TopicStatus } from "../../supabase/functions/_shared/study-progress.ts";
+import type { MasteryStage } from "../../supabase/functions/_shared/study-progress.ts";
 import type { PublicPart } from "../../supabase/functions/_shared/study-questions.ts";
 import type { PartKey, PartResponse, PartResult } from "../../supabase/functions/_shared/study-grade.ts";
 import type { TutorSource } from "./sse.ts";
@@ -29,6 +29,9 @@ export interface TopicRow {
   /** Set by the exam coach: learning, practicing or exam_ready. */
   stage?: string | null;
 }
+
+/** The columns of a `TopicRow`. */
+export const TOPIC_SELECT = "id, position, title, summary, key_formulas, source_ids, origin, stage";
 
 export interface QuestionRow {
   id: string;
@@ -79,7 +82,7 @@ export interface GradedAttempt {
   sources: TutorSource[];
 }
 
-export type { MasteryStage, PartResponse, PublicPart, TopicStatus };
+export type { MasteryStage, PartResponse, PublicPart };
 
 export interface StudyErrorRow {
   id: string;
@@ -206,20 +209,6 @@ export function scoreLabel(parts: readonly PublicPart[], results: readonly PartR
   const right = results.filter((r) => r.ok && r.correct).length;
   return `${right} of ${parts.length} right`;
 }
-
-export const TOPIC_STATUS_LABEL: Record<TopicStatus, string> = {
-  not_started: "Not started",
-  shaky: "Needs work",
-  getting_there: "Getting there",
-  solid: "Solid",
-};
-
-export const TOPIC_STATUS_CLASS: Record<TopicStatus, string> = {
-  not_started: "bg-line-soft text-ink3",
-  shaky: "bg-amber-soft text-amber",
-  getting_there: "bg-accent-soft text-accent-ink",
-  solid: "bg-accent text-on-accent",
-};
 
 export const FILE_KIND_LABEL: Record<ExamFileMark["kind"], string> = {
   formula_sheet: "Formula sheet",

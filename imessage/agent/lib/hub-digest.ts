@@ -18,8 +18,8 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
-import { inQuietHours, resolveTimeZone, type CheckInLink } from "./check-ins.ts";
-import { formatLocalDateTime, localDateKey } from "./dates.ts";
+import { inQuietHours, plain, resolveTimeZone, type CheckInLink } from "./check-ins.ts";
+import { formatLocalDateTime, localDateKey, localHour, zoneOffsetMs } from "./dates.ts";
 import type { HubReader } from "./noel-hub-client.ts";
 
 export const DIGEST_PREFIX = "[polya digest]";
@@ -455,20 +455,12 @@ export function digestBudget(sentAt: readonly string[], now: Date, timezone: str
   return Math.max(0, DIGEST_RULES.maxPerLocalDay - digestsSentToday(sentAt, now, timezone));
 }
 
-/** Noel's local hour (0-23). */
-export function localHour(now: Date, timezone: string): number {
-  const hour = new Intl.DateTimeFormat("en-US", { timeZone: resolveTimeZone(timezone), hour: "numeric", hourCycle: "h23" })
-    .formatToParts(now)
-    .find((part) => part.type === "hour")?.value;
-  return Number(hour ?? 0) % 24;
-}
-
 /**
  * True while the morning brief may go: from 8:00 local, outside quiet hours, until noon. The first
  * run in that window that claims brief:<date> sends it; a brief missed all morning is skipped.
  */
 export function morningBriefWindow(link: Pick<CheckInLink, "timezone" | "quietStart" | "quietEnd">, now: Date): boolean {
-  const hour = localHour(now, link.timezone);
+  const hour = localHour(now, resolveTimeZone(link.timezone));
   return hour >= DIGEST_RULES.briefStartHour && hour < DIGEST_RULES.briefEndHour && !inQuietHours(link, now);
 }
 
@@ -480,22 +472,6 @@ export function nextLocalMidnight(now: Date, timezone: string): Date {
   let instant = wall - zoneOffsetMs(wall, zone);
   instant = wall - zoneOffsetMs(instant, zone);
   return new Date(instant);
-}
-
-function zoneOffsetMs(instant: number, timezone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
-    hourCycle: "h23",
-  }).formatToParts(new Date(instant));
-  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value ?? 0);
-  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second"));
-  return asUtc - Math.floor(instant / 1000) * 1000;
 }
 
 /** Events still ahead or under way today (timed), plus today's all-day events, soonest first. */
@@ -545,10 +521,6 @@ export function cleanField(value: string | null | undefined, max = FIELD_MAX): s
     .replace(/\s+/gu, " ")
     .trim();
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
-}
-
-function plain(value: string): string {
-  return value.replace(/\s+/gu, " ");
 }
 
 function timeOf(instant: Date, timezone: string): string {

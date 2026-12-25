@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  AUDIT_CLIENT,
   auditedDecrypt,
   type AuditFinish,
   type AuditRow,
@@ -63,7 +62,6 @@ test("audit row has canvas-proxy's shape, labelled as Polya", () => {
     outcome: "started",
     finished_at: null,
   });
-  assert.equal(AUDIT_CLIENT, "polya");
 });
 
 test("a row written already finished carries finished_at", () => {

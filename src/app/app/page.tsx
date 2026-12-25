@@ -9,6 +9,7 @@ import { courseReadiness } from "@/lib/course-readiness";
 import CourseGrid from "@/components/app/CourseGrid";
 import ResumeDraft from "@/components/app/ResumeDraft";
 import TextPolyaCard from "@/components/TextPolya";
+import { normalizeMode, studyRulesFor } from "../../../supabase/functions/_shared/study-rules.ts";
 
 const firstCourseOptions = [
   { method: "canvas", title: "Connect Canvas", Icon: GraduationCap,
@@ -20,13 +21,6 @@ const firstCourseOptions = [
   { method: "files", title: "Upload your own files", Icon: FileUp,
     detail: "Name a course and add your PDFs, photos of notes or lecture transcripts." },
 ];
-
-const POLICY_LABELS: Record<string, string> = {
-  open: "Open",
-  guided: "Guided",
-  practice: "Practice",
-  review: "Review",
-};
 
 export default async function AppHomePage({
   searchParams,
@@ -114,13 +108,12 @@ export default async function AppHomePage({
   const readiness = courseReadiness(counts);
 
   const cards = courses.map((course) => {
-    const mode = policyByCourse.get(course.id) ?? "guided";
     return {
       id: course.id,
       name: course.name,
       meta: [course.code, course.term_name].filter(Boolean).join(" · ") || "Course",
       readiness: readiness(course.id),
-      modeLabel: POLICY_LABELS[mode] ?? "Guided",
+      modeLabel: studyRulesFor(normalizeMode(policyByCourse.get(course.id))).label,
     };
   });
 

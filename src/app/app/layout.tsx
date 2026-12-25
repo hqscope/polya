@@ -5,7 +5,7 @@ import { getAuthenticatedAppUser } from "@/lib/auth/session";
 import { redirectToLogin } from "@/lib/auth/login-redirect";
 import AppShell from "@/components/app/AppShell";
 import OutageNotice from "@/components/app/OutageNotice";
-import type { SidebarCourse } from "@/components/app/SidebarNav";
+import type { NavCourse } from "@/lib/app-nav";
 import { APPEARANCE_COOKIE, appearancePreference, themeColors } from "@/lib/appearance";
 
 async function readAppearance() {
@@ -59,7 +59,7 @@ export default async function AppLayout({
       appearance={await readAppearance()}
       displayName={user.displayName}
       email={user.email}
-      courses={(courses ?? []) as SidebarCourse[]}
+      courses={(courses ?? []) as NavCourse[]}
     >
       {children}
     </AppShell>

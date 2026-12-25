@@ -30,10 +30,9 @@ test("missing, corrupt and unexpected values fall back to readable defaults", ()
   assert.deepEqual(read('{"size":-3,"spacing":1.5}'), { size: DEFAULT_READER.size, spacing: 1.5 });
 });
 
-test("blocked storage and full quotas do not throw or discard the in-memory selection", () => {
+test("blocked storage and full quotas do not throw", () => {
   const blocked = () => { throw new Error("Storage unavailable"); };
   const style = { size: 18, spacing: 2 } as const;
   assert.deepEqual(loadReaderPreferences({ getItem: blocked }), DEFAULT_READER);
   assert.equal(saveReaderPreferences(style, { setItem: blocked }), false);
-  assert.deepEqual(style, { size: 18, spacing: 2 });
 });

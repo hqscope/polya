@@ -11,17 +11,11 @@ import { localToday } from "@/lib/coach";
 import {
   changeCoursePin, coursePinKey, courseShortcuts, visiblePins, type CourseActivity,
 } from "@/lib/course-return";
+import { storageSubscriber } from "@/lib/storage-events";
 
 const changed = "polya-course-pins";
 
-function subscribe(update: () => void) {
-  window.addEventListener(changed, update);
-  window.addEventListener("storage", update);
-  return () => {
-    window.removeEventListener(changed, update);
-    window.removeEventListener("storage", update);
-  };
-}
+const subscribe = storageSubscriber(changed);
 
 function readPins(key: string | null) {
   try {

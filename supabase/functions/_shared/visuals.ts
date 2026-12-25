@@ -541,7 +541,6 @@ function readQuiz(input: Record<string, unknown>, dropped: string[]): QuizItem[]
       items.push(readQuizItem(record(raw, `items[${i}]`), `items[${i}]`));
     } catch (error) {
       if (!(error instanceof SpecError)) throw error;
-      if (error.message.startsWith("cite")) throw error;
       dropped.push(`items[${i}]: ${error.message}`);
     }
   });

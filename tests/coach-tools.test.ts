@@ -34,8 +34,7 @@ function walk(schema: unknown, visit: (node: Record<string, unknown>) => void): 
   for (const value of Object.values(node)) walk(value, visit);
 }
 
-test("every tool schema is strict-compatible and byte-stable", () => {
-  assert.equal(JSON.stringify(COACH_TOOLS), JSON.stringify(COACH_TOOLS));
+test("every tool schema is strict-compatible", () => {
   for (const tool of COACH_TOOLS) {
     assert.equal(tool.strict, true, tool.name);
     walk(tool.input_schema, (node) => {

@@ -152,14 +152,12 @@ function QuizQuestion({
       </div>
       {locked ? (
         <div className="flex flex-col items-start gap-1.5 rounded-md bg-rail px-3 py-2">
-          {item.explanation ? (
-            <RichText
-              text={item.explanation}
-              onCite={callbacks.onCite}
-              activeCitation={callbacks.activeCitation}
-              className="text-[13px] leading-relaxed text-ink2"
-            />
-          ) : null}
+          <RichText
+            text={item.explanation}
+            onCite={callbacks.onCite}
+            activeCitation={callbacks.activeCitation}
+            className="text-[13px] leading-relaxed text-ink2"
+          />
           {verdict && "correct" in verdict && !verdict.correct ? (
             <button type="button" onClick={retry} className="text-[12.5px] text-accent-ink underline">
               Try again

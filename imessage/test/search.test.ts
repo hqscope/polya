@@ -9,28 +9,24 @@ import {
   estimateEmbeddingUnits,
   fuseHits,
   isEmbedding,
-  isMissingFunction,
   l2Normalize,
-  lexicalQueries,
   MIN_VECTOR_SIMILARITY,
   parseUsageTotal,
-  rankLexical,
   roleWeight,
   rrfMerge,
   RRF_K,
   SEARCH_QUERY_MAX_CHARS,
-  searchTerms,
   toVectorLiteral,
   withoutRoles,
   type RetrievedUnit,
 } from "../agent/lib/search-rank.ts";
 import {
   cleanPassage,
+  docLink,
   IMESSAGE_CITATION_STYLE,
   locationLabel,
   matchCourse,
   PASSAGES_MAX,
-  polyaAppUrl,
   safeLink,
   searchResultText,
   toSearchFound,
@@ -159,42 +155,6 @@ describe("limits", () => {
     assert.equal(parseUsageTotal("abc"), null);
     assert.equal(parseUsageTotal(Number.NaN), null);
   });
-
-  it("recognizes a missing database function", () => {
-    assert.equal(isMissingFunction({ code: "PGRST202" }), true);
-    assert.equal(isMissingFunction({ code: "42883" }), true);
-    assert.equal(isMissingFunction({ code: "42501" }), false);
-    assert.equal(isMissingFunction(null), false);
-  });
-});
-
-describe("lexical fallback", () => {
-  it("keeps distinct content words and drops operators and stopwords", () => {
-    assert.deepEqual(searchTerms('How do I find the "eigenvalues" -or- eigenvalues of a 2x2 matrix?'), [
-      "eigenvalues",
-      "2x2",
-      "matrix",
-    ]);
-    assert.deepEqual(searchTerms("what is it"), []);
-  });
-
-  it("builds every-term and any-term queries", () => {
-    assert.deepEqual(lexicalQueries(["eigenvalues", "matrix"]), {
-      all: "eigenvalues matrix",
-      any: "eigenvalues or matrix",
-    });
-    assert.equal(lexicalQueries([]), null);
-  });
-
-  it("ranks rows covering more terms first, headings a little higher", () => {
-    const rows = [
-      unit("one-term", { content: "A matrix is a grid of numbers." }),
-      unit("both-terms", { content: "Each eigenvalue of the matrix solves det(A - λI) = 0." }),
-      unit("heading", { content: "A matrix is a grid.", heading_path: "Eigenvalues" }),
-    ];
-    const ranked = rankLexical(["eigenvalues", "matrix"], rows, 6).map((u) => u.unit_id);
-    assert.deepEqual(ranked, ["both-terms", "heading", "one-term"]);
-  });
 });
 
 describe("matchCourse", () => {
@@ -266,13 +226,6 @@ describe("passages", () => {
     assert.equal(safeLink("javascript:alert(1)"), null);
     assert.equal(safeLink("not a url"), null);
     assert.equal(safeLink(null), null);
-  });
-
-  it("uses POLYA_APP_URL when it is a valid https URL", () => {
-    assert.equal(polyaAppUrl("https://askpolya.com/"), "https://askpolya.com");
-    assert.equal(polyaAppUrl("https://staging.askpolya.com"), "https://staging.askpolya.com");
-    assert.equal(polyaAppUrl(undefined), "https://askpolya.com");
-    assert.equal(polyaAppUrl("ftp://nope"), "https://askpolya.com");
   });
 });
 
@@ -386,8 +339,7 @@ describe("search copies", { skip: !existsSync(shared("rank.ts")) && "polya sourc
   });
 });
 
-it("docLink opens the student's PDF at the passage's page, https only", async () => {
-  const { docLink } = await import("../agent/lib/search-format.ts");
+it("docLink opens the student's PDF at the passage's page, https only", () => {
   assert.equal(docLink("https://x.supabase.co/storage/v1/object/sign/polya_documents/a.pdf?token=t", 7), "https://x.supabase.co/storage/v1/object/sign/polya_documents/a.pdf?token=t#page=7");
   assert.equal(docLink("https://x.supabase.co/a.pdf?token=t", null), "https://x.supabase.co/a.pdf?token=t");
   assert.equal(docLink("http://x/a.pdf", 2), null);

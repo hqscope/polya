@@ -7,25 +7,11 @@ import {
   AI_BUSY_POLYA_IMPORT_QUEUE,
   AI_BUSY_POLYA_IMPORT_STATUS,
   AI_BUSY_POLYA_SEARCH,
-  AI_BUSY_POLYA_SEARCH_HINT,
   AI_BUSY_POLYA_TUTOR,
   AI_BUSY_POLYA_TUTOR_SHORT,
   isAiBusy,
 } from "../src/lib/ai-busy.ts";
-
-// `FunctionError` (`@/lib/functions`) is duck-typed here rather than
-// imported: that module pulls in the Supabase browser client via a `@/`
-// path alias Node's test runner (no bundler) can't resolve. Its real shape
-// is `{ message, code, status }`, exactly what `isAiBusy` reads.
-class FakeFunctionError extends Error {
-  code: string;
-  status: number;
-  constructor(message: string, code: string, status: number) {
-    super(message);
-    this.code = code;
-    this.status = status;
-  }
-}
+import { FakeFunctionError } from "./helpers/function-error.ts";
 
 test("isAiBusy recognizes the code, not the message text", () => {
   assert.equal(isAiBusy({ code: "busy" }), true);
@@ -48,7 +34,6 @@ test("every surface's copy fits COPY.md §11's character budget", () => {
     [AI_BUSY_POLYA_TUTOR, 170],
     [AI_BUSY_POLYA_TUTOR_SHORT, 60],
     [AI_BUSY_POLYA_SEARCH, 90],
-    [AI_BUSY_POLYA_SEARCH_HINT, 45],
     [AI_BUSY_POLYA_IMPORT_STATUS, 36],
     [AI_BUSY_POLYA_IMPORT_DETAIL, 160],
     [AI_BUSY_POLYA_IMPORT_QUEUE, 70],
@@ -64,7 +49,6 @@ test("none of the busy copy uses banned implementation words", () => {
     AI_BUSY_POLYA_TUTOR,
     AI_BUSY_POLYA_TUTOR_SHORT,
     AI_BUSY_POLYA_SEARCH,
-    AI_BUSY_POLYA_SEARCH_HINT,
     AI_BUSY_POLYA_IMPORT_STATUS,
     AI_BUSY_POLYA_IMPORT_DETAIL,
     AI_BUSY_POLYA_IMPORT_QUEUE,

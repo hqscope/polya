@@ -11,6 +11,7 @@ import { formatReconnectedMessage } from "../lib/reconnect.ts";
 import { clearReconnectNotices } from "../lib/reconnect-db.ts";
 import { handToStudent } from "../lib/run-check-ins.ts";
 import { secretKey } from "../lib/secret-box.ts";
+import { errorMessage } from "../lib/text.ts";
 
 const LOG = "[polya gradescope-connect]";
 
@@ -30,7 +31,7 @@ export default defineChannel({
         async afterConnect(userId) {
           clearGradescopeCache(userId);
           await clearReconnectNotices(userId, ["gradescope"]).catch((error: unknown) =>
-            logError("couldn't clear the reconnect notice", { userId, error: describe(error) }),
+            logError("couldn't clear the reconnect notice", { userId, error: errorMessage(error) }),
           );
           // Best effort, after the response: tell the student's thread it worked.
           ctx.waitUntil(
@@ -38,7 +39,7 @@ export default defineChannel({
               const link = await findLinkByUser(serviceDb(), userId);
               if (!link?.thread_id) return;
               await handToStudent(ctx.to, link.thread_id, userId, formatReconnectedMessage("gradescope"), "polya-reconnect");
-            })().catch((error: unknown) => logError("couldn't tell the student's thread", { userId, error: describe(error) })),
+            })().catch((error: unknown) => logError("couldn't tell the student's thread", { userId, error: errorMessage(error) })),
           );
         },
         logError,
@@ -46,7 +47,3 @@ export default defineChannel({
     ),
   ],
 });
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}

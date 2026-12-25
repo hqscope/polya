@@ -1,40 +1,30 @@
 // Database side of the fixes Noel reports by text (polya_imessage_fixes). serviceDb() bypasses RLS,
 // so every query filters by the owner's user_id, which comes from the session's auth (or, for the
 // notify route, from NOEL_HUB_POLYA_USER_ID), never from the model.
-//
-// Until the table's migration is applied, every call reports `unavailable` instead of throwing.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { ACTIVE_FIX_STATUSES, type Fix, FIX_LIMITS, type FixUpdate, isFixStatus } from "./fixes.ts";
-import { isMissingTableError } from "./notes.ts";
 
 const TABLE = "polya_imessage_fixes";
-const COLUMNS = "id, lesson, status, issue_ref, issue_url, pr_url, pr_number, head_sha, created_at";
+const COLUMNS = "id, lesson, status, issue_ref, pr_url, pr_number, head_sha, created_at";
 
 const fixRow = z.object({
   id: z.union([z.number(), z.string()]),
   lesson: z.string(),
   status: z.string(),
   issue_ref: z.string().nullable(),
-  issue_url: z.string().nullable(),
   pr_url: z.string().nullable(),
   pr_number: z.number().nullable(),
   head_sha: z.string().nullable(),
   created_at: z.string(),
 });
 
-export type FixesResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly unavailable: boolean };
+export type FixesResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false };
 
-interface DbError {
-  readonly code?: string | null;
-  readonly message: string;
-}
-
-function failed(action: string, error: DbError): { ok: false; unavailable: boolean } {
-  if (isMissingTableError(error)) return { ok: false, unavailable: true };
+function failed(action: string, error: { readonly message: string }): { ok: false } {
   console.error(`[polya fixes] ${action} failed:`, error.message);
-  return { ok: false, unavailable: false };
+  return { ok: false };
 }
 
 function toFix(raw: unknown): Fix | null {
@@ -47,7 +37,6 @@ function toFix(raw: unknown): Fix | null {
     lesson: row.data.lesson,
     status: row.data.status,
     issueRef: row.data.issue_ref,
-    issueUrl: row.data.issue_url,
     prUrl: row.data.pr_url,
     prNumber: row.data.pr_number,
     headSha: row.data.head_sha,
@@ -84,7 +73,7 @@ export async function insertFix(db: SupabaseClient, ownerId: string, lesson: str
   const { data, error } = await db.from(TABLE).insert({ user_id: ownerId, lesson }).select("id").single();
   if (error) return failed("insert", error);
   const id = Number((data as { id?: unknown } | null)?.id);
-  return Number.isSafeInteger(id) ? { ok: true, value: id } : { ok: false, unavailable: false };
+  return Number.isSafeInteger(id) ? { ok: true, value: id } : { ok: false };
 }
 
 export async function attachIssue(db: SupabaseClient, ownerId: string, id: number, issueRef: string, issueUrl: string): Promise<FixesResult<true>> {

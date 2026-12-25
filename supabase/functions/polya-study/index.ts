@@ -38,6 +38,7 @@ import { bearerToken } from "../_shared/service-role.ts";
 import { service } from "../_shared/service.ts";
 import { downloadFromStorage } from "../_shared/ingest.ts";
 import { retrieve } from "../_shared/retrieval.ts";
+import { isRecordId } from "../_shared/material-focus.ts";
 import { buildSources, evidenceBlock, type EvidenceSource } from "../_shared/prompts.ts";
 import { trackServer } from "../_shared/events.ts";
 import { claimRateLimit, rateLimitedResponse, withinDailyCap } from "../_shared/rate-limit.ts";
@@ -112,8 +113,7 @@ import { asPlan } from "../_shared/coach-blocks.ts";
 // The tutor's model. It has a row in ai-budget.ts MODEL_PRICES, so budget
 // estimates are exact without touching that shared file.
 const STUDY_MODEL = "claude-sonnet-5";
-const ANTHROPIC_KEY = (globalThis as { Deno?: { env: { get(k: string): string | undefined } } })
-  .Deno?.env.get("ANTHROPIC_API_KEY") ?? "";
+const ANTHROPIC_KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
 
 // Calls are synchronous inside one request, so their timeouts must add up to
 // well under the edge function's 150 s.
@@ -132,8 +132,7 @@ const DOC_CHARS_PER_PAGE = 9_000;
 const PAST_EXAMS_MAX = 3;
 
 // The iMessage agent's service caller (see the header) may only do these.
-const SUPABASE_URL = (globalThis as { Deno?: { env: { get(k: string): string | undefined } } })
-  .Deno?.env.get("SUPABASE_URL") ?? "";
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_CALLER_ACTIONS = new Set(["generate_questions", "submit_attempt"]);
 
 const SLOW_MESSAGE = "Writing questions took longer than expected. Please try again.";
@@ -178,10 +177,8 @@ type DocumentBlock = {
   cache_control?: { type: "ephemeral" };
 };
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 function requireId(value: unknown, what: string): string {
-  if (typeof value !== "string" || !UUID_RE.test(value)) {
+  if (!isRecordId(value)) {
     throw new HttpError(`Missing or invalid ${what}.`, 400);
   }
   return value;
@@ -402,8 +399,6 @@ async function formulaSheetInputs(userId: string, sheets: SourceRow[], cache = t
   if (cache && documents.length > 0) documents[documents.length - 1]!.cache_control = { type: "ephemeral" };
   return { documents, excerpts, docChars };
 }
-
-const textChars = (excerpts: readonly Excerpt[]) => excerpts.reduce((sum, e) => sum + e.text.length, 0);
 
 /** Claims the Anthropic budget for one call, then makes it. */
 async function budgetedCall(
@@ -652,7 +647,7 @@ async function writeVerifiedBatch(
   }
 
   // 3. An independent solve that never sees the keys.
-  const kept: { question: PreparedQuestion; verification: Record<string, unknown> }[] = [];
+  const kept: PreparedQuestion[] = [];
   if (prepared.length > 0) {
     const remaining = REQUEST_BUDGET_MS - (Date.now() - options.started);
     if (remaining < 15_000) return { ok: false, response: json({ error: SLOW_MESSAGE, code: "slow" }, 503) };
@@ -673,7 +668,7 @@ async function writeVerifiedBatch(
     prepared.forEach((question, i) => {
       const agreement = checkAgreement(question.keys, answers[i]);
       if (agreement.agree) {
-        kept.push({ question, verification: { checked_by: STUDY_MODEL, agreed: true } });
+        kept.push(question);
       } else {
         dropped.push(agreement.reason);
       }
@@ -683,7 +678,7 @@ async function writeVerifiedBatch(
 
   // 4. Save what passed.
   const saved: SavedQuestion[] = [];
-  for (const { question, verification } of kept) {
+  for (const question of kept) {
     const { data: row, error } = await service
       .from("polya_practice_questions")
       .insert({
@@ -704,7 +699,7 @@ async function writeVerifiedBatch(
       user_id: userId,
       answers: question.keys,
       explanation: question.explanation,
-      verification: { ...verification, dropped_in_batch: dropped.length },
+      verification: { checked_by: STUDY_MODEL, agreed: true, dropped_in_batch: dropped.length },
     });
     if (keyError) {
       // A question without its key could never be graded: remove it.
@@ -981,15 +976,11 @@ async function loadMock(userId: string, mockId: string): Promise<MockRow> {
   return data as MockRow;
 }
 
-function mockState(mock: MockRow, total: number) {
-  return { status: mock.status, built: mock.question_ids.length, total };
-}
-
 async function buildMock(request: Request, userId: string, mockId: string): Promise<Response> {
   const started = Date.now();
   const mock = await loadMock(userId, mockId);
   const total = Number((mock.spec as { question_count?: unknown })?.question_count) || mock.question_ids.length;
-  if (mock.status !== "building") return json(mockState(mock, total));
+  if (mock.status !== "building") return json({ status: mock.status, built: mock.question_ids.length, total });
 
   const exam = await loadExam(userId, mock.exam_id);
   const [{ data: topicRows }, { data: bankRows }, { data: attemptRows }, reserved] = await Promise.all([
@@ -1011,7 +1002,7 @@ async function buildMock(request: Request, userId: string, mockId: string): Prom
 
   let picked = pickMockQuestions({ spec: spec.spec, have: mock.question_ids, bank, attemptedIds: attempted, reservedIds: reserved });
   let have = [...mock.question_ids, ...picked.chosen];
-  let writtenNote: string | null = null;
+  let dailyCapReached = false;
 
   const target = biggestDeficit(picked.deficits, spec.spec);
   if (target) {
@@ -1023,7 +1014,6 @@ async function buildMock(request: Request, userId: string, mockId: string): Prom
         await service.from("polya_mock_exams").update({ question_ids: have }).eq("id", mock.id).eq("status", "building");
         return batch.response;
       }
-      if (batch.saved.length === 0) writtenNote = "kept_none";
       picked = pickMockQuestions({
         spec: spec.spec,
         have,
@@ -1033,16 +1023,16 @@ async function buildMock(request: Request, userId: string, mockId: string): Prom
       });
       have = [...have, ...picked.chosen];
     } else {
-      writtenNote = "daily_cap";
+      dailyCapReached = true;
     }
   }
 
   // Ready when full, or when nothing more can be written today and there's
   // enough for a real (shorter) mock.
   const full = have.length >= spec.spec.question_count;
-  const stuck = writtenNote === "daily_cap" && have.length >= MOCK_MIN_QUESTIONS;
+  const stuck = dailyCapReached && have.length >= MOCK_MIN_QUESTIONS;
   const status = full || stuck ? "ready" : "building";
-  if (writtenNote === "daily_cap" && !stuck) {
+  if (dailyCapReached && !stuck) {
     await service.from("polya_mock_exams").update({ question_ids: have }).eq("id", mock.id).eq("status", "building");
     return rateLimitedResponse({
       message: "Polya has written as many new questions as it can today. Try again tomorrow to finish this mock exam.",

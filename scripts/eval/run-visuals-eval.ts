@@ -163,12 +163,13 @@ async function generate(item: PromptItem, model: string, units: RetrievedUnit[],
     units,
     message: item.message,
   });
+  const effort = settings.effort ?? (providerFor(model) === "gemini" ? GEMINI_TUTOR_THINKING : undefined);
   const client = createTeachingClient({
     model,
     system,
     messages: [{ role: "user", content: userTurn }],
     maxTokens: settings.maxTokens,
-    effort: settings.effort ?? (providerFor(model) === "gemini" ? GEMINI_TUTOR_THINKING : undefined),
+    effort,
     anthropic: anthropicCredential(),
     geminiKey: process.env.GEMINI_API_KEY ?? "",
   });
@@ -182,7 +183,7 @@ async function generate(item: PromptItem, model: string, units: RetrievedUnit[],
   return {
     id: item.id,
     model,
-    effort: settings.effort ?? (providerFor(model) === "gemini" ? GEMINI_TUTOR_THINKING : undefined),
+    effort,
     maxTokens: settings.maxTokens,
     raw,
     stopReason: outcome.stopReason,
@@ -337,8 +338,6 @@ function report(model: string, rows: Scored[]): string[] {
     "",
   ];
 }
-
-// ---------------------------------------------------------------------------
 
 function arg(name: string): string | null {
   const at = process.argv.indexOf(`--${name}`);

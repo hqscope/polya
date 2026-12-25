@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { selectCheckIns, type CheckInLink, type SentCheckIn } from "../agent/lib/check-ins.ts";
+import { formatCheckInMessage, selectCheckIns, type CheckInLink, type SentCheckIn } from "../agent/lib/check-ins.ts";
 import type { GsAssignment } from "../agent/lib/gradescope/types.ts";
 import {
   BASELINE_SENT_AT,
@@ -11,6 +11,7 @@ import {
   isNewlyPosted,
   mergeAssignments,
   pickAssignment,
+  pickMiss,
   prepareCheckIns,
   titleScore,
   titleTokens,
@@ -19,6 +20,7 @@ import {
   type ReminderItem,
   type ReminderMode,
 } from "../agent/lib/reminders.ts";
+import { checkInLink } from "./check-in-link.ts";
 
 const STUDENT = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -28,6 +30,7 @@ const LAB5 = "aaaaaaaa-0000-4000-8000-000000000005";
 // Thu Oct 15 2026, 9:00 AM in Los Angeles (PDT, UTC-7) and 12:00 PM in New York (EDT, UTC-4).
 const THU_9AM_LA = new Date("2026-10-15T16:00:00Z");
 const FRI_1159PM_LA = "2026-10-17T06:59:00Z"; // due_soon from THU_9AM_LA (~38h)
+const MON_1159PM_LA = "2026-10-20T06:59:00Z"; // more than 48h after THU_9AM_LA
 const THU_1159PM_LA = "2026-10-16T06:59:00Z"; // due_today in Los Angeles, tomorrow in New York
 
 function canvas(sourceId: string, title: string, dueAt: string | null, overrides: Partial<CanvasAssignmentInput> = {}): CanvasAssignmentInput {
@@ -49,17 +52,8 @@ function gs(assignmentId: string, title: string, dueAt: string | null, status: G
   };
 }
 
-function link(overrides: Partial<CheckInLink> = {}): CheckInLink {
-  return {
-    userId: STUDENT,
-    threadId: "imessage:thread",
-    timezone: "America/Los_Angeles",
-    checkInsEnabled: true,
-    quietStart: 22,
-    quietEnd: 8,
-    ...overrides,
-  };
-}
+const link = (overrides: Partial<CheckInLink> = {}) =>
+  checkInLink({ userId: STUDENT, threadId: "imessage:thread", ...overrides });
 
 /** Items -> prepareCheckIns -> selectCheckIns, as the loop runs them. */
 function plan(input: {
@@ -82,6 +76,12 @@ function plan(input: {
     now,
   });
   return selectCheckIns({ links: [input.link ?? link()], assignments: prepared.assignments, sent: prepared.sent, now })[0];
+}
+
+/** The hand-off text for a plan made at THU_9AM_LA. */
+function message(result: ReturnType<typeof plan>): string {
+  assert.ok(result);
+  return formatCheckInMessage(result.items, result.timezone, THU_9AM_LA);
 }
 
 function picked(input: Parameters<typeof plan>[0]): [string, string][] {
@@ -188,7 +188,7 @@ describe("submission-aware reminders", () => {
       [[`canvas:${HW7}`, "due_soon"]],
     );
     assert.equal(
-      result?.message,
+      message(result),
       [
         "[polya check-in]",
         "",
@@ -281,7 +281,7 @@ describe("graded check-ins", () => {
       [["gs:900:1006", "graded"]],
     );
     assert.match(
-      result?.message ?? "",
+      message(result),
       /\n\ntype: graded\nassignment: Homework 6\ncourse: CS 61A\nscore: 8\.0 \/ 10\.0\nitem_key: gs:900:1006$/,
     );
     const sent: SentCheckIn[] = [{ userId: STUDENT, sourceId: "gs:900:1006", kind: "graded", sentAt: "2026-10-14T18:00:00Z" }];
@@ -325,7 +325,6 @@ describe("graded check-ins", () => {
 
 describe("new-assignment check-ins", () => {
   const HW8 = "aaaaaaaa-0000-4000-8000-000000000008";
-  const MON_1159PM_LA = "2026-10-20T06:59:00Z"; // more than 48h after THU_9AM_LA
   const COURSE_ADDED = "2026-09-01T00:00:00Z";
   const freshCanvas = (overrides: Partial<CanvasAssignmentInput> = {}) =>
     canvas(HW8, "Homework 8", MON_1159PM_LA, { createdAt: "2026-10-15T14:00:00Z", courseCreatedAt: COURSE_ADDED, ...overrides });
@@ -337,7 +336,7 @@ describe("new-assignment check-ins", () => {
       [[`canvas:${HW8}`, "new_assignment"]],
     );
     assert.equal(
-      result?.message,
+      message(result),
       [
         "[polya check-in]",
         "",
@@ -391,7 +390,6 @@ describe("new-assignment check-ins", () => {
 });
 
 describe("first run with Gradescope (no flood)", () => {
-  const MON_1159PM_LA = "2026-10-20T06:59:00Z";
   const before = [
     gs("1005", "Homework 5", "2026-10-08T06:59:00Z", "graded", { score: "10 / 10" }),
     gs("1006", "Homework 6", "2026-10-14T06:59:00Z", "submitted"),
@@ -478,6 +476,15 @@ describe("finding the assignment a student means", () => {
     assert.equal(pickAssignment(items, { title: "7" }).kind, "ambiguous");
     assert.equal(pickAssignment(items, { title: "hw 8" }).kind, "none");
     assert.equal(pickAssignment(items, { itemKey: "gs:900:missing" }).kind, "none");
+  });
+
+  it("tells the tools what to ask when a pick isn't one assignment", () => {
+    const none = pickAssignment(items, { title: "hw 8" });
+    assert.ok(none.kind === "none");
+    assert.deepEqual(Object.keys(pickMiss(none, THU_9AM_LA, "America/Los_Angeles")), ["reason"]);
+    const several = pickAssignment(items, { title: "7" });
+    assert.ok(several.kind === "ambiguous");
+    assert.equal(pickMiss(several, THU_9AM_LA, "America/Los_Angeles").matches?.length, 2);
   });
 
   it("validates item keys", () => {

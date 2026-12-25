@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { notebookToHtml, textToHtml } from "../supabase/functions/_shared/site-notebook.ts";
+import { notebookToHtml } from "../supabase/functions/_shared/site-notebook.ts";
 import { stripHtmlToText } from "../supabase/functions/_shared/canvas.ts";
 
 const notebook = {
@@ -29,9 +29,4 @@ test("anything that isn't a notebook is refused", () => {
   assert.equal(notebookToHtml("not json", "x"), null);
   assert.equal(notebookToHtml(JSON.stringify({ cells: [] }), "x"), null);
   assert.equal(notebookToHtml(JSON.stringify({ hello: "world" }), "x"), null);
-});
-
-test("plain text keeps its line breaks and is escaped", () => {
-  const text = stripHtmlToText(textToHtml("Line one\n<b>Line two</b>", "Notes"));
-  assert.match(text, /Line one\n<b>Line two<\/b>/);
 });

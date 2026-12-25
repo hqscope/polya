@@ -8,20 +8,10 @@
 //
 // Kinds, most urgent first: last_call (due within 6 hours), due_today, due_soon (24 to 48 hours
 // out), new_assignment (just posted, due more than 48 hours out), graded (a Gradescope score came
-// back). The last three were added after polya_imessage_reminders; until the database accepts them
-// a claim throws CheckInKindUnavailableError and the run selects again without them.
+// back).
+import { oneLine } from "./text.ts";
 
 export type CheckInKind = "due_today" | "due_soon" | "last_call" | "graded" | "new_assignment";
-
-/** Thrown by a claim when the database doesn't accept this kind yet (its check constraint, 23514). */
-export class CheckInKindUnavailableError extends Error {
-  readonly kind: CheckInKind;
-  constructor(kind: CheckInKind) {
-    super(`The database doesn't accept ${kind} check-ins yet`);
-    this.name = "CheckInKindUnavailableError";
-    this.kind = kind;
-  }
-}
 
 /** One row of polya_imessage_links, reduced to what the loop needs. */
 export interface CheckInLink {
@@ -81,7 +71,6 @@ export interface PlannedCheckIn {
   /** The resolved IANA time zone used for every local-time decision and for the message. */
   readonly timezone: string;
   readonly items: readonly CheckInItem[];
-  readonly message: string;
 }
 
 export interface SelectCheckInsInput {
@@ -89,8 +78,6 @@ export interface SelectCheckInsInput {
   readonly assignments: readonly CheckInAssignment[];
   readonly sent: readonly SentCheckIn[];
   readonly now: Date;
-  /** Kinds the database doesn't accept yet: never selected. last_call falls back to due_today. */
-  readonly unavailableKinds?: ReadonlySet<CheckInKind>;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -103,11 +90,6 @@ export const CHECK_IN_RULES = {
   /** last_call fires while the deadline is at most lastCallMaxLeadMs and at least lastCallMinLeadMs away. */
   lastCallMaxLeadMs: 6 * HOUR_MS,
   lastCallMinLeadMs: 30 * 60 * 1000,
-  /**
-   * due_today fires while the deadline is more than this far away and still today. With last_call
-   * available, due_today stops where last_call starts (6 hours) instead.
-   */
-  dueTodayMinLeadMs: 2 * HOUR_MS,
   /** due_soon fires while the deadline is between these two distances (inclusive). */
   dueSoonMinMs: 24 * HOUR_MS,
   dueSoonMaxMs: 48 * HOUR_MS,
@@ -135,8 +117,6 @@ const KIND_LABEL: Readonly<Record<CheckInKind, string>> = {
   graded: "graded",
 };
 
-const NO_KINDS: ReadonlySet<CheckInKind> = new Set();
-
 export const CHECK_IN_PREFIX = "[polya check-in]";
 export const DEFAULT_TIME_ZONE = "America/Los_Angeles";
 const DEFAULT_QUIET_START = 22;
@@ -144,13 +124,7 @@ const DEFAULT_QUIET_END = 8;
 const MAX_FIELD_LENGTH = 120;
 
 /** Selects the check-ins to send now: at most one message per student. */
-export function selectCheckIns({
-  links,
-  assignments,
-  sent,
-  now,
-  unavailableKinds = NO_KINDS,
-}: SelectCheckInsInput): PlannedCheckIn[] {
+export function selectCheckIns({ links, assignments, sent, now }: SelectCheckInsInput): PlannedCheckIn[] {
   const nowMs = now.getTime();
   if (!Number.isFinite(nowMs)) return [];
 
@@ -182,7 +156,7 @@ export function selectCheckIns({
       if (assignment.userId !== link.userId || seen.has(assignment.sourceId)) continue;
       if (assignment.dueAt === null) continue;
       const dueAt = new Date(assignment.dueAt);
-      const kind = classifyAssignment(assignment, dueAt, now, timezone, unavailableKinds);
+      const kind = classifyAssignment(assignment, dueAt, now, timezone);
       if (!kind || alreadySent.has(sentKey(assignment.sourceId, kind))) continue;
       // A check-in about this same assignment went out within the last few hours: wait.
       if (nowMs - (lastSentMs.get(assignment.sourceId) ?? -Infinity) < CHECK_IN_RULES.sameItemGapMs) continue;
@@ -207,14 +181,13 @@ export function selectCheckIns({
       threadId: link.threadId,
       timezone,
       items,
-      message: formatCheckInMessage(items, timezone, now),
     });
   }
   return plans;
 }
 
 /** Message order, which is also who goes first when the budget is short: most urgent kind, then earliest due. */
-export function compareCheckInItems(a: CheckInItem, b: CheckInItem): number {
+function compareCheckInItems(a: CheckInItem, b: CheckInItem): number {
   return (
     KIND_PRIORITY[a.kind] - KIND_PRIORITY[b.kind] ||
     a.dueAt.getTime() - b.dueAt.getTime() ||
@@ -224,32 +197,19 @@ export function compareCheckInItems(a: CheckInItem, b: CheckInItem): number {
 
 /**
  * The deadline kind an assignment qualifies for at `now`, or null. last_call: due in 30 minutes to
- * 6 hours. due_today: due later in the student's current local day and more than 6 hours away
- * (more than 2 hours when last_call is unavailable). due_soon: due 24 to 48 hours from now. The
- * windows never overlap: the local day always ends less than 24 hours ahead (25 on a DST day,
- * where due_soon is checked first).
+ * 6 hours. due_today: due later in the student's current local day and more than 6 hours away.
+ * due_soon: due 24 to 48 hours from now. The windows never overlap: the local day always ends less
+ * than 24 hours ahead (25 on a DST day, where due_soon is checked first).
  */
-export function classifyDue(
-  dueAt: Date,
-  now: Date,
-  timezone: string,
-  unavailable: ReadonlySet<CheckInKind> = NO_KINDS,
-): CheckInKind | null {
+export function classifyDue(dueAt: Date, now: Date, timezone: string): CheckInKind | null {
   const lead = dueAt.getTime() - now.getTime();
   if (!Number.isFinite(lead) || lead <= 0) return null;
-  const lastCall = !unavailable.has("last_call");
-  if (lastCall && lead <= CHECK_IN_RULES.lastCallMaxLeadMs) {
+  if (lead <= CHECK_IN_RULES.lastCallMaxLeadMs) {
     return lead >= CHECK_IN_RULES.lastCallMinLeadMs ? "last_call" : null;
   }
-  if (lead >= CHECK_IN_RULES.dueSoonMinMs && lead <= CHECK_IN_RULES.dueSoonMaxMs) {
-    return unavailable.has("due_soon") ? null : "due_soon";
-  }
+  if (lead >= CHECK_IN_RULES.dueSoonMinMs && lead <= CHECK_IN_RULES.dueSoonMaxMs) return "due_soon";
   const zone = resolveTimeZone(timezone);
-  const minLead = lastCall ? CHECK_IN_RULES.lastCallMaxLeadMs : CHECK_IN_RULES.dueTodayMinLeadMs;
-  if (lead > minLead && !unavailable.has("due_today") && localClock(dueAt, zone).day === localClock(now, zone).day) {
-    return "due_today";
-  }
-  return null;
+  return localClock(dueAt, zone).day === localClock(now, zone).day ? "due_today" : null;
 }
 
 /** The kind one candidate qualifies for: graded entries only get `graded`; the rest go by due date. */
@@ -258,16 +218,12 @@ function classifyAssignment(
   dueAt: Date,
   now: Date,
   timezone: string,
-  unavailable: ReadonlySet<CheckInKind>,
 ): CheckInKind | null {
-  if (assignment.score !== undefined) return assignment.score && !unavailable.has("graded") ? "graded" : null;
-  const kind = classifyDue(dueAt, now, timezone, unavailable);
+  if (assignment.score !== undefined) return assignment.score ? "graded" : null;
+  const kind = classifyDue(dueAt, now, timezone);
   if (kind) return kind;
   const lead = dueAt.getTime() - now.getTime();
-  if (assignment.isNew && lead > CHECK_IN_RULES.newAssignmentMinLeadMs && !unavailable.has("new_assignment")) {
-    return "new_assignment";
-  }
-  return null;
+  return assignment.isNew && lead > CHECK_IN_RULES.newAssignmentMinLeadMs ? "new_assignment" : null;
 }
 
 /** True when it's the student's quiet hours right now, in their own time zone. */
@@ -381,11 +337,10 @@ function validHour(value: number): boolean {
 }
 
 /** Intl may use narrow no-break spaces ("11:59\u202fPM"); keep the message plain ASCII spacing. */
-function plain(value: string): string {
+export function plain(value: string): string {
   return value.replace(/\s+/gu, " ");
 }
 
 function cleanText(value: string): string {
-  const flat = value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(/\s+/gu, " ").trim();
-  return flat.length > MAX_FIELD_LENGTH ? `${flat.slice(0, MAX_FIELD_LENGTH - 1).trimEnd()}…` : flat;
+  return oneLine(value, MAX_FIELD_LENGTH);
 }

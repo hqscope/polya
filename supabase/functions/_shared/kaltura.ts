@@ -6,8 +6,8 @@
 //   1. Canvas sessionless_launch → one-time URL → LTI 1.3 login/redirect dance
 //      (auto-submitting forms + redirects) → lands on the KMS host, which JS-
 //      redirects to the course channel page /channel/{courseId}/{categoryId}.
-//   2. From the channel page read partnerId, the gallery category id, and the
-//      visible media entry ids (server-rendered into the page).
+//   2. From the channel page read partnerId and the visible media entry ids
+//      (server-rendered into the page).
 //   3. Every KMS-issued client KS is URI-restricted (EXCEEDED_RESTRICTED_URI),
 //      so instead open an anonymous *widget session* for the partner — enough
 //      to read entry metadata, caption assets, and transcript attachments — and
@@ -41,8 +41,6 @@ export interface KalturaSession {
   // Anonymous widget-session KS used for all API reads. Not entitlement-bearing
   // and short-lived; kept in memory only, never persisted or logged.
   widgetKs: string;
-  // Gallery category id (from the channel URL) — a best-effort listing hint.
-  categoryId: string | null;
   // Media entry ids server-rendered into the channel/gallery page. This is the
   // reliable enumeration source (anonymous category listing is entitlement-
   // gated and returns nothing).
@@ -165,12 +163,6 @@ export function extractJsRedirect(html: string): string | null {
   const match =
     /window\.location\.href\s*=\s*["']([^"']+)["']/.exec(html) ??
     /window\.location\.replace\(\s*["']([^"']+)["']/.exec(html);
-  return match ? match[1]! : null;
-}
-
-// Category id is the last path segment of /channel/{courseId}/{categoryId}.
-export function extractCategoryIdFromPath(path: string): string | null {
-  const match = /\/channel\/\d+\/(\d+)/.exec(path) ?? /\/channel\/(\d+)(?:\/|$)/.exec(path);
   return match ? match[1]! : null;
 }
 
@@ -350,12 +342,8 @@ export async function openKalturaSession(sessionlessLaunchUrl: string): Promise<
       await response.body?.cancel().catch(() => {});
       if (!location) break;
       channelUrl = new URL(location, resolved).toString();
-      channelHtml = "";
-      // Re-fetch the redirected location on the next loop by seeding it as a
-      // JS redirect target is awkward; fetch it directly here instead.
       const followed = await danceFetch(channelUrl, { method: "GET" }, jar, diagnostics, `channel${redirect}b`);
       channelHtml = await followed.text().catch(() => "");
-      channelUrl = channelUrl;
     } else {
       channelHtml = await response.text().catch(() => "");
       channelUrl = resolved;
@@ -367,11 +355,10 @@ export async function openKalturaSession(sessionlessLaunchUrl: string): Promise<
     throw new Error(`No lecture-video partner found (${diagnostics.join(" → ")})`);
   }
   const serviceUrl = extractServiceUrl(channelHtml) ?? "https://www.kaltura.com";
-  const categoryId = extractCategoryIdFromPath(channelUrl) ?? extractCategoryIdFromPath(channelHtml);
   const entryIds = scrapeEntryIds(channelHtml);
   const widgetKs = await startWidgetSession(serviceUrl, partnerId);
 
-  return { serviceUrl, partnerId, widgetKs, categoryId, entryIds, diagnostics };
+  return { serviceUrl, partnerId, widgetKs, entryIds, diagnostics };
 }
 
 // ---------------------------------------------------------------------------

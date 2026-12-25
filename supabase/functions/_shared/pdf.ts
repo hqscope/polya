@@ -36,8 +36,8 @@ export async function getPdfInfo(bytes: ArrayBuffer): Promise<PdfInfo> {
 }
 
 // Extract text for pages [startPage, startPage + count) (1-indexed, inclusive
-// of startPage). Pages with < MIN_TEXT_CHARS of text are counted empty and
-// omitted (they'd contribute noise, and scanned pages need OCR — out of v1).
+// of startPage). Pages with < MIN_TEXT_CHARS of text are left out of `pages`
+// (they'd only add noise) and listed in emptyPages for OCR.
 export async function extractPageRange(
   bytes: ArrayBuffer,
   startPage: number,
@@ -68,12 +68,3 @@ export async function extractPageRange(
   const done = to >= total;
   return { pages, emptyPages, sparsePages, nextPage: to + 1, done };
 }
-
-// Heuristic: a source is "needs_ocr" when almost every page had too little
-// selectable text (scanned document / image-only slides).
-export function isMostlyScanned(emptyPages: number, totalPages: number): boolean {
-  if (totalPages === 0) return false;
-  return emptyPages / totalPages > 0.6;
-}
-
-export { MIN_TEXT_CHARS, SPARSE_TEXT_CHARS };

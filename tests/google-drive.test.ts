@@ -2,9 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  DriveNotFoundError,
-  DriveUnreadableError,
-  fetchDrivePdfWithToken,
   fetchPublicGooglePdf,
   googleSourceKey,
   googleViewUrl,
@@ -113,60 +110,4 @@ test("fetchPublic follows public redirects, refuses private hops, and caps the b
 
   const gone = await fetchPublic(fakeFetch(() => undefined).fn, "https://site.edu/a", { maxBytes: 10 });
   assert.equal(gone.status, 404);
-});
-
-function driveApi(meta: Record<string, Record<string, unknown>>, files: Record<string, Response | (() => Response)>) {
-  return fakeFetch((url, init) => {
-    assert.equal(init?.method ?? "GET", "GET", "every Drive call is a read");
-    assert.match(String(new Headers(init?.headers).get("Authorization")), /^Bearer /);
-    const match = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)(\/export)?$/);
-    if (!match) return undefined;
-    const id = decodeURIComponent(match[1]!);
-    if (match[2] || url.searchParams.get("alt") === "media") {
-      const body = files[`${id}${match[2] ? ":export" : ":media"}`];
-      return typeof body === "function" ? body() : body;
-    }
-    const m = meta[id];
-    return m ? Response.json(m) : Response.json({ error: { errors: [{ reason: "notFound" }] } }, { status: 404 });
-  });
-}
-
-test("fetchDrivePdfWithToken downloads PDFs and exports Slides as PDF", async () => {
-  const api = driveApi(
-    {
-      pdf1aaaaaaaa: { id: "pdf1aaaaaaaa", name: "Worksheet.pdf", mimeType: "application/pdf" },
-      deck1aaaaaaa: { id: "deck1aaaaaaa", name: "Lecture 12", mimeType: "application/vnd.google-apps.presentation" },
-    },
-    { "pdf1aaaaaaaa:media": () => new Response(PDF), "deck1aaaaaaa:export": () => new Response(PDF) },
-  );
-  const pdf = await fetchDrivePdfWithToken(api.fn, "tok", { kind: "file", id: "pdf1aaaaaaaa" });
-  assert.deepEqual(pdf.bytes, PDF);
-  const deck = await fetchDrivePdfWithToken(api.fn, "tok", { kind: "slides", id: "deck1aaaaaaa" });
-  assert.equal(deck.meta.name, "Lecture 12");
-  assert.ok(api.calls.some((u) => u.includes("/deck1aaaaaaa/export?mimeType=application%2Fpdf")));
-});
-
-test("fetchDrivePdfWithToken follows a shortcut once and maps Drive refusals", async () => {
-  const api = driveApi(
-    {
-      short1aaaaaa: { id: "short1aaaaaa", mimeType: "application/vnd.google-apps.shortcut", shortcutDetails: { targetId: "pdf1aaaaaaaa" } },
-      pdf1aaaaaaaa: { id: "pdf1aaaaaaaa", name: "Real.pdf", mimeType: "application/pdf" },
-      sheet1aaaaaa: { id: "sheet1aaaaaa", mimeType: "application/vnd.google-apps.spreadsheet" },
-      locked1aaaaa: { id: "locked1aaaaa", mimeType: "application/pdf" },
-    },
-    {
-      "pdf1aaaaaaaa:media": () => new Response(PDF),
-      "locked1aaaaa:media": () => Response.json({ error: { errors: [{ reason: "cannotDownloadFile" }] } }, { status: 403 }),
-    },
-  );
-  assert.equal((await fetchDrivePdfWithToken(api.fn, "tok", { kind: "file", id: "short1aaaaaa" })).meta.name, "Real.pdf");
-  await assert.rejects(fetchDrivePdfWithToken(api.fn, "tok", { kind: "file", id: "missing1aaaa" }), DriveNotFoundError);
-  await assert.rejects(
-    fetchDrivePdfWithToken(api.fn, "tok", { kind: "file", id: "sheet1aaaaaa" }),
-    (e: unknown) => e instanceof DriveUnreadableError && e.reason === "unsupported",
-  );
-  await assert.rejects(
-    fetchDrivePdfWithToken(api.fn, "tok", { kind: "file", id: "locked1aaaaa" }),
-    (e: unknown) => e instanceof DriveUnreadableError && e.reason === "no_download",
-  );
 });

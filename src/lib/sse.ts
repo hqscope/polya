@@ -20,16 +20,6 @@ export interface TutorSource {
 
 export type MasteryVerdict = "pass" | "partial" | "fail";
 
-// Lecture Mode. The board text box sends a plain string; a capture client sends
-// the structured window. The tutor normalizes both into one shape server-side,
-// so nothing here needs to know which surface produced it.
-export interface LectureContextInput {
-  typed?: string;
-  transcript?: string;
-  frames?: Array<string | { text: string }>;
-  captured_at?: string;
-}
-
 // What the room contributed to this answer — shape only. The captured text is
 // never echoed back; this exists so the UI can say the board was shortened
 // rather than quietly answering half an example.
@@ -71,7 +61,7 @@ export interface TutorRequest {
   conversation_id?: string;
   attempt?: boolean;
   mastery?: { phase: "start"; concept: string } | { phase: "answer"; check_id: string };
-  context?: string | LectureContextInput;
+  context?: string;
 }
 
 export type FunctionStreamOpen =
@@ -184,15 +174,9 @@ export async function streamTutor(
       case "mastery":
         handlers.onMastery?.(payload as Parameters<NonNullable<TutorStreamHandlers["onMastery"]>>[0]);
         break;
-      case "error": {
-        // Budget claims happen before the stream opens (R-5), so a busy
-        // refusal is expected on the non-OK branch above, not here — this
-        // is defensive in case that ever changes.
-        const code = typeof payload.code === "string" ? payload.code : undefined;
-        const message = typeof payload.error === "string" ? payload.error : TUTOR_COPY.unavailable;
-        handlers.onError(code === AI_BUSY_CODE ? AI_BUSY_POLYA_TUTOR : message, code);
+      case "error":
+        handlers.onError(typeof payload.error === "string" ? payload.error : TUTOR_COPY.unavailable);
         break;
-      }
     }
   });
 }

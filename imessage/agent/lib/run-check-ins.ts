@@ -45,8 +45,6 @@ import {
 import { loadStudentReminderData } from "./reminders-db.ts";
 import { STUDENT_ATTRIBUTE } from "./student.ts";
 
-export type { CheckInRunCounts } from "./check-ins-runner.ts";
-
 export interface LoopRunCounts extends CheckInRunCounts {
   /** The exam pass, or null when it failed as a whole (the check-ins still ran). */
   exams: ExamRunCounts | null;

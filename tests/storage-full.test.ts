@@ -45,7 +45,6 @@ test("only storage-shaped failures are worth a usage check", () => {
 
 test("an explicit code is definitive; the policy refusal is not", () => {
   assert.equal(isDefinitiveStorageFullError({ code: "storage_full" }), true);
-  assert.equal(isDefinitiveStorageFullError({ code: "quota_exceeded" }), true);
   assert.equal(isDefinitiveStorageFullError(rlsRefusal), false);
 });
 

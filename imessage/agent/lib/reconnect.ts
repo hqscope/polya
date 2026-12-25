@@ -10,6 +10,7 @@
 import { inQuietHours, type CheckInLink } from "./check-ins.ts";
 import { GradescopeError, type GradescopeErrorCode } from "./gradescope/client.ts";
 import type { GradescopeState } from "./reminders-db.ts";
+import { errorMessage } from "./text.ts";
 
 export type ReconnectService = "canvas" | "gradescope";
 
@@ -137,13 +138,13 @@ export function formatReconnectedMessage(service: ReconnectService): string {
 // ---------------------------------------------------------------------------------------------
 // One pass of the loop, I/O injected.
 
-export type ReconnectClaim = "won" | "lost" | "unavailable";
+export type ReconnectClaim = "won" | "lost";
 
 export interface ReconnectDeps {
   /** Same students as check-ins: check-ins on and a thread to text. */
   loadLinks(): Promise<readonly CheckInLink[]>;
-  /** The student's notice rows, or null when the table doesn't exist yet (skip texting). */
-  loadNotices(userId: string): Promise<readonly ReconnectNotice[] | null>;
+  /** The student's notice rows. */
+  loadNotices(userId: string): Promise<readonly ReconnectNotice[]>;
   checkHealth(userId: string): Promise<ReconnectHealth>;
   /**
    * Re-reads the stored state right before texting. False when it's fixed or gone, e.g. the student
@@ -170,30 +171,25 @@ export interface ReconnectRunCounts {
   cleared: number;
   /** Students skipped because something failed; other students still ran. */
   failed: number;
-  /** True when the notices table doesn't exist yet, so nothing was texted. */
-  unavailable: boolean;
 }
 
 const STUDENT_CONCURRENCY = 4;
 
 export async function processReconnectNotices(deps: ReconnectDeps, now: Date, appUrl: string): Promise<ReconnectRunCounts> {
-  const counts: ReconnectRunCounts = { students: 0, messagesSent: 0, cleared: 0, failed: 0, unavailable: false };
+  const counts: ReconnectRunCounts = { students: 0, messagesSent: 0, cleared: 0, failed: 0 };
   const links = (await deps.loadLinks()).filter((link) => link.checkInsEnabled && link.threadId);
   counts.students = links.length;
 
-  for (let i = 0; i < links.length && !counts.unavailable; i += STUDENT_CONCURRENCY) {
+  for (let i = 0; i < links.length; i += STUDENT_CONCURRENCY) {
     await Promise.all(
       links.slice(i, i + STUDENT_CONCURRENCY).map(async (link) => {
         try {
           const outcome = await reconnectStudent(deps, link, now, appUrl);
-          if (outcome === "unavailable") counts.unavailable = true;
-          else {
-            counts.cleared += outcome.cleared;
-            if (outcome.sent) counts.messagesSent += 1;
-          }
+          counts.cleared += outcome.cleared;
+          if (outcome.sent) counts.messagesSent += 1;
         } catch (error) {
           counts.failed += 1;
-          deps.logError?.("reconnect check failed for one student", { userId: link.userId, error: describe(error) });
+          deps.logError?.("reconnect check failed for one student", { userId: link.userId, error: errorMessage(error) });
         }
       }),
     );
@@ -206,12 +202,11 @@ async function reconnectStudent(
   link: CheckInLink,
   now: Date,
   appUrl: string,
-): Promise<{ sent: boolean; cleared: number } | "unavailable"> {
+): Promise<{ sent: boolean; cleared: number }> {
   // Same quiet hours as check-ins. Clearing a fixed service can wait for the morning too.
   if (!link.threadId || inQuietHours(link, now)) return { sent: false, cleared: 0 };
 
   const notices = await deps.loadNotices(link.userId);
-  if (notices === null) return "unavailable";
   const plan = planReconnectNotices({ health: await deps.checkHealth(link.userId), notices, now });
   if (plan.clear.length > 0) await deps.clear(link.userId, plan.clear);
 
@@ -220,7 +215,6 @@ async function reconnectStudent(
     if (!(await deps.confirmBroken(link.userId, service))) continue;
     const hadNotice = notices.some((row) => row.service === service);
     const claim = await deps.claim(link.userId, service, hadNotice, now);
-    if (claim === "unavailable") return "unavailable";
     if (claim === "won") won.push(service);
   }
   if (won.length === 0) return { sent: false, cleared: plan.clear.length };
@@ -230,13 +224,9 @@ async function reconnectStudent(
   } catch (error) {
     // Not delivered: free the claims so the next run tries again.
     await deps.clear(link.userId, won).catch((clearError: unknown) =>
-      deps.logError?.("couldn't release reconnect claims", { userId: link.userId, error: describe(clearError) }),
+      deps.logError?.("couldn't release reconnect claims", { userId: link.userId, error: errorMessage(clearError) }),
     );
     throw error;
   }
   return { sent: true, cleared: plan.clear.length };
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

@@ -9,11 +9,10 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 
 import { DIGEST_HUB_TOOLS, type DigestHubTool, type HubConfig } from "./noel-hub.ts";
 
-/** A hub read: its structured result, or ok false with the hub's error code when it has one. */
+/** A hub read: its structured result, or ok false. */
 export interface HubCallResult {
   readonly ok: boolean;
   readonly structured: unknown;
-  readonly errorCode: string | null;
 }
 
 export interface HubReader {
@@ -55,12 +54,12 @@ export async function withHubReader<T>(hub: HubConfig, fn: (reader: HubReader) =
           if (result.isError === true) {
             const errorCode = hubErrorCode(result.content);
             console.error("[polya digest] hub tool returned an error", { tool: name, code: errorCode ?? "unknown" });
-            return { ok: false, structured: null, errorCode };
+            return { ok: false, structured: null };
           }
-          return { ok: true, structured: result.structuredContent ?? null, errorCode: null };
+          return { ok: true, structured: result.structuredContent ?? null };
         } catch (error) {
           console.error("[polya digest] hub tool call failed", { tool: name, error: error instanceof Error ? error.name : "unknown" });
-          return { ok: false, structured: null, errorCode: null };
+          return { ok: false, structured: null };
         }
       },
     };

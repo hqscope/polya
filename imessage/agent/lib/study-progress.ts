@@ -193,15 +193,10 @@ export function pickNext(input: {
 export type StoredStage = "learning" | "practicing" | "exam_ready";
 export type MasteryStage = "not_started" | StoredStage | "needs_review";
 
-export const STORED_STAGES: readonly StoredStage[] = ["learning", "practicing", "exam_ready"];
 export const MASTERY_STAGES: readonly MasteryStage[] = ["not_started", "learning", "practicing", "exam_ready", "needs_review"];
 
 /** An exam-ready topic left alone this long needs a refresher. */
 export const REVIEW_AFTER_MS = 3 * 24 * 60 * 60 * 1000;
-
-export function isStoredStage(value: unknown): value is StoredStage {
-  return value === "learning" || value === "practicing" || value === "exam_ready";
-}
 
 /** Exam-ready needs recent, consistent evidence: the same bar as "solid". */
 export function canMarkExamReady(progress: TopicProgress): boolean {

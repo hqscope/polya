@@ -36,9 +36,6 @@ export const AI_BUSY_POLYA_TUTOR_SHORT = "Polya can't answer right now. Try agai
 export const AI_BUSY_POLYA_SEARCH =
   "Search is taking a break. Things are busier than usual, so try again in a little while.";
 
-// `ai.busy.polya.search.hint`: under it, only if the surface has room.
-export const AI_BUSY_POLYA_SEARCH_HINT = "Everything you've imported is still here.";
-
 // `ai.busy.polya.import.status`: the source/course row, replacing the
 // progress text while paused.
 export const AI_BUSY_POLYA_IMPORT_STATUS = "Paused. Picks up again on its own.";
@@ -50,10 +47,6 @@ export const AI_BUSY_POLYA_IMPORT_DETAIL =
 // `ai.busy.polya.import.queue`: footer when more than one source is waiting.
 export const AI_BUSY_POLYA_IMPORT_QUEUE =
   "Your other imports are waiting too. They all continue on their own.";
-
-// `ai.busy.polya.import.resumed`: optional toast when a paused import starts
-// moving again. Polya has no toast system today, so nothing shows this yet.
-export const AI_BUSY_POLYA_IMPORT_RESUMED = "Import resumed.";
 
 // `ai.busy.polya.study`: in the practice area when new questions can't be
 // written today. Questions already written stay available.

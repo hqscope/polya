@@ -255,6 +255,9 @@ describe("gradescope parse: dates and statuses", () => {
   it("reads offset-less dates in the given zone, across DST", () => {
     assert.equal(parseGradescopeDate("2026-10-17 23:59", "America/Los_Angeles"), "2026-10-18T06:59:00.000Z");
     assert.equal(parseGradescopeDate("2026-12-17 23:59", "America/Los_Angeles"), "2026-12-18T07:59:00.000Z");
+    // The day the clocks go back: before and after the change.
+    assert.equal(parseGradescopeDate("2026-11-01 00:30", "America/Los_Angeles"), "2026-11-01T07:30:00.000Z");
+    assert.equal(parseGradescopeDate("2026-11-01 03:00", "America/Los_Angeles"), "2026-11-01T11:00:00.000Z");
     assert.equal(parseGradescopeDate("2026-12-17 23:59"), "2026-12-17T23:59:00.000Z");
   });
 
@@ -429,7 +432,7 @@ describe("GradescopeClient", () => {
     assert.equal(seen.length, before, "listCourses reuses the /account page verify() just loaded");
     assert.equal(courses.filter((c) => c.role === "student").length, 3);
 
-    const assignments = await client.listAssignments("123456", courses[1]);
+    const assignments = await client.listAssignments("123456", courses[1]!);
     assert.equal(assignments.length, 3);
     assert.equal(assignments[0]?.course_name, "CS 61B");
 

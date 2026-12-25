@@ -27,10 +27,6 @@ const BUCKETS: Record<ImportUnit, { bucket: string; cap: number }> = {
   ocr: { bucket: "polya-import:ocr-pages", cap: DAILY_OCR_PAGE_CAP },
 };
 
-export function importCapBucket(unit: ImportUnit): { bucket: string; cap: number } {
-  return BUCKETS[unit];
-}
-
 export function msUntilUtcMidnight(now: Date = new Date()): number {
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   return Math.max(1_000, next - now.getTime());

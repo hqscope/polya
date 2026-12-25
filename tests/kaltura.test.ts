@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  extractCategoryIdFromPath,
   extractJsRedirect,
   extractPartnerId,
   parseLtiLaunchForm,
@@ -35,8 +34,6 @@ test("pickMediaGalleryTool ignores lookalikes and returns null when absent", () 
     ]),
     null,
   );
-  // "My Media" alone (personal, not the course gallery) should not out-score a
-  // real Kaltura-hosted gallery — but by itself it still qualifies as Kaltura.
   const picked = pickMediaGalleryTool([
     { id: "2", name: "Media Gallery", url: "https://1234.kaf.kaltura.com/hosted/index/course-gallery", domain: "1234.kaf.kaltura.com" },
   ]);
@@ -77,12 +74,6 @@ test("parseLtiLaunchForm skips non-LTI forms (e.g. a search box)", () => {
 test("extractJsRedirect reads the KMS bootstrap redirect", () => {
   const html = `<script>if(!cookiesAllowed){document.write("...");}else{window.location.href = '/channel/1554425/410171172';}</script>`;
   assert.equal(extractJsRedirect(html), "/channel/1554425/410171172");
-});
-
-test("extractCategoryIdFromPath pulls the gallery category id", () => {
-  assert.equal(extractCategoryIdFromPath("/channel/1554425/410171172"), "410171172");
-  assert.equal(extractCategoryIdFromPath("https://kaf.berkeley.edu/channel/1554425/410171172"), "410171172");
-  assert.equal(extractCategoryIdFromPath("/media/t/1_abcd1234"), null);
 });
 
 test("extractPartnerId finds the partner from channel config", () => {

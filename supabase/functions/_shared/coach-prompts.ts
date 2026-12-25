@@ -8,7 +8,7 @@
 
 import { HOLD_BACK_RULES, policyBlock, sanitizeUntrusted, WELLBEING_RULES, type PolicyMode, type SystemBlock, type SystemBlockOptions } from "./prompts.ts";
 import { visualsGuide } from "./visual-prompt.ts";
-import { CALCULATOR_RULES, MATH_STYLE } from "./study-prompts.ts";
+import { CALCULATOR_RULES, clip, MATH_STYLE } from "./study-prompts.ts";
 import type { PartKey, PartResponse, PartResult } from "./study-grade.ts";
 import type { PublicPart } from "./study-questions.ts";
 import type { MasteryStage } from "./study-progress.ts";
@@ -182,11 +182,6 @@ const STAGE_LABEL: Record<MasteryStage, string> = {
 
 const SCOPE_MAX_CHARS = 4_000;
 const EXAMPLES_MAX_CHARS = 2_500;
-
-function clip(value: string, max: number): string {
-  const trimmed = value.trim();
-  return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max)}…`;
-}
 
 const oneLine = (value: string, max: number) => sanitizeUntrusted(clip(value.replace(/\s+/g, " "), max));
 

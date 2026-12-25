@@ -1,17 +1,12 @@
 // Database side of Noel's personal digest (hub-digest.ts). serviceDb() bypasses RLS, so every query
 // filters by user_id, which is always the hub owner's id from the environment (NOEL_HUB_POLYA_USER_ID),
 // never the model's. Only item keys and times are stored, never mail or event content.
-//
-// Until polya_imessage_hub_seen exists (supabase/migrations/20261020195214_polya_imessage_hub_seen.sql
-// isn't applied), loadDigestSends returns null, the pass stops before reading the hub, and this
-// process logs that once.
 import { z } from "zod";
 
 import type { CheckInLink } from "./check-ins.ts";
 import { chunks, LINK_COLUMNS, parseLinkRow, parseRows } from "./check-ins-db.ts";
 import { serviceDb } from "./db.ts";
 import { DIGEST_SENT_PREFIX, type BriefAssignment } from "./hub-digest.ts";
-import { isMissingTableError } from "./notes.ts";
 import { assignmentView } from "./reminders.ts";
 import { loadMarks, loadStudentAssignments } from "./reminders-db.ts";
 
@@ -23,14 +18,6 @@ const FINISHED = new Set(["student said it's done", "submitted on Gradescope", "
 const keyRow = z.object({ item_key: z.string() });
 const sentRow = z.object({ seen_at: z.string() });
 
-let reportedMissingTable = false;
-
-function reportMissingTable(): void {
-  if (reportedMissingTable) return;
-  reportedMissingTable = true;
-  console.warn(`[polya digest] ${TABLE} doesn't exist yet, so the digest is off until its migration is applied`);
-}
-
 /** The hub owner's link row, or null when they haven't linked a number. */
 export async function loadHubOwnerLink(ownerId: string): Promise<CheckInLink | null> {
   const { data, error } = await serviceDb().from("polya_imessage_links").select(LINK_COLUMNS).eq("user_id", ownerId).maybeSingle();
@@ -39,18 +26,14 @@ export async function loadHubOwnerLink(ownerId: string): Promise<CheckInLink | n
   return link && link.userId === ownerId ? link : null;
 }
 
-/** seen_at of the owner's digest:sent rows since `since`, or null while the table doesn't exist. */
-export async function loadDigestSends(userId: string, since: Date): Promise<string[] | null> {
+/** seen_at of the owner's digest:sent rows since `since`. */
+export async function loadDigestSends(userId: string, since: Date): Promise<string[]> {
   const { data, error } = await serviceDb()
     .from(TABLE)
     .select("seen_at")
     .eq("user_id", userId)
     .like("item_key", `${DIGEST_SENT_PREFIX}%`)
     .gte("seen_at", since.toISOString());
-  if (isMissingTableError(error)) {
-    reportMissingTable();
-    return null;
-  }
   if (error) throw new Error(`Couldn't load sent digests: ${error.message}`);
   return parseRows(sentRow, data).map((row) => row.seen_at);
 }

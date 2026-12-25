@@ -56,19 +56,18 @@ export function relativeTime(iso: string, now: Date): string {
 
 /**
  * Newest first, only conversations that got at least one answer (the tutor
- * stamps `last_message_at` when it saves a reply), at most `limit`.
+ * stamps `last_message_at` when it saves a reply), at most `RECENT_CONVERSATION_LIMIT`.
  */
 export function toRecentConversations(
   rows: ConversationRow[],
   now: Date,
-  limit = RECENT_CONVERSATION_LIMIT,
 ): RecentConversation[] {
   return rows
     .filter((row): row is ConversationRow & { last_message_at: string } =>
       Boolean(row.last_message_at),
     )
     .sort((a, b) => Date.parse(b.last_message_at) - Date.parse(a.last_message_at))
-    .slice(0, limit)
+    .slice(0, RECENT_CONVERSATION_LIMIT)
     .map((row) => ({
       id: row.id,
       title: conversationTitle(row.title),

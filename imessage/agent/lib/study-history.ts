@@ -2,6 +2,7 @@
 // up ("last week you were working on X"). Pure: tools/recent_study_history.ts does the reads.
 
 import { calendarDaysBetween } from "./dates.ts";
+import { oneLine } from "./text.ts";
 
 export const HISTORY_LIMITS = {
   maxConversations: 5,
@@ -61,13 +62,13 @@ export function summarizeStudyHistory({ conversations, messages, courses, now, t
     const questions = messages
       .filter((message) => message.conversationId === conversation.id)
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
-      .map((message) => clip(message.content, HISTORY_LIMITS.maxQuestionChars))
+      .map((message) => oneLine(message.content, HISTORY_LIMITS.maxQuestionChars))
       .filter((text) => text.length > 0)
       .slice(0, HISTORY_LIMITS.questionsPerConversation)
       .reverse();
     return {
       course: courseNames.get(conversation.courseId) ?? "Unknown course",
-      title: clip(conversation.title ?? "", HISTORY_LIMITS.maxTitleChars) || "Untitled conversation",
+      title: oneLine(conversation.title ?? "", HISTORY_LIMITS.maxTitleChars) || "Untitled conversation",
       last_active: describeWhen(new Date(conversation.lastMessageAt), now, timeZone),
       recent_questions: questions,
     };
@@ -81,10 +82,4 @@ export function describeWhen(then: Date, now: Date, timeZone: string): string {
   if (days <= 0) return `today (${date})`;
   if (days === 1) return `yesterday (${date})`;
   return `${days} days ago (${date})`;
-}
-
-/** One line, no control characters, capped with an ellipsis. */
-export function clip(text: string, max: number): string {
-  const flat = text.replace(/[\p{Cc}]+/gu, " ").replace(/\s+/gu, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }

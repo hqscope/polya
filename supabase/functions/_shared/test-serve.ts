@@ -94,3 +94,38 @@ export function rpcName(url: URL): string | null {
   const match = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/);
   return match ? match[1] : null;
 }
+
+/** A signed-in JSON POST as TEST_USER_JWT; `auth` false leaves the session out. */
+export function postJson(url: string, body: unknown, auth = true): Request {
+  return new Request(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(auth ? { Authorization: `Bearer ${TEST_USER_JWT}` } : {}) },
+    body: JSON.stringify(body),
+  });
+}
+
+/** A POST streaming `chunks` chunks with no Content-Length; `sent()` counts the chunks read so far. */
+export function streamedPost(url: string, chunkBytes: number, chunks: number): { request: Request; sent: () => number } {
+  const chunk = new TextEncoder().encode("x".repeat(chunkBytes));
+  let sent = 0;
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (sent >= chunks) {
+          controller.close();
+          return;
+        }
+        sent++;
+        controller.enqueue(chunk);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const request = new Request(url, {
+    method: "POST",
+    body: stream,
+    // @ts-ignore: duplex is required for a streamed request body in Deno/undici.
+    duplex: "half",
+  });
+  return { request, sent: () => sent };
+}

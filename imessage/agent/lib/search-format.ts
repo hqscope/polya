@@ -184,11 +184,6 @@ export function docLink(url: string | null | undefined, page: number | null | un
   return typeof page === "number" && page > 0 ? `${safe.split("#")[0]}#page=${page}` : safe;
 }
 
-export function polyaAppUrl(raw: string | undefined): string {
-  const trimmed = (raw ?? "").trim().replace(/\/+$/, "");
-  return safeLink(trimmed) ? trimmed : "https://askpolya.com";
-}
-
 export function toSearchFound(
   course: CourseRow,
   mode: PolicyMode,

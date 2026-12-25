@@ -97,11 +97,7 @@ function extractFromPage(page: PageText): ExtractedProcedure[] {
 export function extractProcedures(pages: PageText[]): ExtractedProcedure[] {
   const all: ExtractedProcedure[] = [];
   for (const page of pages) {
-    try {
-      all.push(...extractFromPage(page));
-    } catch {
-      // Extraction is best-effort; never fail ingestion over it.
-    }
+    all.push(...extractFromPage(page));
   }
   return all;
 }

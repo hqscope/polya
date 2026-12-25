@@ -6,8 +6,8 @@
 // shown to students. Pure module: no runtime globals.
 import { evalExpression } from "./study-expr.ts";
 
-export const REL_TOL = 1e-2; // PrairieLearn's default relative tolerance
-export const ABS_TOL = 1e-6;
+const REL_TOL = 1e-2; // PrairieLearn's default relative tolerance
+const ABS_TOL = 1e-6;
 
 export const MAX_WRITTEN_ANSWER_CHARS = 3_000;
 
@@ -76,15 +76,14 @@ function isChoiceIndex(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
 }
 
-/** |answer - key| <= max(rel * |key|, abs). Non-finite inputs never match. */
+/** |answer - key| <= max(rel * |key|, ABS_TOL). Non-finite inputs never match. */
 export function withinTolerance(
   answer: number,
   key: number,
   rel: number = REL_TOL,
-  abs: number = ABS_TOL,
 ): boolean {
   if (!Number.isFinite(answer) || !Number.isFinite(key)) return false;
-  return Math.abs(answer - key) <= Math.max(rel * Math.abs(key), abs);
+  return Math.abs(answer - key) <= Math.max(rel * Math.abs(key), ABS_TOL);
 }
 
 export interface GradeOptions {

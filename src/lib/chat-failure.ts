@@ -7,8 +7,6 @@
 import { AI_BUSY_CODE, AI_BUSY_POLYA_TUTOR, AI_BUSY_POLYA_TUTOR_SHORT } from "./ai-busy.ts";
 import { POLYA_ERROR_OFFLINE } from "./user-message.ts";
 
-export { POLYA_ERROR_OFFLINE };
-
 // `polya.chat.failed`
 export const POLYA_CHAT_FAILED = "Couldn't get an answer just now.";
 // `polya.chat.retry`

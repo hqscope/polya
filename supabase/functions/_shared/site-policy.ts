@@ -1,5 +1,5 @@
 // Course-website fetch policy: what the crawler may read and from where.
-// robots.txt rules, sitemap <loc>s, the private-address check that backs the
+// robots.txt rules, the private-address check that backs the
 // fetch guard's hostname filter with a DNS answer, and the rewrite of
 // "open in DataHub" notebook links to the public file they name. Pure module
 // (no Deno globals) so Node's test runner covers it; callers do the I/O.
@@ -87,15 +87,6 @@ export function robotsAllows(rules: RobotsRules, pathAndQuery: string, agent = R
     }
   }
   return best ? best.allow : true;
-}
-
-/** Every <loc> in a sitemap or sitemap index. */
-export function parseSitemapLocs(xml: string): string[] {
-  const out: string[] = [];
-  for (const match of String(xml ?? "").matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
-    out.push(match[1]!.replace(/&amp;/g, "&"));
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------------------

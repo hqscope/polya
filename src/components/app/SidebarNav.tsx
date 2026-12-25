@@ -5,8 +5,6 @@ import { usePathname } from "next/navigation";
 
 import { courseNavLabel, isCoursePath, type NavCourse } from "@/lib/app-nav";
 
-export type SidebarCourse = NavCourse;
-
 function NavItem({
   href,
   active,
@@ -31,7 +29,7 @@ function NavItem({
   );
 }
 
-export default function SidebarNav({ courses }: { courses: SidebarCourse[] }) {
+export default function SidebarNav({ courses }: { courses: NavCourse[] }) {
   const pathname = usePathname();
 
   return (
